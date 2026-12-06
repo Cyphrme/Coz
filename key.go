@@ -304,6 +304,10 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return false
 	}
+	// Exact length for canonical czd
+	if len(sig) != c.Alg.SigAlg().SigSize() {
+		return false
+	}
 	switch c.Alg.SigAlg() {
 	default:
 		return false
