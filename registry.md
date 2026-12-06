@@ -37,6 +37,8 @@ This registry defines the normative parameters for each `alg` in Coz.
   brevity.
 - Variable length hashes, like SHAKE128/SHAKE256, have defined fixed defaults;
   both permit arbitrary output length.
+- `SigSize` is exact for canonicalization. ECDSA `sig` is `r || s`, with each
+  integer left-padded to the curve's byte size. Other lengths are invalid.
 
 ## Verification Requirements
 External algorithm specifications sometimes leave verification criteria

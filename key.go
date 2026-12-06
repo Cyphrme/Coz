@@ -297,6 +297,10 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 
 // Verify uses a Coz key to verify a digest.  Typically digest is `cad`.
 //
+// The signature must be exactly Alg.SigSize() bytes. For example, ECDSA
+// signatures are r || s with each integer left-padded to a fixed width.
+// Other lengths are rejected for canonicalization.
+//
 // Sign() and Verify() do not check if the coz is correct, such as checking
 // pay.alg and pay.tmb matches with Key.  Use SignPay, SignCoz, SignPayJSON,
 // and/or VerifyCoz if needing Coz validation.
