@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -709,6 +710,53 @@ FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77A
 `
 	if s != golden {
 		t.Errorf("incorrect curve order values")
+	}
+}
+
+// TestECDSAInvalidPub tests that ECDSA public keys not on the curve are
+// rejected.  Coz depends on the standard library's on-curve check
+// (ecdsa.ParseUncompressedPublicKey); these cases guard against a regression
+// there, in either direction.  See Cyphrme/Coz#44.
+func TestECDSAInvalidPub(t *testing.T) {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512} {
+		t.Run(string(alg), func(t *testing.T) {
+			good, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, _ := Hash(good.Alg.Hash(), []byte("msg"))
+			sig, err := good.Sign(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pub := func(p B64) *Key { return &Key{Alg: SEAlg(alg), Pub: p} }
+			if err := pub(good.Pub).Correct(); err != nil || !pub(good.Pub).Verify(d, sig) {
+				t.Fatalf("valid pub rejected: %v", err)
+			}
+
+			offCurve := slices.Clone(good.Pub)
+			offCurve[len(offCurve)-1] ^= 1
+			bad := []struct {
+				name string
+				pub  B64
+			}{
+				{"infinity (all zeros)", make(B64, len(good.Pub))},
+				{"off curve", offCurve},
+				{"out of range (all 0xff)", slices.Repeat([]byte{0xff}, len(good.Pub))},
+			}
+			for _, b := range bad {
+				if pub(b.pub).Correct() == nil {
+					t.Errorf("%s: Correct should error", b.name)
+				}
+				if pub(b.pub).Verify(d, sig) {
+					t.Errorf("%s: Verify should be false", b.name)
+				}
+				j := fmt.Sprintf(`{"alg":%q,"pub":%q}`, alg, b.pub.String())
+				if json.Unmarshal([]byte(j), new(Key)) == nil {
+					t.Errorf("%s: Unmarshal should error", b.name)
+				}
+			}
+		})
 	}
 }
 
