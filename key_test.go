@@ -742,3 +742,44 @@ func TestKeyTmb_nilX(t *testing.T) {
 		t.Fatal("key.Thumbprint() must error when pub is incorrect length.")
 	}
 }
+
+// TestVerifySigLength tests that Verify requires a signature exactly the
+// algorithm's size. See Cyphrme/Coz#44.
+func TestVerifySigLength(t *testing.T) {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, Ed25519, Ed25519ph} {
+		t.Run(string(alg), func(t *testing.T) {
+			k, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := Hash(k.Alg.Hash(), []byte("msg"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sig, err := k.Sign(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(sig) != alg.SigSize() {
+				t.Fatalf("sig is %d bytes, want %d", len(sig), alg.SigSize())
+			}
+			if !k.Verify(d, sig) {
+				t.Fatal("valid signature should verify")
+			}
+			bad := map[string]B64{
+				"nil":          nil,
+				"empty":        B64{},
+				"one byte":     sig[:1],
+				"half":         sig[:len(sig)/2],
+				"short by one": sig[:len(sig)-1],
+				"long by one":  append(append(B64{}, sig...), 0),
+				"doubled":      append(append(B64{}, sig...), sig...),
+			}
+			for name, s := range bad {
+				if k.Verify(d, s) {
+					t.Errorf("%s: signature should not verify", name)
+				}
+			}
+		})
+	}
+}

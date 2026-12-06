@@ -139,7 +139,8 @@ be omitted from cozies, although they may be useful for reference.
 As an added technical constraint, because `sig` and `czd` are used as
 identifiers, `sig` must be non-malleable. Malleable schemes like ECDSA must
 perform signature canonicalization that constrains signatures to a non-malleable
-form.
+form. `sig` has a fixed size per `alg` (see the [registry](registry.md));
+other lengths are invalid, since a variable-length `sig` would be malleable.
 
 ### Verbose `coz`
 Including unnecessary labels is not recommended. For example, the JSON object
