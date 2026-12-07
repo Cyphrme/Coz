@@ -326,7 +326,11 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 			return false
 		}
 
-		return ecdsa.Verify(c.ToPubEcdsa(), digest, r, s)
+		pub, err := c.parsePubEcdsa()
+		if err != nil {
+			return false
+		}
+		return ecdsa.Verify(pub, digest, r, s)
 	case Ed25519, Ed25519ph:
 		// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
 		// reject S >= L, and accept non-canonical and low-order points.
@@ -434,6 +438,9 @@ func (c *Key) Correct() (err error) {
 		if len(c.Pub) != c.Alg.PubSize() {
 			return fmt.Errorf("Correct: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 		}
+		if err := c.checkPubEcdsa(); err != nil {
+			return fmt.Errorf("Correct: %w", err)
+		}
 		givenTmb := c.Tmb
 		err := c.Thumbprint()
 		if err != nil {
@@ -498,6 +505,21 @@ func (c *Key) calcPub() B64 {
 	case Ed25519, Ed25519ph:
 		return []byte(ed25519.NewKeyFromSeed(c.Prv)[32:])
 	}
+}
+
+// parsePubEcdsa parses `pub` (X || Y) with the standard library, which errors
+// if the point is not on the curve.
+func (c *Key) parsePubEcdsa() (*ecdsa.PublicKey, error) {
+	return ecdsa.ParseUncompressedPublicKey(c.Alg.Curve().EllipticCurve(), append([]byte{4}, c.Pub...))
+}
+
+// checkPubEcdsa errors if alg is ECDSA and `pub` is not on the curve.
+func (c *Key) checkPubEcdsa() error {
+	if c.Alg.SigAlg().Genus() != ECDSA {
+		return nil
+	}
+	_, err := c.parsePubEcdsa()
+	return err
 }
 
 // ToPubEcdsa converts a Coz Key to [ecdsa.PublicKey].
