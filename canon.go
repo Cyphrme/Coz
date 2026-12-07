@@ -36,7 +36,7 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 // achieved by unmarshalling and remarshalling.
 func Canonical(input []byte, canon any) (b []byte, err error) {
 	if canon == nil {
-		return compact(input)
+		return compact(input, true)
 	}
 
 	s, ok := canon.([]string)
@@ -79,11 +79,11 @@ func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error)
 	return Hash(hash, input)
 }
 
-// Compact is a helper that compactifies JSON. Errors on duplicates and invalid
-// UTF-8.
-func compact(msg jsontext.Value) ([]byte, error) {
+// compact compactifies JSON. If check is true, it errors on duplicates and
+// invalid UTF-8. If false, msg was already checked, e.g. by [Pay.unmarshal].
+func compact(msg jsontext.Value, check bool) ([]byte, error) {
 	v := slices.Clone(msg)
-	err := v.Compact(jsontext.AllowDuplicateNames(false), jsontext.AllowInvalidUTF8(false))
+	err := v.Compact(jsontext.AllowDuplicateNames(!check), jsontext.AllowInvalidUTF8(!check))
 	if err != nil {
 		return nil, jsonErr(err)
 	}
