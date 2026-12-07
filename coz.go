@@ -19,11 +19,14 @@ package coz
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -102,7 +105,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	// Set Parsed from Pay.
 	err = json.Unmarshal(cz.Pay, cz.Parsed)
 	if err != nil {
-		return err
+		return jsonErr(err)
 	}
 	if alg == "" {
 		alg = cz.Parsed.Alg
@@ -130,23 +133,18 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	return nil
 }
 
-// UnmarshalJSON unmarshals checks for duplicates and unmarshals `coz`.
+// UnmarshalJSON unmarshals `coz`. Errors on duplicates and invalid UTF-8.
 // See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
-	_, err := checkDuplicate(json.NewDecoder(bytes.NewReader(b)))
-	if err != nil {
-		return err
-	}
-
 	type coz2 Coz // Break infinite unmarshal loop
 	cz2 := new(coz2)
 	// Set perviously set Coz values except Pay, which is populated from
 	// json.Unmarshal.
 	cz2.Parsed = cz.Parsed
 	cz2.Key = cz.Key
-	err = json.Unmarshal(b, cz2)
+	err := json.Unmarshal(b, cz2)
 	if err != nil {
-		return err
+		return jsonErr(err)
 	}
 	*cz = *(*Coz)(cz2)
 	return nil
@@ -228,7 +226,7 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 		return pay, nil
 	}
 
-	s, err := json.Marshal(p.Struct)
+	s, err := jsonv1.Marshal(p.Struct)
 	if err != nil {
 		return nil, err
 	}
@@ -242,11 +240,10 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 	return bytes, nil
 }
 
-// UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Throws an
-// error on duplicate. (Duplicate related, see
-// https://github.com/golang/go/issues/48298)
+// UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
+// duplicates and invalid UTF-8.
 func (p *Pay) UnmarshalJSON(b []byte) (err error) {
-	canon, err := checkDuplicate(json.NewDecoder(bytes.NewReader(b)))
+	canon, err := checkJSON(b)
 	if err != nil {
 		return err
 	}
@@ -255,7 +252,7 @@ func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 	p2 := new(pay2)
 	err = json.Unmarshal(b, p2)
 	if err != nil {
-		return err
+		return jsonErr(err)
 	}
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
@@ -265,7 +262,7 @@ func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 	if p.Struct != nil && !isMap {
 		str := p.Struct
 		if err = json.Unmarshal(b, str); err != nil {
-			return err
+			return jsonErr(err)
 		}
 		p2.Struct = str
 	} else {
@@ -354,7 +351,7 @@ type Marshaler interface {
 // pay.UnmarshalJSON, marshaling will not sanitize for duplicates.
 func Marshal(i any) ([]byte, error) {
 	buffer := &bytes.Buffer{}
-	encoder := json.NewEncoder(buffer)
+	encoder := jsonv1.NewEncoder(buffer)
 	encoder.SetEscapeHTML(false)
 	err := encoder.Encode(i)
 	if err != nil {
@@ -367,7 +364,7 @@ func Marshal(i any) ([]byte, error) {
 // because some applications display tabs as 8 spaces, which is excessive.
 func MarshalPretty(i any) ([]byte, error) {
 	buffer := &bytes.Buffer{}
-	encoder := json.NewEncoder(buffer)
+	encoder := jsonv1.NewEncoder(buffer)
 	encoder.SetIndent("", "    ")
 	encoder.SetEscapeHTML(false)
 	err := encoder.Encode(i)
@@ -463,64 +460,53 @@ func isRevoke(rvk Timestamp) bool {
 // ErrJSONDuplicate allows applications to check for JSON duplicate error.
 type ErrJSONDuplicate error
 
-// checkDuplicate checks for JSON duplicates and if not duplicated returns the
-// top level unique keys. See notes on Marshal and the README FAQ on duplicates.
-func checkDuplicate(d *json.Decoder) (topLevelObjectKeys []string, e error) {
-	t, err := d.Token()
-	if err != nil {
-		return nil, err
-	}
-
-	// Is it a delimiter?
-	delim, ok := t.(json.Delim)
-	if !ok {
-		return nil, nil // scaler type, nothing to do
-	}
-
-	switch delim {
-	case '{':
-		keysBool := make(map[string]bool)
-		var keys []string // preserves order
-
-		for d.More() {
-			t, err := d.Token()
+// checkJSON checks that b is a single JSON value with valid UTF-8 and no
+// duplicate names at any depth. If b is an object, checkJSON returns its top
+// level names in order. See notes on Marshal and the README FAQ on duplicates.
+func checkJSON(b []byte) (topLevelNames []string, err error) {
+	d := jsontext.NewDecoder(bytes.NewBuffer(b)) // Buffer: parse b without a copy.
+	if d.PeekKind() == '{' {
+		if _, err = d.ReadToken(); err != nil {
+			return nil, jsonErr(err)
+		}
+		for d.PeekKind() == '"' {
+			t, err := d.ReadToken()
 			if err != nil {
-				return nil, err
+				return nil, jsonErr(err)
 			}
-
-			key := t.(string)
-			if keysBool[key] {
-				return nil, ErrJSONDuplicate(fmt.Errorf("Coz: JSON duplicate field %q", key))
-			}
-
-			keysBool[key] = true
-			keys = append(keys, key)
-
-			// Recursive, Check value in case value is object.
-			if _, err = checkDuplicate(d); err != nil {
-				return nil, err
+			topLevelNames = append(topLevelNames, t.String())
+			if err = d.SkipValue(); err != nil {
+				return nil, jsonErr(err)
 			}
 		}
-
-		// consume trailing }
-		if _, err := d.Token(); err != nil {
-			return nil, err
+		if _, err = d.ReadToken(); err != nil { // consume trailing }
+			return nil, jsonErr(err)
 		}
-
-		return keys, nil
-
-	case '[':
-		for d.More() {
-			if _, err := checkDuplicate(d); err != nil {
-				return nil, err
-			}
-		}
-		// consume trailing ]
-		if _, err := d.Token(); err != nil {
-			return nil, err
-		}
+	} else if err = d.SkipValue(); err != nil {
+		return nil, jsonErr(err)
 	}
-	return nil, nil
+	if _, err = d.ReadToken(); err != io.EOF {
+		if err == nil {
+			err = errors.New("Coz: invalid data after top-level value")
+		}
+		return nil, jsonErr(err)
+	}
+	return topLevelNames, nil
+}
+
+// jsonErr converts a JSON duplicate name error into [ErrJSONDuplicate]. As
+// with encoding/json (v1), errors from UnmarshalJSON methods are not wrapped.
+func jsonErr(err error) error {
+	var se *jsontext.SyntacticError
+	if errors.As(err, &se) && errors.Is(se.Err, jsontext.ErrDuplicateName) {
+		return ErrJSONDuplicate(fmt.Errorf("Coz: JSON duplicate field %q", se.JSONPointer.LastToken()))
+	}
+	var me *json.SemanticError
+	if errors.As(err, &me) && me.Err != nil && me.GoType != nil &&
+		reflect.PointerTo(me.GoType).Implements(reflect.TypeFor[json.Unmarshaler]()) {
+		return jsonErr(me.Err)
+	}
+	return err
 }
 
 // Timestamp is positive UTC Unix time in seconds with a max value of 2^53 - 1.
@@ -572,7 +558,7 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON implements [json.Unmarshaler] with range validation.
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	var i int64
-	if err := json.Unmarshal(data, &i); err != nil {
+	if err := jsonv1.Unmarshal(data, &i); err != nil { // v1 for stable error text
 		return fmt.Errorf("coz.Timestamp.UnmarshalJSON: %w", err)
 	}
 
