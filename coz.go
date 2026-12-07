@@ -133,20 +133,39 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	return nil
 }
 
-// UnmarshalJSON unmarshals `coz`. Errors on duplicates and invalid UTF-8.
-// See notes on [Pay.UnmarshalJSON].
+// UnmarshalJSON unmarshals `coz`, unwrapping one bare "coz" wrapper. Errors on
+// a wrapper alongside standard fields, nested wrappers, duplicates, and
+// invalid UTF-8. See [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
+	return cz.unmarshal(b, true)
+}
+
+// unmarshal unmarshals b into cz. If wrap is false, a "coz" member is nested
+// and errors.
+func (cz *Coz) unmarshal(b []byte, wrap bool) error {
 	type coz2 Coz // Break infinite unmarshal loop
-	cz2 := new(coz2)
-	// Set perviously set Coz values except Pay, which is populated from
+	var aux struct {
+		coz2
+		Wrap jsontext.Value `json:"coz"`
+	}
+	// Set previously set Coz values except Pay, which is populated from
 	// json.Unmarshal.
-	cz2.Parsed = cz.Parsed
-	cz2.Key = cz.Key
-	err := json.Unmarshal(b, cz2)
-	if err != nil {
+	aux.Parsed = cz.Parsed
+	aux.Key = cz.Key
+	if err := json.Unmarshal(b, &aux); err != nil {
 		return jsonErr(err)
 	}
-	*cz = *(*Coz)(cz2)
+	if aux.Wrap != nil {
+		if !wrap {
+			return errors.New(`Coz: nested "coz" wrapper`)
+		}
+		if aux.Pay != nil || aux.Key != cz.Key || aux.Can != nil ||
+			aux.Cad != nil || aux.Sig != nil || aux.Czd != nil {
+			return errors.New(`Coz: "coz" wrapper alongside standard fields`)
+		}
+		return cz.unmarshal(aux.Wrap, false) // Unwrap one level.
+	}
+	*cz = Coz(aux.coz2)
 	return nil
 }
 

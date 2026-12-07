@@ -862,3 +862,33 @@ func ExampleTimestamp_marshal() {
 	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given 9007199254740992 is invalid. Must be between 0 and 9007199254740991 inclusive
 	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given -1 is invalid. Must be between 0 and 9007199254740991 inclusive
 }
+
+// TestCozUnmarshalWrapped tests unwrapping a coz in the name "coz". See
+// Cyphrme/Coz#44.
+func TestCozUnmarshalWrapped(t *testing.T) {
+	inner := `{"pay":{"alg":"ES256"},"sig":"` + GoldenSig + `"}`
+	var plain, wrapped Coz
+	if err := json.Unmarshal([]byte(inner), &plain); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`{"coz":`+inner+`}`), &wrapped); err != nil {
+		t.Fatal(err)
+	}
+	pb, _ := Marshal(&plain)
+	wb, _ := Marshal(&wrapped)
+	if string(pb) != string(wb) {
+		t.Errorf("wrapped: got %s, want %s", wb, pb)
+	}
+
+	for _, c := range []struct{ in, why string }{
+		{`{"pay":{"alg":"ES256"},"coz":` + inner + `}`, "Wrapper alongside a standard field."},
+		{`{"pay":null,"coz":` + inner + `}`, "Null pay alongside a wrapper."},
+		{`{"coz":{"coz":` + inner + `}}`, "Double-wrapped."},
+		{`{"coz":{"pay":{},"pay":{}}}`, "Duplicate inside wrapper."},
+		{"{\"coz\":{\"pay\":{\"a\":\"a\xffb\"}}}", "Invalid UTF-8 inside wrapper."},
+	} {
+		if err := json.Unmarshal([]byte(c.in), new(Coz)); err == nil {
+			t.Errorf("%s: %q should error", c.why, c.in)
+		}
+	}
+}
