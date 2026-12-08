@@ -103,9 +103,9 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	}
 
 	// Set Parsed from Pay.
-	err = json.Unmarshal(cz.Pay, cz.Parsed)
+	can, err := cz.Parsed.unmarshal(cz.Pay, true)
 	if err != nil {
-		return jsonErr(err)
+		return err
 	}
 	if alg == "" {
 		alg = cz.Parsed.Alg
@@ -113,7 +113,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	if cz.Parsed.Alg != "" && alg != cz.Parsed.Alg {
 		return fmt.Errorf("MetaWithAlg: input alg %q and pay.alg %q are unequal", alg, cz.Parsed.Alg)
 	}
-	b, err := compact(cz.Pay)
+	b, err := compact(cz.Pay, false)
 	if err != nil {
 		return err
 	}
@@ -121,10 +121,10 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	if err != nil {
 		return err
 	}
-	cz.Can, err = Canon(b)
-	if err != nil {
-		return err
+	if can == nil {
+		return errors.New("Canon: JSON value is not an object")
 	}
+	cz.Can = can
 	cz.Czd = nil // Zero `czd` in case Coz.Sig is not set.
 	if len(cz.Sig) != 0 {
 		cz.Czd, err = GenCzd(alg.Hash(), cz.Cad, cz.Sig)
@@ -243,50 +243,117 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
 // duplicates and invalid UTF-8.
 func (p *Pay) UnmarshalJSON(b []byte) (err error) {
-	canon, err := checkJSON(b)
-	if err != nil {
-		return err
-	}
+	_, err = p.unmarshal(b, true)
+	return err
+}
 
+// unmarshal unmarshals b into p in a single pass and returns the top level
+// names of b in order. If custom is false, custom fields are validated but not
+// kept, which is for callers that only need the standard Coz fields.
+func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	type pay2 Pay // Break infinite unmarshal loop
 	p2 := new(pay2)
-	err = json.Unmarshal(b, p2)
-	if err != nil {
-		return jsonErr(err)
-	}
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
 	// Struct tag order is canonical for typed structs, so don't set can.
 	// A map from a prior, Case 2, unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
-	if p.Struct != nil && !isMap {
-		str := p.Struct
-		if err = json.Unmarshal(b, str); err != nil {
-			return jsonErr(err)
+	typed := p.Struct != nil && !isMap
+
+	d := jsontext.NewDecoder(bytes.NewBuffer(b)) // Buffer: parse b without a copy.
+	// Not an object: null is a no-op, and other values error.
+	object := d.PeekKind() == '{'
+	if !object {
+		if err = json.Unmarshal(b, p2); err != nil {
+			return nil, jsonErr(err)
 		}
-		p2.Struct = str
-	} else {
-		// No caller struct; capture unknown custom fields into a map.
+	}
+
+	// A single pass over b that errors on duplicate names at any depth and on
+	// invalid UTF-8.  Custom fields are captured in order of appearance.
+	var m map[string]jsontext.Value
+	if object {
+		if _, err = d.ReadToken(); err != nil { // {
+			return nil, jsonErr(err)
+		}
+		names = []string{} // Not nil for objects.
+		for d.PeekKind() == '"' {
+			t, err := d.ReadToken()
+			if err != nil {
+				return nil, jsonErr(err)
+			}
+			name := t.String()
+			names = append(names, name)
+			switch name {
+			case "alg":
+				err = decodeString(d, &p2.Alg)
+			case "now":
+				err = json.UnmarshalDecode(d, &p2.Now)
+			case "tmb":
+				err = json.UnmarshalDecode(d, &p2.Tmb)
+			case "typ":
+				err = decodeString(d, &p2.Typ)
+			case "rvk":
+				err = json.UnmarshalDecode(d, &p2.Rvk)
+			default:
+				var v jsontext.Value
+				v, err = d.ReadValue()
+				if err == nil && custom && !typed {
+					if m == nil {
+						m = make(map[string]jsontext.Value)
+					}
+					m[name] = v.Clone()
+				}
+			}
+			if err != nil {
+				return nil, jsonErr(err)
+			}
+		}
+		if _, err = d.ReadToken(); err != nil { // }
+			return nil, jsonErr(err)
+		}
+		if _, err = d.ReadToken(); err != io.EOF {
+			if err == nil {
+				err = errors.New("Coz: invalid data after top-level value")
+			}
+			return nil, jsonErr(err)
+		}
+	}
+	if typed {
+		if err = json.Unmarshal(b, p.Struct); err != nil {
+			return nil, jsonErr(err)
+		}
+		p2.Struct = p.Struct
+	} else if custom {
 		// Preserve input JSON key order via can for correct remarshal.
-		p2.can = canon
-		var m map[string]jsontext.Value
-		if err := json.Unmarshal(b, &m); err == nil {
-			// Remove Pay Coz fields so only custom fields remain
-			for _, k := range []string{"alg", "now", "tmb", "typ", "rvk"} {
-				delete(m, k)
-			}
-			if len(m) > 0 {
-				p2.Struct = m
-			}
+		if len(names) > 0 {
+			p2.can = names
+		}
+		if len(m) > 0 {
+			p2.Struct = m
 		}
 	}
 
 	// Enforce revoke message max size to prevent DoS attacks.
 	if p2.Rvk > 0 && RVK_MAX_SIZE > 0 && len(b) > RVK_MAX_SIZE {
-		return fmt.Errorf("Pay.UnmarshalJSON: revoke message size %d exceeds RVK_MAX_SIZE %d", len(b), RVK_MAX_SIZE)
+		return nil, fmt.Errorf("Pay.UnmarshalJSON: revoke message size %d exceeds RVK_MAX_SIZE %d", len(b), RVK_MAX_SIZE)
 	}
 
 	*p = *(*Pay)(p2)
+	return names, nil
+}
+
+// decodeString decodes a JSON string into s.  It is equivalent to
+// [json.UnmarshalDecode] for a string, but faster for a single use Decoder.
+func decodeString[T ~string](d *jsontext.Decoder, s *T) error {
+	if d.PeekKind() != '"' {
+		return json.UnmarshalDecode(d, s)
+	}
+	t, err := d.ReadToken()
+	if err != nil {
+		return err
+	}
+	*s = T(t.String())
 	return nil
 }
 

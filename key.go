@@ -213,9 +213,8 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 // documentation on SignPay.
 func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	p := new(Pay)
-	err = json.Unmarshal(pay, p)
-	if err != nil {
-		return nil, jsonErr(err)
+	if _, err = p.unmarshal(pay, true); err != nil {
+		return nil, err
 	}
 	// Auto-update now if present (non-zero).
 	if p.Now != 0 {
@@ -257,7 +256,7 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 			return nil, err
 		}
 	} else {
-		b, err = compact(b)
+		b, err = compact(b, false) // Checked by SignPayJSON.
 		if err != nil {
 			return nil, err
 		}
@@ -343,9 +342,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 // pay.tmb and uses key as a source of truth.
 func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	p := new(Pay)
-	err := json.Unmarshal(cz.Pay, p)
-	if err != nil {
-		return false, jsonErr(err)
+	if _, err := p.unmarshal(cz.Pay, false); err != nil {
+		return false, err
 	}
 	if p.Alg != "" && c.Alg != p.Alg {
 		return false, fmt.Errorf("VerifyCoz: key.alg %q and coz.alg %q do not match", c.Alg, p.Alg)
@@ -354,7 +352,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 		return false, fmt.Errorf("VerifyCoz: key tmb %q and coz tmb %q do not match", c.Tmb, p.Tmb)
 	}
 
-	b, err := compact(cz.Pay)
+	b, err := compact(cz.Pay, false)
 	if err != nil {
 		return false, err
 	}
