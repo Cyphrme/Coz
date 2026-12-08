@@ -1,7 +1,10 @@
 package coz
 
 import (
+	"bytes"
 	"crypto/ed25519"
+	"crypto/sha512"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -670,11 +673,73 @@ func Test_ed25519LowOrder(t *testing.T) {
 	if ed25519.Verify(identity, msg, sig) {
 		t.Fatal("crypto/ed25519 accepted a low-order signature")
 	}
-	for _, alg := range []SigAlg{Ed25519, Ed25519ph} {
-		k := &Key{Alg: SEAlg(alg), Pub: B64(identity)}
-		if !k.Verify(msg, B64(sig)) {
-			t.Errorf("%s rejected a low-order signature", alg)
-		}
+	k := &Key{Alg: SEAlg(Ed25519), Pub: B64(identity)}
+	if !k.Verify(msg, B64(sig)) {
+		t.Error("Ed25519 rejected a low-order signature")
+	}
+	// Ed25519ph is verified by the standard library, which is cofactorless.
+	k = &Key{Alg: SEAlg(Ed25519ph), Pub: B64(identity)}
+	h := sha512.Sum512(msg)
+	if k.Verify(h[:], B64(sig)) {
+		t.Error("Ed25519ph accepted a low-order signature")
+	}
+}
+
+func mustHex(s string) B64 {
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// TestEd25519ph tests the RFC 8032 section 7.3 "abc" vector.  Coz's digest is
+// the prehash PH(M), here SHA-512("abc").
+func TestEd25519ph(t *testing.T) {
+	prv := mustHex("833fe62409237b9d62ec77587520911e9a759cec1d19755b7da901b96dca3d42")
+	pub := mustHex("ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf")
+	wantSig := mustHex("98a70222f0b8121aa9d30f813d683f809e462b469c7ff87639499bb94e6dae41" +
+		"31f85042463c2a355a2003d062adf5aaa10b8c61e636062aaad11c2a26083406")
+	h := sha512.Sum512([]byte("abc"))
+	digest := h[:]
+
+	k := &Key{Alg: SEAlg(Ed25519ph), Pub: pub, Prv: prv}
+	sig, err := k.Sign(digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(sig, wantSig) {
+		t.Errorf("sig mismatch\n got: %x\nwant: %x", sig, wantSig)
+	}
+	if !k.Verify(digest, wantSig) {
+		t.Error("Ed25519ph failed to verify the RFC 8032 vector")
+	}
+	// Ed25519ph requires a SHA-512 digest.
+	if _, err := k.Sign(digest[:32]); err == nil {
+		t.Error("Ed25519ph signed a digest that is not 64 bytes")
+	}
+	if k.Verify(digest[:32], wantSig) {
+		t.Error("Ed25519ph verified a digest that is not 64 bytes")
+	}
+
+	// Same key and digest as plain Ed25519: signatures differ and do not
+	// cross-verify.
+	plain := &Key{Alg: SEAlg(Ed25519), Pub: pub, Prv: prv}
+	sigPlain, err := plain.Sign(digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(sigPlain, sig) {
+		t.Fatal("Ed25519 and Ed25519ph signatures are equal")
+	}
+	if !plain.Verify(digest, sigPlain) {
+		t.Fatal("Ed25519 signature failed to verify")
+	}
+	if plain.Verify(digest, wantSig) {
+		t.Error("Ed25519 verified an Ed25519ph signature")
+	}
+	if k.Verify(digest, sigPlain) {
+		t.Error("Ed25519ph verified an Ed25519 signature")
 	}
 }
 
