@@ -10,10 +10,8 @@ This registry defines the normative parameters for each `alg` in Coz.
 | ES256     | ECDSA | EC     | sig | P-256      | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
 | ES384     | ECDSA | EC     | sig | P-384      | SHA-384  | 48       | 64          | 96      | 128        | 48      | 64         | 96      | 128        |
 | ES512     | ECDSA | EC     | sig | P-521      | SHA-512  | 64       | 86          | 132     | 176        | 66      | 88         | 132     | 176        |
-| ES256k    | ECDSA | EC     | sig | secp256k1  | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
 | Ed25519   | EdDSA | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
 | Ed25519ph | EdDSA | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
-| Ed448     | EdDSA | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
 
 ## Hashing
 
@@ -52,7 +50,6 @@ Coz.
 
 ### EdDSA
 - For `Ed25519` and `Ed25519ph`, use \([8]R = [8]([s]B - [k]A)\).
-- For `Ed448`, use \([4]R = [4]([s]B - [k]A)\).
 - Reject \(S \ge L\).
 - Accept non-canonical point encodings and low-order points for both \(A\) and \(R\).
 - Accept \(S = 0\).
