@@ -1,22 +1,28 @@
 package coz
 
 import (
-	"bytes"
-	"encoding/json"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
+	"errors"
+	"slices"
 )
 
 // Canon returns the current canon from raw JSON.
 //
 // It returns only top level fields with no recursion or promotion of embedded
-// fields.
+// fields. Errors if raw is not a JSON object.
 func Canon(raw jsontext.Value) (can []string, err error) {
-	o := newOrderedMap()
-	err = json.Unmarshal(raw, &o)
+	can, err = checkJSON(raw)
 	if err != nil {
 		return nil, err
 	}
-	return o.Keys(), nil
+	if raw.Kind() != '{' {
+		return nil, errors.New("Canon: JSON value is not an object")
+	}
+	if can == nil {
+		can = []string{}
+	}
+	return can, nil
 }
 
 // Canonical returns the canonical form. Input canon is optional and may be nil.
@@ -40,7 +46,7 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 		m := make(map[string]any)
 		err = json.Unmarshal(input, &m)
 		if err != nil {
-			return nil, err
+			return nil, jsonErr(err)
 		}
 
 		om := newOrderedMap()
@@ -56,7 +62,7 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 	// Unmarshal the given bytes into the given canonical format.
 	err = json.Unmarshal(input, &canon)
 	if err != nil {
-		return nil, err
+		return nil, jsonErr(err)
 	}
 
 	return Marshal(canon)
@@ -73,12 +79,13 @@ func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error)
 	return Hash(hash, input)
 }
 
-// Compact is a helper that compactifies JSON.
+// Compact is a helper that compactifies JSON. Errors on duplicates and invalid
+// UTF-8.
 func compact(msg jsontext.Value) ([]byte, error) {
-	var b bytes.Buffer
-	err := json.Compact(&b, msg)
+	v := slices.Clone(msg)
+	err := v.Compact(jsontext.AllowDuplicateNames(false), jsontext.AllowInvalidUTF8(false))
 	if err != nil {
-		return nil, err
+		return nil, jsonErr(err)
 	}
-	return b.Bytes(), nil
+	return v, nil
 }
