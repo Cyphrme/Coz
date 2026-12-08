@@ -51,7 +51,10 @@ Coz.
 - Reject public keys that are not on the curve or are the point at infinity.
 
 ### EdDSA
-- For `Ed25519` and `Ed25519ph`, use \([8]R = [8]([s]B - [k]A)\).
+- For `Ed25519`, use \([8]R = [8]([s]B - [k]A)\).
+- `Ed25519ph` is RFC 8032 Ed25519ph; the Coz digest is the SHA-512 prehash. It
+  is verified per RFC 8032 (cofactorless), so the cofactored equation and the
+  "Accept" rules below do not apply to it.
 - For `Ed448`, use \([4]R = [4]([s]B - [k]A)\).
 - Reject \(S \ge L\).
 - Accept non-canonical point encodings and low-order points for both \(A\) and \(R\).
