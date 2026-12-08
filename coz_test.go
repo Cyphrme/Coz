@@ -862,3 +862,29 @@ func ExampleTimestamp_marshal() {
 	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given 9007199254740992 is invalid. Must be between 0 and 9007199254740991 inclusive
 	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given -1 is invalid. Must be between 0 and 9007199254740991 inclusive
 }
+
+// TestTimestampNegative checks that negative JSON numbers, including "-0", are
+// rejected for `now` and `rvk`, while "0" stays valid.
+func TestTimestampNegative(t *testing.T) {
+	for _, c := range []struct {
+		in      string
+		wantErr bool
+	}{
+		{"-0", true},
+		{" -0 ", true},
+		{"0", false},
+		{"-1", true},
+		{"-9007199254740991", true},
+	} {
+		var ts Timestamp
+		if err := ts.UnmarshalJSON([]byte(c.in)); (err != nil) != c.wantErr {
+			t.Errorf("Timestamp %q: err = %v", c.in, err)
+		}
+		for _, in := range []string{`{"alg":"ES256","now":` + c.in + `}`, `{"alg":"ES256","rvk":` + c.in + `}`} {
+			var p Pay
+			if err := p.UnmarshalJSON([]byte(in)); (err != nil) != c.wantErr {
+				t.Errorf("Pay %s: err = %v", in, err)
+			}
+		}
+	}
+}
