@@ -3,13 +3,14 @@ package coz
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 )
 
 // Canon returns the current canon from raw JSON.
 //
 // It returns only top level fields with no recursion or promotion of embedded
 // fields.
-func Canon(raw json.RawMessage) (can []string, err error) {
+func Canon(raw jsontext.Value) (can []string, err error) {
 	o := newOrderedMap()
 	err = json.Unmarshal(raw, &o)
 	if err != nil {
@@ -73,7 +74,7 @@ func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error)
 }
 
 // Compact is a helper that compactifies JSON.
-func compact(msg json.RawMessage) ([]byte, error) {
+func compact(msg jsontext.Value) ([]byte, error) {
 	var b bytes.Buffer
 	err := json.Compact(&b, msg)
 	if err != nil {

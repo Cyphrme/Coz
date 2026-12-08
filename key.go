@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"math/big"
@@ -215,7 +216,7 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 // SignPayJSON signs a json `coz.pay`. If the JSON contains a non-zero `now`
 // field, it is updated to the current Unix timestamp before signing. See
 // documentation on SignPay.
-func (c *Key) SignPayJSON(pay json.RawMessage) (coz *Coz, err error) {
+func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	p := new(Pay)
 	err = json.Unmarshal(pay, p)
 	if err != nil {
@@ -247,7 +248,7 @@ func (c *Key) SignPayJSON(pay json.RawMessage) (coz *Coz, err error) {
 // signPayJSON efficiently consolidates common code between SignPay and
 // SignPayJSON. Parameter p must be given and b is optional.  If b is nil, b is
 // generated from p. If b is not nil b is compacted.
-func (c *Key) signPayJSON(p *Pay, b json.RawMessage) (coz *Coz, err error) {
+func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return nil, fmt.Errorf("SignPay: key alg %q and coz alg %q do not match", c.Alg, p.Alg)
 	}
