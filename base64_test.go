@@ -185,3 +185,24 @@ func ExampleB64s() {
 	// map[zVzgRU3WFpnrlVJAnI4ZU1Od4Agl5Zd4jIP79oubOW0:vZIAk8rjcSIKZKokGylCtVoI3DXvFYJn4XNWzf_C_FA]
 	// map[coz.B64s]coz.B64{zVzgRU3WFpnrlVJAnI4ZU1Od4Agl5Zd4jIP79oubOW0:vZIAk8rjcSIKZKokGylCtVoI3DXvFYJn4XNWzf_C_FA}
 }
+
+// TestB64UnmarshalJSONNull tests that JSON null sets B64 to nil, as
+// encoding/json does for []byte, rather than decoding "null" as base64.
+func TestB64UnmarshalJSONNull(t *testing.T) {
+	for _, tt := range []struct {
+		in      string
+		wantNil bool
+	}{
+		{`null`, true},
+		{`""`, false}, // Empty string is empty, non-nil.
+		{`"AP8"`, false},
+	} {
+		b := B64("xx")
+		if err := json.Unmarshal([]byte(tt.in), &b); err != nil {
+			t.Fatalf("%s: %v", tt.in, err)
+		}
+		if (b == nil) != tt.wantNil {
+			t.Errorf("%s: got %v, nil=%v, want nil=%v", tt.in, b, b == nil, tt.wantNil)
+		}
+	}
+}
