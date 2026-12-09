@@ -389,56 +389,55 @@ func PadInts(r, s *big.Int, size int) (out B64) {
 	return out
 }
 
-// Marshaler is a UTF-8 marshaller for Go structs. Go's [json.Marshal]
-// removes the valid characters "&". "<", ">". See note on [Marshal].  (Note that
+// Marshaler is a UTF-8 marshaller for Go structs. Go's [jsonv1.Marshal] escapes
+// the valid characters "&". "<", ">". See note on [Marshal].  (Note that
 // Marshaler follows the Go "-er" convention for interfaces while marshaller is
 // spelled with two l's)
 type Marshaler interface {
 	CozMarshal() ([]byte, error)
 }
 
-// Marshal is a JSON friendly marshaller.  [json.Marshal] preemptively replaces
+// marshalOptions are the [encoding/json/v2] options for Marshal. Coz requires
+// valid UTF-8, no duplicate names, and no HTML escaping. Otherwise,
+// [jsonv1.DefaultOptionsV1] keeps output identical to encoding/json (v1), e.g.
+// sorted map keys, escaped U+2028 and U+2029, `omitempty`, and nil as null.
+var marshalOptions = json.JoinOptions(
+	jsonv1.DefaultOptionsV1(),
+	jsontext.AllowDuplicateNames(false),
+	jsontext.AllowInvalidUTF8(false),
+	jsontext.EscapeForHTML(false),
+)
+
+// Marshal is a JSON friendly marshaller.  [jsonv1.Marshal] preemptively replaces
 // the valid JSON and UTF-8 characters "&". "<", ">" with the "slash u" unicode
 // escapes (e.g. \u0026) in the name of HTML friendliness, for example:
 // https://play.golang.org/p/o2hiX0c62oN. As JSON is not HTML, preemptive HTML
 // escaping is incorrect.  (The JSON spec calls for no such measures and other
 // industry encoders do no such preemptive escaping.)  Where JSON may include
-// these legitimate characters, like sanitized arbitrary user data, [json.Marshal]
-// should not be used. The Go team is aware that the existing implementation has
-// this and other concerns but has not yet released a new version.  Joe Tsai is
-// working on fixes in a yet-to-be-released Tailscale's "JSONv2" package, which
-// we hope to use upon release.
-// https://pkg.go.dev/github.com/go-json-experiment/json.  The package also
+// these legitimate characters, like sanitized arbitrary user data,
+// [jsonv1.Marshal] should not be used.
+//
+// Marshal uses [encoding/json/v2], the revision of Go's JSON package that began
+// as Joe Tsai's go-json-experiment package.
+// https://pkg.go.dev/github.com/go-json-experiment/json.  That package also
 // enumerates other JSON best practices that may be of concern for anyone
 // concerned with the aforementioned issue.
-// https://github.com/go-json-experiment/json#behavior-changes.  See
+// https://github.com/go-json-experiment/json#behavior-changes.  Marshal does
+// not escape "&". "<", ">", errors on invalid UTF-8 and duplicate names, and is
+// otherwise the same as [jsonv1.Marshal].  See
 // https://github.com/Cyphrme/Coz/issues/15 for other JSON encoding concerns.
 //
-// Go structs already require unique fields, so unlike coz.UnmarshalJSON or
-// pay.UnmarshalJSON, marshaling will not sanitize for duplicates.
+// Go structs and maps already require unique names, so unlike coz.UnmarshalJSON
+// or pay.UnmarshalJSON, duplicates can only come from raw JSON values, e.g.
+// [jsontext.Value], and Marshal rejects those too.
 func Marshal(i any) ([]byte, error) {
-	buffer := &bytes.Buffer{}
-	encoder := jsonv1.NewEncoder(buffer)
-	encoder.SetEscapeHTML(false)
-	err := encoder.Encode(i)
-	if err != nil {
-		return nil, err
-	}
-	return bytes.TrimRight(buffer.Bytes(), "\n"), nil
+	return json.Marshal(i, marshalOptions)
 }
 
 // MarshalPretty uses 4 spaces for each level. Spaces are used instead of tabs
 // because some applications display tabs as 8 spaces, which is excessive.
 func MarshalPretty(i any) ([]byte, error) {
-	buffer := &bytes.Buffer{}
-	encoder := jsonv1.NewEncoder(buffer)
-	encoder.SetIndent("", "    ")
-	encoder.SetEscapeHTML(false)
-	err := encoder.Encode(i)
-	if err != nil {
-		return nil, err
-	}
-	return bytes.TrimRight(buffer.Bytes(), "\n"), nil
+	return json.Marshal(i, marshalOptions, jsontext.WithIndent("    "))
 }
 
 // Hash hashes msg and returns the digest. Returns nil on error. Errors on

@@ -167,6 +167,14 @@ func TestJSONStrict(t *testing.T) {
 			}
 		}
 	}
+
+	// Marshal errors on invalid UTF-8 instead of replacing it with U+FFFD.
+	if _, err := Marshal("a\xffb"); err == nil {
+		t.Error("Marshal: invalid UTF-8 should error")
+	}
+	if _, err := Marshal(Pay{Typ: "a\xffb"}); err == nil {
+		t.Error("Marshal Pay: invalid UTF-8 should error")
+	}
 }
 
 // TestJSONCaseSensitive tests that field names are case-sensitive, so that a

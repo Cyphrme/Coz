@@ -41,22 +41,20 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 
 	s, ok := canon.([]string)
 	if ok {
-		// Unmarshal into a map to get all values, then insert into orderedMap
-		// in canon order so that Marshal emits keys in the correct sequence.
+		// Unmarshal into a map to get all values, then marshal in canon order.
 		m := make(map[string]any)
 		err = json.Unmarshal(input, &m)
 		if err != nil {
 			return nil, jsonErr(err)
 		}
 
-		om := newOrderedMap()
-		for i := 0; i < len(s); i++ {
-			if val, ok := m[s[i]]; ok {
-				om.Set(s[i], val)
+		o := orderedObject{m: m}
+		for _, k := range s {
+			if _, ok := m[k]; ok && !slices.Contains(o.keys, k) {
+				o.keys = append(o.keys, k)
 			}
 		}
-
-		return Marshal(om)
+		return Marshal(o)
 	}
 
 	// Unmarshal the given bytes into the given canonical format.
@@ -66,6 +64,29 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 	}
 
 	return Marshal(canon)
+}
+
+// orderedObject marshals m as a JSON object in the order of keys.  It replaces
+// Coz's former orderedMap, now at https://github.com/Cyphrme/OrderedMap.
+type orderedObject struct {
+	keys []string
+	m    map[string]any
+}
+
+// MarshalJSONTo implements [json.MarshalerTo].
+func (o orderedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	for _, k := range o.keys {
+		if err := enc.WriteToken(jsontext.String(k)); err != nil {
+			return err
+		}
+		if err := json.MarshalEncode(enc, o.m[k]); err != nil {
+			return err
+		}
+	}
+	return enc.WriteToken(jsontext.EndObject)
 }
 
 // CanonicalHash accepts []byte and optional canon and returns digest.
