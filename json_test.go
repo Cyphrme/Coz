@@ -58,13 +58,16 @@ var jsonGoldenCases = []struct {
 	{"MarshalPretty map", "{\n    \"a\": [],\n    \"e\": {},\n    \"n\": [\n        {\n            \"<\": \"&\"\n        }\n    ],\n    \"z\": 1\n}", func() ([]byte, error) {
 		return MarshalPretty(map[string]any{"z": 1, "e": map[string]any{}, "a": []any{}, "n": []any{map[string]any{"<": "&"}}})
 	}},
+	{"MarshalPretty Pay", "{\n    \"alg\": \"ES256\",\n    \"typ\": \"<&>\"\n}", func() ([]byte, error) {
+		return MarshalPretty(&Pay{Alg: SEAlg(ES256), Typ: "<&>"})
+	}},
 	{"Marshal Pay", "{\"alg\":\"ES256\",\"now\":1623132000,\"tmb\":\"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg\",\"typ\":\"<&>\",\"rvk\":1}", func() ([]byte, error) {
 		return Marshal(&Pay{Alg: SEAlg(ES256), Now: 1623132000, Tmb: MustDecode(GoldenTmb), Typ: "<&>", Rvk: 1})
 	}},
-	{"Marshal Pay with typed Struct", "{\"alg\":\"ES256\",\"S\":\"\\u003c\\u0026\\u003e\\u2028\",\"Z\":0,\"NS\":null,\"NM\":null,\"B\":null}", func() ([]byte, error) {
+	{"Marshal Pay with typed Struct", "{\"alg\":\"ES256\",\"S\":\"<&>\\u2028\",\"Z\":0,\"NS\":null,\"NM\":null,\"B\":null}", func() ([]byte, error) {
 		return Marshal(&Pay{Alg: SEAlg(ES256), Struct: &jsonGoldenUser{S: "<&>\u2028"}})
 	}},
-	{"Marshal Pay round trip", "{\"z\":1,\"alg\":\"ES256\",\"a\":\"<&>\",\"now\":1,\"m\":{\"a\":2,\"b\":1}}", func() ([]byte, error) {
+	{"Marshal Pay round trip", "{\"z\":1,\"alg\":\"ES256\",\"a\":\"<&>\",\"now\":1,\"m\":{\"b\":1,\"a\":2}}", func() ([]byte, error) {
 		p := new(Pay)
 		err := json.Unmarshal([]byte(`{"z":1,"alg":"ES256","a":"<&>","now":1,"m":{"b":1,"a":2}}`), p)
 		if err != nil {
@@ -86,8 +89,8 @@ var jsonGoldenCases = []struct {
 	{"Canonical nil", "{\"z\":1,\"a\":\"<&>\u2028\\u0041\",\"m\":{\"b\":1.0,\"a\":[1e3]}}", func() ([]byte, error) {
 		return Canonical([]byte(" {\"z\" : 1, \"a\":\"<&>\u2028\\u0041\", \"m\":{\"b\":1.0,\"a\":[ 1e3 ]}} "), nil)
 	}},
-	{"Canonical canon", "{\"m\":{\"a\":[2],\"b\":1},\"a\":\"<&>\",\"x\":\"\\u2028\",\"n\":1}", func() ([]byte, error) {
-		return Canonical([]byte(`{"z":1,"a":"<&>","m":{"b":1,"a":[2]},"x":"\u2028","n":1.0}`), []string{"m", "a", "x", "n", "missing"})
+	{"Canonical canon", "{\"m\":{\"b\":1,\"a\":[2]},\"a\":\"<&>\",\"x\":\"\\u2028\",\"n\":1.0,\"big\":12345678901234567890}", func() ([]byte, error) {
+		return Canonical([]byte(`{"z":1,"a":"<&>","m":{"b":1,"a":[2]},"x":"\u2028","n":1.0,"big":12345678901234567890}`), []string{"m", "a", "x", "n", "big", "missing"})
 	}},
 	{"Canonical struct", "{\"msg\":\"<&>\"}", func() ([]byte, error) {
 		return Canonical([]byte(`{"z":1,"msg":"<&>"}`), &CustomStruct{})
@@ -226,6 +229,52 @@ func TestCanonNotObject(t *testing.T) {
 		if err := cz.MetaWithAlg(SEAlg(ES256)); err == nil {
 			t.Errorf("Meta with pay %s should error", in)
 		}
+	}
+}
+
+// TestPayMarshalStruct tests Pay with an empty Pay or an empty Struct.
+func TestPayMarshalStruct(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"a":1}`:               `{"a":1}`,
+		`{"a":1,"alg":"ES256"}`: `{"a":1,"alg":"ES256"}`,
+		`{"alg":"ES256"}`:       `{"alg":"ES256"}`,
+		`{}`:                    `{}`,
+	} {
+		p := new(Pay)
+		if err := json.Unmarshal([]byte(in), p); err != nil {
+			t.Fatal(err)
+		}
+		b, err := Marshal(p)
+		if err != nil || string(b) != want {
+			t.Errorf("%s: got %s, %v, want %s", in, b, err, want)
+		}
+	}
+	for _, s := range []any{map[string]any{}, &struct{}{}} {
+		b, err := Marshal(&Pay{Alg: SEAlg(ES256), Struct: s})
+		if err != nil || string(b) != `{"alg":"ES256"}` {
+			t.Errorf("%T: got %s, %v", s, b, err)
+		}
+		b, err = Marshal(&Pay{Struct: s})
+		if err != nil || string(b) != `{}` {
+			t.Errorf("%T: got %s, %v", s, b, err)
+		}
+	}
+	for _, s := range []any{(*CustomStruct)(nil), []int{1}, map[string]any{"alg": "ES384"}} {
+		if b, err := Marshal(&Pay{Alg: SEAlg(ES256), Struct: s}); err == nil {
+			t.Errorf("%T: should error, got %s", s, b)
+		}
+	}
+}
+
+// TestCanonicalRaw tests that SignPayJSON updates `now` without changing other
+// values, such as the big integer and nested key order.
+func TestCanonicalRaw(t *testing.T) {
+	cz, err := GoldenKey.SignPayJSON([]byte(`{"alg":"ES256","now":1,"n":12345678901234567890,"z":{"b":1,"a":2}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(cz.Pay, []byte(`,"n":12345678901234567890,"z":{"b":1,"a":2}}`)) {
+		t.Errorf("SignPayJSON: got %s", cz.Pay)
 	}
 }
 
