@@ -48,7 +48,7 @@ Coz.
 ### ECDSA
 - Reject signatures where \(S > n/2\) (low-S required).
 - Reject \(R = 0\), \(S = 0\), or values \(\ge n\).
-- Reject public keys that are not on the curve or are the point at infinity.
+- Reject public keys that are not on the curve (this includes (0, 0)).
 
 ### EdDSA
 - For `Ed25519`, use \([8]R = [8]([s]B - [k]A)\).
