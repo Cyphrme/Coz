@@ -40,6 +40,7 @@ func ExampleAlg_Parse() {
 		"ES256",
 		"ES384",
 		"ES512",
+		"ES256k",
 		"Ed25519",
 		"Ed25519ph",
 		"Ed448",
@@ -72,6 +73,7 @@ func ExampleAlg_Parse() {
 	// ES256
 	// ES384
 	// ES512
+	// ES256k
 	// Ed25519
 	// Ed25519ph
 	// Ed448
@@ -120,6 +122,7 @@ func ExampleCrv_Parse() {
 		"P-256",
 		"P-384",
 		"P-521",
+		"secp256k1",
 		"Curve25519",
 		"Curve448",
 	}
@@ -134,6 +137,7 @@ func ExampleCrv_Parse() {
 	// P-256
 	// P-384
 	// P-521
+	// secp256k1
 	// Curve25519
 	// Curve448
 }
@@ -158,7 +162,7 @@ func ExampleUse_Parse() {
 
 func ExampleAlg_Params() {
 	algs := []Alg{
-		Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(Ed25519), Alg(Ed25519ph),
+		Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph),
 		Alg(Ed448), Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224),
 		Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256),
 	}
@@ -172,11 +176,12 @@ func ExampleAlg_Params() {
 	}
 
 	// Output:
-	// [ES224 ES256 ES384 ES512 Ed25519 Ed25519ph Ed448 SHA-224 SHA-256 SHA-384 SHA-512 SHA3-224 SHA3-256 SHA3-384 SHA3-512 SHAKE128 SHAKE256]
+	// [ES224 ES256 ES384 ES512 ES256k Ed25519 Ed25519ph Ed448 SHA-224 SHA-256 SHA-384 SHA-512 SHA3-224 SHA3-256 SHA3-384 SHA3-512 SHAKE128 SHAKE256]
 	// {"Name":"ES224","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-224","HashSize":28,"HashSizeB64":38,"PubSize":56,"PubSizeB64":75,"PrvSize":28,"PrvSizeB64":38,"Curve":"P-224","SigSize":56,"SigSizeB64":75}
 	// {"Name":"ES256","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":64,"PubSizeB64":86,"PrvSize":32,"PrvSizeB64":43,"Curve":"P-256","SigSize":64,"SigSizeB64":86}
 	// {"Name":"ES384","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-384","HashSize":48,"HashSizeB64":64,"PubSize":96,"PubSizeB64":128,"PrvSize":48,"PrvSizeB64":64,"Curve":"P-384","SigSize":96,"SigSizeB64":128}
 	// {"Name":"ES512","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":132,"PubSizeB64":176,"PrvSize":66,"PrvSizeB64":88,"Curve":"P-521","SigSize":132,"SigSizeB64":176}
+	// {"Name":"ES256k","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":64,"PubSizeB64":86,"PrvSize":32,"PrvSizeB64":43,"Curve":"secp256k1","SigSize":64,"SigSizeB64":86}
 	// {"Name":"Ed25519","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":32,"PubSizeB64":43,"PrvSize":32,"PrvSizeB64":43,"Curve":"Curve25519","SigSize":64,"SigSizeB64":86}
 	// {"Name":"Ed25519ph","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":32,"PubSizeB64":43,"PrvSize":32,"PrvSizeB64":43,"Curve":"Curve25519","SigSize":64,"SigSizeB64":86}
 	// {"Name":"Ed448","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152}
