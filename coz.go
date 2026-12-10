@@ -629,9 +629,23 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements [json.Unmarshaler] with range validation.
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
+	// JSON null decodes into int64 as a no-op, leaving 0.
+	if string(bytes.TrimSpace(data)) == "null" {
+		return errors.New("coz.Timestamp: null is invalid")
+	}
+
 	var i int64
 	if err := jsonv1.Unmarshal(data, &i); err != nil { // v1 for stable error text
 		return fmt.Errorf("coz.Timestamp.UnmarshalJSON: %w", err)
+	}
+
+	// "-0" decodes to 0, so it was silently accepted. It is a non-canonical
+	// second spelling of 0: `"now":-0` and `"now":0` are different bytes and
+	// give a different cad, signature, and czd, yet decode to the same value,
+	// a malleable alternate form. Reject any negative token on the raw bytes,
+	// since Valid sees only the decoded value.
+	if b := bytes.TrimSpace(data); i == 0 && len(b) > 0 && b[0] == '-' {
+		return fmt.Errorf("coz.Timestamp: value given %s is invalid. Must be between 0 and %d inclusive", b, MaxSafeTimestamp)
 	}
 
 	tmp := Timestamp(i)
