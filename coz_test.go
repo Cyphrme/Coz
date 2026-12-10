@@ -3,6 +3,7 @@ package coz
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -910,6 +911,38 @@ func TestTimestampNull(t *testing.T) {
 			if err := p.UnmarshalJSON([]byte(in)); (err != nil) != c.wantErr {
 				t.Errorf("Pay %s: err = %v", in, err)
 			}
+		}
+	}
+}
+
+// TestCozUnmarshalFresh tests that unmarshalling replaces any previously set
+// Key and Parsed instead of carrying them over, and does not modify the
+// caller's preset Key.
+func TestCozUnmarshalFresh(t *testing.T) {
+	for _, tt := range []struct {
+		in      string
+		wantKey bool // Result has a key from the JSON.
+	}{
+		{`{"pay":{"alg":"ES256"},"sig":"AA"}`, false},
+		{`{"pay":{"alg":"ES256"},"key":` + GoldenKeyString + `,"sig":"AA"}`, true},
+	} {
+		preset := &Key{Alg: SEAlg(ES256), Tag: "preset", Prv: GoldenKey.Prv, Pub: GoldenKey.Pub, Tmb: GoldenKey.Tmb}
+		presetCopy := *preset
+		cz := &Coz{Key: preset, Parsed: &Pay{Typ: "old"}}
+		if err := json.Unmarshal([]byte(tt.in), cz); err != nil {
+			t.Fatalf("%s: %v", tt.in, err)
+		}
+		if cz.Key == preset {
+			t.Errorf("%s: result kept preset Key", tt.in)
+		}
+		if (cz.Key != nil) != tt.wantKey {
+			t.Errorf("%s: result Key %v, want key from JSON=%v", tt.in, cz.Key, tt.wantKey)
+		}
+		if !reflect.DeepEqual(*preset, presetCopy) {
+			t.Errorf("%s: preset Key modified: got %s", tt.in, preset)
+		}
+		if cz.Parsed != nil {
+			t.Errorf("%s: result kept preset Parsed %+v", tt.in, cz.Parsed)
 		}
 	}
 }
