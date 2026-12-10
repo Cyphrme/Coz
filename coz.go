@@ -629,6 +629,11 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements [json.Unmarshaler] with range validation.
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
+	// JSON null decodes into int64 as a no-op, leaving 0.
+	if string(bytes.TrimSpace(data)) == "null" {
+		return errors.New("coz.Timestamp: null is invalid")
+	}
+
 	var i int64
 	if err := jsonv1.Unmarshal(data, &i); err != nil { // v1 for stable error text
 		return fmt.Errorf("coz.Timestamp.UnmarshalJSON: %w", err)

@@ -888,3 +888,28 @@ func TestTimestampNegative(t *testing.T) {
 		}
 	}
 }
+
+// TestTimestampNull checks that JSON null is rejected for `now` and `rvk`,
+// while "0" stays valid.
+func TestTimestampNull(t *testing.T) {
+	for _, c := range []struct {
+		in      string
+		wantErr bool
+	}{
+		{"null", true},
+		{" null ", true},
+		{"0", false},
+		{`"null"`, true},
+	} {
+		var ts Timestamp
+		if err := ts.UnmarshalJSON([]byte(c.in)); (err != nil) != c.wantErr {
+			t.Errorf("Timestamp %q: err = %v", c.in, err)
+		}
+		for _, in := range []string{`{"alg":"ES256","now":` + c.in + `}`, `{"alg":"ES256","rvk":` + c.in + `}`} {
+			var p Pay
+			if err := p.UnmarshalJSON([]byte(in)); (err != nil) != c.wantErr {
+				t.Errorf("Pay %s: err = %v", in, err)
+			}
+		}
+	}
+}
