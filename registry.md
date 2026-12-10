@@ -52,10 +52,11 @@ Coz.
 
 ### EdDSA
 - For `Ed25519`, use \([8]R = [8]([s]B - [k]A)\).
-- `Ed25519ph` is RFC 8032 Ed25519ph; the Coz digest is the SHA-512 prehash. It
-  is verified per RFC 8032 (cofactorless), so the cofactored equation and the
-  "Accept" rules below do not apply to it.
-- For `Ed448`, use \([4]R = [4]([s]B - [k]A)\).
-- Reject \(S \ge L\).
-- Accept non-canonical point encodings and low-order points for both \(A\) and \(R\).
-- Accept \(S = 0\).
+- `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the SHA-512 prehash.
+  It is verified per RFC 8032 (cofactorless).
+- `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message. It
+  is verified per RFC 8032 (cofactorless, rejecting non-canonical
+  encodings).
+- `Ed25519`, `Ed25519ph`, and `Ed448` reject \(S \ge L\) and accept \(S = 0\).
+- For `Ed25519`: accept non-canonical point encodings and low-order points for
+  both \(A\) and \(R\).
