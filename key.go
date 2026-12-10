@@ -2,6 +2,7 @@ package coz
 
 import (
 	"bytes"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -176,12 +177,19 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		return PadInts(r, s, c.Alg.SigAlg().SigSize()), nil
 	case EdDSA:
 		pk := ed25519.NewKeyFromSeed(c.Prv)
+		if c.Alg.SigAlg() == Ed25519ph {
+			return pk.Sign(nil, digest, ed25519phOpts)
+		}
 		// Alternatively, concat prv with pub
 		// b := make([]coz.B64, 64)
 		// prv := append(b, c.Prv, c.Pub)
 		return ed25519.Sign(pk, digest), nil
 	}
 }
+
+// ed25519phOpts selects Ed25519ph (RFC 8032): the digest is the SHA-512
+// prehash, PH(M).
+var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
 // SignPay checks that `pay.alg` and `key.alg` match and that `pay.tmb` is
@@ -326,7 +334,9 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 			return false
 		}
 		return ecdsa.Verify(pub, digest, r, s)
-	case Ed25519, Ed25519ph:
+	case Ed25519ph:
+		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), digest, sig, ed25519phOpts) == nil
+	case Ed25519:
 		// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
 		// reject S >= L, and accept non-canonical and low-order points.
 		// crypto/ed25519.Verify checks the cofactorless equation instead.
