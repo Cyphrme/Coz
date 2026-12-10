@@ -89,7 +89,6 @@ const (
 	ES512         SigAlg = "ES512"
 	Ed25519       SigAlg = "Ed25519"
 	Ed25519ph     SigAlg = "Ed25519ph"
-	Ed448         SigAlg = "Ed448"
 	UnknownEncAlg EncAlg = "UnknownEncAlg"
 	UnknownHshAlg HshAlg = "UnknownHshAlg"
 	SHA224        HshAlg = "SHA-224"
@@ -115,7 +114,6 @@ var Algs = map[string]Alg{
 	string(ES512):         Alg(ES512),
 	string(Ed25519):       Alg(Ed25519),
 	string(Ed25519ph):     Alg(Ed25519ph),
-	string(Ed448):         Alg(Ed448),
 	string(UnknownEncAlg): Alg(UnknownEncAlg),
 	string(UnknownHshAlg): Alg(UnknownHshAlg),
 	string(SHA224):        Alg(SHA224),
@@ -140,7 +138,6 @@ var SigAlgs = []SigAlg{
 	ES512,
 	Ed25519,
 	Ed25519ph,
-	Ed448,
 }
 
 // Encryption algs.
@@ -189,7 +186,7 @@ func (a Alg) Genus() GenAlg {
 		return UnknownGenAlg
 	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512):
 		return ECDSA
-	case Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448):
+	case Alg(Ed25519), Alg(Ed25519ph):
 		return EdDSA
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512):
 		return SHA2
@@ -203,7 +200,7 @@ func (a Alg) Family() FamAlg {
 	switch a {
 	default:
 		return UnknownFamAlg
-	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448):
+	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(Ed25519), Alg(Ed25519ph):
 		return EC
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
 		return SHA
@@ -340,8 +337,6 @@ func (se SEAlg) PubSize() int {
 		return 32
 	case ES224:
 		return 56
-	case Ed448:
-		return 57
 	case ES256:
 		return 64
 	case ES384:
@@ -362,8 +357,6 @@ func (se SEAlg) PrvSize() int {
 		return 32
 	case ES384:
 		return 48
-	case Ed448:
-		return 57
 	case ES512:
 		return 66 // Rounded up for P521
 	}
@@ -377,7 +370,7 @@ func (s SigAlg) FamAlg() FamAlg {
 	switch s {
 	default:
 		return UnknownFamAlg
-	case ES224, ES256, ES384, ES512, Ed25519, Ed25519ph, Ed448:
+	case ES224, ES256, ES384, ES512, Ed25519, Ed25519ph:
 		return EC
 	}
 }
@@ -388,7 +381,7 @@ func (s SigAlg) Genus() GenAlg {
 		return UnknownGenAlg
 	case ES224, ES256, ES384, ES512:
 		return ECDSA
-	case Ed25519, Ed25519ph, Ed448:
+	case Ed25519, Ed25519ph:
 		return EdDSA
 	}
 }
@@ -406,8 +399,6 @@ func (s SigAlg) Hash() HshAlg {
 		return SHA384
 	case ES512, Ed25519, Ed25519ph:
 		return SHA512
-	case Ed448:
-		return SHAKE256
 	}
 }
 
@@ -424,8 +415,6 @@ func (s SigAlg) SigSize() int {
 		return 64
 	case ES384:
 		return 96
-	case Ed448:
-		return 114
 	case ES512:
 		// Curve P-521 uses 521 bits. This is then padded up the the nearest
 		// byte (528) for R and S. 132 = (528*2)/8
@@ -551,7 +540,6 @@ const (
 	P384       Crv = "P-384"
 	P521       Crv = "P-521"
 	Curve25519 Crv = "Curve25519"
-	Curve448   Crv = "Curve448"
 )
 
 // Curve returns the curve for the given alg.  Returns empty if alg does not
@@ -570,8 +558,6 @@ func (a Alg) Curve() Crv {
 		return P521 // The curve != the alg
 	case Ed25519, Ed25519ph:
 		return Curve25519
-	case Ed448:
-		return Curve448
 	}
 }
 
@@ -589,8 +575,6 @@ func (c *Crv) Parse(s string) {
 		*c = P521
 	case Curve25519:
 		*c = Curve25519
-	case Curve448:
-		*c = Curve448
 	}
 }
 

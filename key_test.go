@@ -831,3 +831,35 @@ func TestVerifySigLength(t *testing.T) {
 		})
 	}
 }
+
+// TestEd448Unsupported tests that Ed448, which is not implemented, errors
+// instead of panicking.
+func TestEd448Unsupported(t *testing.T) {
+	const ed448 = SEAlg("Ed448")
+	if _, err := NewKey(ed448); err == nil {
+		t.Error("NewKey(Ed448) should error")
+	}
+
+	// Public key: rejected by Correct, and by Key unmarshal which calls it.
+	pub := &Key{Alg: ed448, Pub: make(B64, 57)}
+	if err := pub.Correct(); err == nil {
+		t.Error("Correct should reject Ed448")
+	}
+	if err := new(Key).UnmarshalJSON([]byte(`{"alg":"Ed448","pub":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`)); err == nil {
+		t.Error("Key unmarshal should reject Ed448")
+	}
+	if pub.Verify(make(B64, 64), make(B64, 114)) {
+		t.Error("Verify should reject Ed448")
+	}
+
+	prv := &Key{Alg: ed448, Prv: make(B64, 57)}
+	if _, err := prv.Sign(make(B64, 64)); err == nil {
+		t.Error("Sign should reject Ed448")
+	}
+	if prv.Valid() {
+		t.Error("Valid should reject Ed448")
+	}
+	if _, err := prv.Revoke(); err == nil {
+		t.Error("Revoke should reject Ed448")
+	}
+}
