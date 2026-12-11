@@ -21,6 +21,10 @@ func (t *B64) UnmarshalJSON(b []byte) error {
 		*t = nil
 		return nil
 	}
+	// Only a JSON string is b64ut; e.g. true would otherwise decode as base64.
+	if len(b) == 0 || b[0] != '"' {
+		return fmt.Errorf("B64: JSON value must be a string or null; given %s", b)
+	}
 	// JSON.Unmarshal returns b encapsulated in quotes which is invalid base64 characters.
 	s, err := base64.URLEncoding.Strict().WithPadding(base64.NoPadding).DecodeString(strings.Trim(string(b), "\""))
 	if err != nil {
