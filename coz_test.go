@@ -34,6 +34,7 @@ func ExampleCoz_verifyBinary() {
 	// true <nil>
 }
 
+// ExamplePay_embedded demonstrates signing a Pay with a custom struct set in Pay.Struct.
 func ExamplePay_embedded() {
 	// Example custom struct.
 	type User struct {
@@ -252,7 +253,7 @@ func ExamplePay_String_custom() {
 	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification."}
 }
 
-// Example demonstrating that unmarshalling a `pay` that has duplicate field
+// ExamplePay_UnmarshalJSON_duplicate demonstrates that unmarshalling a `pay` that has duplicate field
 // names results in an error.
 func ExamplePay_UnmarshalJSON_duplicate() {
 	h := &Pay{}
@@ -264,7 +265,7 @@ func ExamplePay_UnmarshalJSON_duplicate() {
 	// Coz: JSON duplicate field "alg"
 }
 
-// Example demonstrating that unmarshalling a `coz` that has duplicate field
+// ExampleCoz_UnmarshalJSON_duplicate demonstrates that unmarshalling a `coz` that has duplicate field
 // names results in an error.
 func ExampleCoz_UnmarshalJSON_duplicate() {
 	h := &Pay{}
@@ -296,6 +297,7 @@ func ExampleCoz_embed() {
 	// {"name":"Bob","coz":{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"}}
 }
 
+// ExampleCoz_String demonstrates printing a Coz.
 func ExampleCoz_String() {
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
@@ -429,6 +431,7 @@ func TestPay_SignPayJSON_CustomFields(t *testing.T) {
 	}
 }
 
+// ExampleCoz_Meta demonstrates populating can, cad, and czd with Coz.Meta.
 func ExampleCoz_Meta() {
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
@@ -446,6 +449,7 @@ func ExampleCoz_Meta() {
 	//{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"can":["msg","alg","now","tmb","typ"],"cad":"XzrXMGnY0QFwAKkr43Hh-Ku3yUS8NVE0BdzSlMLSuTU","sig":"OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg","czd":"xrYMu87EXes58PnEACcDW1t0jF2ez4FCN-njTF0MHNo"}
 }
 
+// ExampleCoz_MetaWithAlg demonstrates MetaWithAlg with matching, missing, and mismatched algs.
 func ExampleCoz_MetaWithAlg() {
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
@@ -511,6 +515,7 @@ func ExampleCoz_MetaWithAlg() {
 	// {"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"can":["msg","now","tmb","typ"],"cad":"BZxsmjnmvPrvEQHZ6Ux0IR1QPFRhpjSmkpAjKvUMtfc"}
 }
 
+// ExampleCoz_MetaWithAlg_contextual demonstrates MetaWithAlg when sig or pay.alg is missing.
 func ExampleCoz_MetaWithAlg_contextual() {
 	// Test MetaWithAlg using no sig, which should calc what it can.
 	cz := new(Coz)
@@ -562,6 +567,7 @@ func ExampleCoz_jsonUnmarshal() {
 	//{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"}
 }
 
+// ExampleCoz_jsonMarshal demonstrates JSON marshaling of a Coz.
 func ExampleCoz_jsonMarshal() {
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
@@ -579,6 +585,7 @@ func ExampleCoz_jsonMarshal() {
 	//{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"}
 }
 
+// ExampleCoz_jsonMarshalPretty demonstrates pretty JSON marshaling of a Coz.
 func ExampleCoz_jsonMarshalPretty() {
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
@@ -647,6 +654,7 @@ func ExampleMarshal_jsonRawMessage() {
 	// {"obj":null}
 }
 
+// Example_checkJSON demonstrates that checkJSON returns the top-level names.
 func Example_checkJSON() {
 
 	data := `{"a": "x", "b":"y", "c": {"z": 1, "zz": 2}}`
@@ -660,6 +668,7 @@ func Example_checkJSON() {
 	// [a b c]
 }
 
+// Test_checkJSON tests checkJSON on valid JSON and on duplicate names.
 func Test_checkJSON(t *testing.T) {
 	// Happy path; no duplicate.  Should not error.
 	data := `{"a": "x", "b":"y", "c": {"z": 1, "zz": 2}}`
@@ -686,7 +695,7 @@ func Test_checkJSON(t *testing.T) {
 	}
 }
 
-// Example demonstrating RVK_MAX_SIZE enforcement for revoke messages.
+// Example_rvk_max_size demonstrates RVK_MAX_SIZE enforcement for revoke messages.
 func Example_rvk_max_size() {
 	// Save original and restore after test.
 	original := RVK_MAX_SIZE
@@ -719,7 +728,7 @@ func Example_rvk_max_size() {
 	// <nil>
 }
 
-// Demonstrates expectations for values that are non-integer, negative, too
+// Example_now_rvk_correct_incorrect demonstrates expectations for values that are non-integer, negative, too
 // large, and normal values for `rvk` and `now`.  Because this is so critical,
 // tests are exhaustive for every condition for both `now` and `rvk`.
 func Example_now_rvk_correct_incorrect() {

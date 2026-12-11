@@ -109,6 +109,7 @@ var jsonGoldenCases = []struct {
 	}},
 }
 
+// TestJSONGolden tests that Coz's JSON output matches the encoding/json v1 golden values.
 func TestJSONGolden(t *testing.T) {
 	for _, c := range jsonGoldenCases {
 		b, err := c.f()

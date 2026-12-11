@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// Canon returns the current canon from raw JSON.
+// Canon returns the canon (top-level field names) of raw JSON.
 //
 // It returns only top level fields with no recursion or promotion of embedded
 // fields. Errors if raw is not a JSON object.
@@ -90,7 +90,7 @@ func (o orderedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return enc.WriteToken(jsontext.EndObject)
 }
 
-// CanonicalHash accepts []byte and optional canon and returns digest.
+// CanonicalHash returns the digest of input canonicalized by canon.
 //
 // If input is already in canonical form, Hash() may also be called instead.
 func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error) {

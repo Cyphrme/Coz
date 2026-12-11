@@ -90,7 +90,7 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 	return c, c.Thumbprint()
 }
 
-// NewKey generates a new signing Coz key.
+// NewSigningKey generates a new signing Coz key.
 func NewSigningKey(alg SigAlg) (c *Key, err error) {
 	return NewKey(SEAlg(alg))
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 )
 
+// ExampleCanon demonstrates listing the top-level names of a JSON object.
 func ExampleCanon() {
 	b := []byte(`{"z":"z", "a":"a"}`)
 
@@ -17,7 +18,8 @@ func ExampleCanon() {
 	// [z a]
 }
 
-// ExampleCanonicalHash. See also Example_genCad
+// ExampleCanonicalHash demonstrates CanonicalHash with and without a canon.
+// See also ExampleCanonicalHash_genCad.
 func ExampleCanonicalHash() {
 	canon := []string{"alg", "now", "msg", "tmb", "typ"}
 	cad, err := CanonicalHash([]byte(GoldenPay), canon, SHA256)
@@ -38,7 +40,7 @@ func ExampleCanonicalHash() {
 	// XzrXMGnY0QFwAKkr43Hh-Ku3yUS8NVE0BdzSlMLSuTU
 }
 
-// Demonstrates expected behavior for invalid HshAlgs.
+// ExampleCanonicalHash_invalidAlg demonstrates that CanonicalHash errors on invalid HshAlgs.
 func ExampleCanonicalHash_invalidAlg() {
 	_, err := CanonicalHash([]byte(GoldenPay), nil, "")
 	fmt.Println(err)
@@ -49,7 +51,7 @@ func ExampleCanonicalHash_invalidAlg() {
 	// Hash: invalid HshAlg "test"
 }
 
-// Example CanonicalHash for all hashing algos.
+// ExampleCanonicalHash_permutations demonstrates CanonicalHash for every hash alg.
 func ExampleCanonicalHash_permutations() {
 	canon := []string{"alg", "now", "msg", "tmb", "typ"}
 	algs := []string{"SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "SHAKE128", "SHAKE256"}
@@ -74,7 +76,7 @@ func ExampleCanonicalHash_permutations() {
 	// E69mg44guTRhPqoO1AVXnzV0gQQTWZ9C_UZAY_wxyoWI93WI-OaVNd0mqTur1KfH5oBeTklnauBd0o4iBOhKHg
 }
 
-// ExampleCanonical.
+// ExampleCanonical demonstrates Canonical with a nil canon and with a struct canon.
 func ExampleCanonical() {
 	var b []byte
 	var err error
@@ -143,6 +145,7 @@ func ExampleCanonical_struct() {
 	// U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
 }
 
+// ExampleCanonical_slice demonstrates CanonicalHash with a []string canon.
 func ExampleCanonical_slice() {
 	dig, err := CanonicalHash([]byte(GoldenKeyString), KeyCanon, GoldenKey.Alg.Hash())
 	if err != nil {
