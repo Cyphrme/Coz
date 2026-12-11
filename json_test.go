@@ -316,3 +316,25 @@ func TestIssue44(t *testing.T) {
 		}
 	}
 }
+
+// TestUnmarshalErrorTypes checks that unmarshal errors name the public type,
+// not the unexported unmarshal helper type.
+func TestUnmarshalErrorTypes(t *testing.T) {
+	type outerPtr struct {
+		C *Coz `json:"c"`
+	}
+	for _, c := range []struct {
+		name string
+		f    func() error
+		want string
+	}{
+		{"Coz", func() error { return new(Coz).UnmarshalJSON([]byte(`[]`)) }, "coz.Coz"},
+		{"Pay", func() error { return new(Pay).UnmarshalJSON([]byte(`[]`)) }, "coz.Pay"},
+		{"Key", func() error { return new(Key).UnmarshalJSON([]byte(`[]`)) }, "coz.Key"},
+		{"*Coz field", func() error { return json.Unmarshal([]byte(`{"c":"x"}`), new(outerPtr)) }, "coz.Coz"},
+	} {
+		if err := c.f(); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want error containing %q, got: %v", c.name, c.want, err)
+		}
+	}
+}
