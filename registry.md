@@ -54,8 +54,8 @@ Coz.
 ### EdDSA
 - For `Ed25519`, use \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
   \([4]R = [4]([s]B - [k]A)\).
-- `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the SHA-512 prehash.
-  It is verified per RFC 8032 (cofactorless).
+- `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the message. It is verified per
+  RFC 8032 (cofactorless).
 - `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message.
 - `Ed448ph` is RFC 8032 Ed448ph with an empty context; `cad` is the message.
   It is verified like `Ed448`.

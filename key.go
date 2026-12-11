@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha512"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -201,7 +202,8 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		}
 		pk := ed25519.NewKeyFromSeed(c.Prv)
 		if c.Alg.SigAlg() == Ed25519ph {
-			return pk.Sign(nil, digest, ed25519phOpts)
+			sum := sha512.Sum512(digest)
+			return pk.Sign(nil, sum[:], ed25519phOpts)
 		}
 		// Alternatively, concat prv with pub
 		// b := make([]coz.B64, 64)
@@ -210,8 +212,8 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	}
 }
 
-// ed25519phOpts selects Ed25519ph (RFC 8032): the digest is the SHA-512
-// prehash, PH(M).
+// ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
+// SHA-512 prehash PH(M), so callers pass the SHA-512 of `cad`, the message.
 var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
@@ -362,7 +364,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	case ES256k:
 		return c.verifyES256k(digest, sig)
 	case Ed25519ph:
-		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), digest, sig, ed25519phOpts) == nil
+		sum := sha512.Sum512(digest)
+		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), sum[:], sig, ed25519phOpts) == nil
 	case Ed25519:
 		// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
 		// reject S >= L, and accept non-canonical and low-order points.
