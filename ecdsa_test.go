@@ -1,0 +1,245 @@
+package coz
+
+import (
+	"bytes"
+	"crypto/elliptic"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
+)
+
+// ExampleECDSAToLowSSig demonstrates converting non-coz compliant high S
+// signatures to the canonicalized, coz compliant low-S form.
+func ExampleECDSAToLowSSig() {
+	highSCozies := []string{
+		`{"pay":{},"sig":"nN7tddth3aiSHaEh0WfhFzXFSSWuAfB7wdS_fUAc9kai2fBx9jXY8j-MWDZW-5Pm4AsX7ed5UQ9MAStNOMNa8g"}`,
+		`{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"fGNQ_xCWAlvSjuNZdh6Suam7_O7-LdoKmC8LAjPawRv7XciadwUmLXGom6StDQKpY5ue0gXuLz3xk-_jhaq_tg"}`,
+	}
+
+	for _, s := range highSCozies {
+		cz := new(Coz)
+		err := json.Unmarshal([]byte(s), cz)
+		if err != nil {
+			panic(err)
+		}
+		v, _ := GoldenKey.VerifyCoz(cz)
+		if v {
+			panic("High S coz should not validate.")
+		}
+
+		err = ECDSAToLowSSig(&GoldenKey, cz)
+		if err != nil {
+			panic(err)
+		}
+
+		v, _ = GoldenKey.VerifyCoz(cz)
+		if !v {
+			panic("low-S coz should validate.")
+		}
+
+		fmt.Printf("%s\n", cz)
+	}
+
+	// Output:
+	// {"pay":{},"sig":"nN7tddth3aiSHaEh0WfhFzXFSSWuAfB7wdS_fUAc9kZdJg-NCconDsBzp8mpBGwY3Nviv7-eTXWnuJ91w5_KXw"}
+	// {"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"fGNQ_xCWAlvSjuNZdh6Suam7_O7-LdoKmC8LAjPawRsEojdkiPrZ045XZFtS8v1WWUtb26Epb0cCJdrfdrhlmw"}
+}
+
+// Test_lowS tests to make sure generated ECDSA keys are low-s and not high-s.
+func Test_lowS(t *testing.T) {
+	d, err := Hash(SHA512, []byte("7AtyaCHO2BAG06z0W1tOQlZFWbhxGgqej4k9-HWP3DE-zshRbrE-69DIfgY704_FDYez7h_rEI1WQVKhv5Hd5Q"))
+	if err != nil {
+		panic(err)
+	}
+
+	// Tests runs 512 times (4 * 128)
+	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k}
+	for i := 0; i < 128; i++ {
+		for _, alg := range algs {
+			ck, err := NewSigningKey(alg)
+			if err != nil {
+				panic(err)
+			}
+			sig, err := ck.Sign(d)
+			if err != nil {
+				panic(err)
+			}
+
+			size := ck.Alg.SigAlg().SigSize() / 2
+			s := big.NewInt(0).SetBytes(sig[size:])
+			ls, err := IsLowS(ck, s)
+			if err != nil {
+				panic(err)
+			}
+			if !ls {
+				t.Errorf("Signature was not low-s")
+			}
+		}
+	}
+}
+
+// TestECDSALowS checks low-S for every ECDSA alg: Sign produces low-S, the
+// high-S form N - s of a valid signature is rejected, and ToLowS and
+// ECDSAToLowSSig restore the original low-S signature.
+func TestECDSALowS(t *testing.T) {
+	// N from the stdlib and dcrd, not curveOrders: a wrong curveOrders entry would
+	// cancel out when both building and repairing high-S.
+	orders := map[SigAlg]*big.Int{
+		ES224:  elliptic.P224().Params().N,
+		ES256:  elliptic.P256().Params().N,
+		ES384:  elliptic.P384().Params().N,
+		ES512:  elliptic.P521().Params().N,
+		ES256k: secp256k1.S256().Params().N,
+	}
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
+		t.Run(string(alg), func(t *testing.T) {
+			k, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := Hash(alg.Hash(), []byte("msg"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sig, err := k.Sign(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			size := alg.SigSize() / 2
+			r := new(big.Int).SetBytes(sig[:size])
+			s := new(big.Int).SetBytes(sig[size:])
+			if low, err := IsLowS(k, s); err != nil || !low {
+				t.Fatalf("Sign produced high-S: %v", err)
+			}
+			if !k.Verify(d, sig) {
+				t.Fatal("low-S signature rejected")
+			}
+
+			highS := new(big.Int).Sub(orders[alg], s)
+			high := PadInts(r, highS, alg.SigSize())
+			if k.Verify(d, high) {
+				t.Fatal("high-S signature accepted")
+			}
+			repaired := new(big.Int).Set(highS)
+			if err := ToLowS(k, repaired); err != nil {
+				t.Fatal(err)
+			}
+			if repaired.Cmp(s) != 0 {
+				t.Fatal("ToLowS did not restore the original low-S")
+			}
+			if !k.Verify(d, PadInts(r, repaired, alg.SigSize())) {
+				t.Fatal("repaired signature rejected")
+			}
+
+			// Same through ECDSAToLowSSig on a coz.
+			cz, err := k.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi"}`, alg)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			lowSig := bytes.Clone(cz.Sig)
+			cz.Sig = PadInts(new(big.Int).SetBytes(cz.Sig[:size]), new(big.Int).Sub(orders[alg], new(big.Int).SetBytes(cz.Sig[size:])), alg.SigSize())
+			if ok, _ := k.VerifyCoz(cz); ok {
+				t.Fatal("high-S coz accepted")
+			}
+			if err := ECDSAToLowSSig(k, cz); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(cz.Sig, lowSig) {
+				t.Fatal("ECDSAToLowSSig did not restore the original low-S signature")
+			}
+			if ok, err := k.VerifyCoz(cz); !ok || err != nil {
+				t.Fatalf("repaired coz: %t, %v", ok, err)
+			}
+		})
+	}
+}
+
+// Test_curveOrder tests that the curve order values are correct.
+func Test_curveOrder(t *testing.T) {
+	algs := []SigAlg{
+		ES224,
+		ES256,
+		ES384,
+		ES512,
+		ES256k,
+	}
+
+	s := ""
+	for _, a := range algs {
+		hexSize := Alg(a).Params().PubSize
+		s += fmt.Sprintf("%0"+strconv.Itoa(hexSize)+"X\n", curveOrders[a])
+	}
+	s += "\n"
+	for _, a := range algs {
+		hexSize := Alg(a).Params().PubSize
+		s += fmt.Sprintf("%0"+strconv.Itoa(hexSize)+"X\n", curveHalfOrders[a])
+	}
+
+	golden := `FFFFFFFFFFFFFFFFFFFFFFFFFFFF16A2E0B8F03E13DD29455C5C2A3D
+FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973
+01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+
+7FFFFFFFFFFFFFFFFFFFFFFFFFFF8B51705C781F09EE94A2AE2E151E
+7FFFFFFF800000007FFFFFFFFFFFFFFFDE737D56D38BCF4279DCE5617E3192A8
+7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE3B1A6C0FA1B96EFAC0D06D9245853BD76760CB5666294B9
+00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFD28C343C1DF97CB35BFE600A47B84D2E81DDAE4DC44CE23D75DB7DB8F489C3204
+7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0
+`
+	if s != golden {
+		t.Errorf("incorrect curve order values")
+	}
+}
+
+// TestECDSAInvalidPub tests that ECDSA public keys not on the curve are
+// rejected.  Coz depends on the standard library's on-curve check
+// (ecdsa.ParseUncompressedPublicKey); these cases guard against a regression
+// there, in either direction.  See Cyphrme/Coz#44.
+func TestECDSAInvalidPub(t *testing.T) {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
+		t.Run(string(alg), func(t *testing.T) {
+			good, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, _ := Hash(good.Alg.Hash(), []byte("msg"))
+			sig, err := good.Sign(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pub := func(p B64) *Key { return &Key{Alg: SEAlg(alg), Pub: p} }
+			if err := pub(good.Pub).Correct(); err != nil || !pub(good.Pub).Verify(d, sig) {
+				t.Fatalf("valid pub rejected: %v", err)
+			}
+
+			offCurve := slices.Clone(good.Pub)
+			offCurve[len(offCurve)-1] ^= 1
+			bad := []struct {
+				name string
+				pub  B64
+			}{
+				{"all zeros (off curve)", make(B64, len(good.Pub))},
+				{"off curve", offCurve},
+				{"out of range (all 0xff)", slices.Repeat([]byte{0xff}, len(good.Pub))},
+			}
+			for _, b := range bad {
+				if pub(b.pub).Correct() == nil {
+					t.Errorf("%s: Correct should error", b.name)
+				}
+				if pub(b.pub).Verify(d, sig) {
+					t.Errorf("%s: Verify should be false", b.name)
+				}
+				j := fmt.Sprintf(`{"alg":%q,"pub":%q}`, alg, b.pub.String())
+				if json.Unmarshal([]byte(j), new(Key)) == nil {
+					t.Errorf("%s: Unmarshal should error", b.name)
+				}
+			}
+		})
+	}
+}
