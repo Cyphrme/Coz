@@ -141,7 +141,8 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// Sign uses a private Coz key to sign a digest.
+// Sign uses a private Coz key to sign digest. Alg takes digest, typically
+// `cad`, as the message, not a prehash.
 //
 // Sign() and Verify() do not check if the Coz is correct, such as checking
 // pay.alg and pay.tmb matches with Key.  Use SignPay, SignCoz, SignPayJSON,
@@ -327,7 +328,8 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 	return nil
 }
 
-// Verify uses a Coz key to verify a digest.  Typically digest is `cad`.
+// Verify uses a Coz key to verify sig over digest. Alg takes digest,
+// typically `cad`, as the message, not a prehash.
 //
 // The signature must be exactly Alg.SigSize() bytes. For example, ECDSA
 // signatures are r || s with each integer left-padded to a fixed width.
