@@ -83,15 +83,10 @@ func verifyEd448(pub, msg, sig B64) bool {
 	S := &goldilocks.Scalar{}
 	S.FromBytes(sig[ed448PubSize:])
 
-	// circl's CombinedMult drops any torsion component of the point passed to
-	// it. Clearing torsion from A first, with A4 = [4]A, makes
-	// [k]A4 exact. Then [4]([S]B - [k]A) = [4S]B - [k]A4.
+	// [4] clears torsion on both sides, so it doesn't matter that
+	// CombinedMult drops any torsion from A.
 	c := goldilocks.Curve{}
-	A4 := c.Double(c.Double(A))
-	A4.Neg()
-	S4 := &goldilocks.Scalar{}
-	S4.Add(S, S)
-	S4.Add(S4, S4) // 4S mod L.
-	lhs := c.CombinedMult(S4, k, A4)
-	return lhs.IsEqual(c.Double(c.Double(R))) // [4]R
+	A.Neg()
+	lhs := c.CombinedMult(S, k, A) // [S]B - [k]A
+	return c.Double(c.Double(lhs)).IsEqual(c.Double(c.Double(R)))
 }
