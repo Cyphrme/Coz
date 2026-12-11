@@ -2,6 +2,7 @@ package coz
 
 import (
 	"fmt"
+	"testing"
 )
 
 // ExampleAlg_jsonMarshal demonstrates JSON marshaling of Alg and SEAlg.
@@ -202,4 +203,31 @@ func ExampleAlg_Params() {
 	// {"Name":"SHA3-512","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-512","HashSize":64,"HashSizeB64":86}
 	// {"Name":"SHAKE128","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE128","HashSize":32,"HashSizeB64":43}
 	// {"Name":"SHAKE256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86}
+}
+
+// TestParseTypedUnknown checks that SEAlg.Parse and HshAlg.Parse return their
+// own unknown value for unknown names.
+func TestParseTypedUnknown(t *testing.T) {
+	for _, s := range []string{"foo", ""} {
+		var se SEAlg
+		se.Parse(s)
+		if se != SEAlgUnknown {
+			t.Errorf("SEAlg.Parse(%q) = %q, want %q", s, se, SEAlgUnknown)
+		}
+		var h HshAlg
+		h.Parse(s)
+		if h != UnknownHshAlg {
+			t.Errorf("HshAlg.Parse(%q) = %q, want %q", s, h, UnknownHshAlg)
+		}
+	}
+	var se SEAlg
+	se.Parse("ES256")
+	if se != SEAlg(ES256) {
+		t.Errorf("SEAlg.Parse(%q) = %q, want ES256", "ES256", se)
+	}
+	var h HshAlg
+	h.Parse("SHA-256")
+	if h != SHA256 {
+		t.Errorf("HshAlg.Parse(%q) = %q, want SHA-256", "SHA-256", h)
+	}
 }

@@ -313,6 +313,9 @@ func (se SEAlg) SigAlg() SigAlg {
 // Parse parses the name s into SEAlg.
 func (se *SEAlg) Parse(s string) {
 	*se = SEAlg(Parse(s))
+	if *se == SEAlg(UnknownAlg) {
+		*se = SEAlgUnknown
+	}
 }
 
 // Curve returns the curve for SEAlg.
@@ -458,6 +461,9 @@ func (s SigAlg) SigSize() int {
 // Parse parses the name s into HshAlg.
 func (h *HshAlg) Parse(s string) {
 	*h = HshAlg(Parse(s))
+	if *h == HshAlg(UnknownAlg) {
+		*h = UnknownHshAlg
+	}
 }
 
 // ParseHashAlg returns the HshAlg named s.
