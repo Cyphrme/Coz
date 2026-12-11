@@ -210,3 +210,28 @@ func TestB64UnmarshalJSONNull(t *testing.T) {
 		}
 	}
 }
+
+// TestB64UnmarshalJSONString checks that B64 unmarshals only a JSON string or
+// null, rejecting true and numbers.
+func TestB64UnmarshalJSONString(t *testing.T) {
+	for _, in := range []string{`true`, `false`, `123`} {
+		b := B64("xx")
+		if err := json.Unmarshal([]byte(in), &b); err == nil {
+			t.Errorf("%s: got %v, want error", in, b)
+		}
+	}
+	for _, tt := range []struct {
+		in   string
+		want string
+	}{
+		{`"AP8"`, "\x00\xff"},
+		{`null`, ""},
+	} {
+		var b B64
+		if err := json.Unmarshal([]byte(tt.in), &b); err != nil {
+			t.Errorf("%s: %v", tt.in, err)
+		} else if string(b) != tt.want {
+			t.Errorf("%s: got %v, want %v", tt.in, []byte(b), []byte(tt.want))
+		}
+	}
+}
