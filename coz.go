@@ -252,6 +252,9 @@ func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 // names of b in order. If custom is false, custom fields are validated but not
 // kept, which is for callers that only need the standard Coz fields.
 func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
+	if len(b) == 0 { // Clearer than jsontext's "unexpected EOF".
+		return nil, errors.New("Coz: missing pay")
+	}
 	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.

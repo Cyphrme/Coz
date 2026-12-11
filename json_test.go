@@ -338,3 +338,18 @@ func TestUnmarshalErrorTypes(t *testing.T) {
 		}
 	}
 }
+
+// TestMissingPay checks that a Coz without pay, such as a wrapped coz
+// unmarshaled as a Coz, errors with a clear message.
+func TestMissingPay(t *testing.T) {
+	cz := new(Coz)
+	if err := json.Unmarshal([]byte(`{"coz":{"pay":{"alg":"ES256"}}}`), cz); err != nil {
+		t.Fatal(err)
+	}
+	if err := cz.MetaWithAlg(SEAlg(ES256)); err == nil || err.Error() != "Coz: missing pay" {
+		t.Errorf("MetaWithAlg: want %q, got %v", "Coz: missing pay", err)
+	}
+	if _, err := GoldenKey.VerifyCoz(cz); err == nil || err.Error() != "Coz: missing pay" {
+		t.Errorf("VerifyCoz: want %q, got %v", "Coz: missing pay", err)
+	}
+}
