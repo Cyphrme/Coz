@@ -137,8 +137,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 // including `Key` and `Parsed`. Errors on duplicates and invalid UTF-8.
 // See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
-	type coz2 Coz // Break infinite unmarshal loop
-	cz2 := new(coz2)
+	cz2 := new(coz2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, cz2)
 	if err != nil {
 		return jsonErr(err)
@@ -214,8 +213,7 @@ func (p Pay) String() string {
 // Solution from Jonathan Hall:
 // https://jhall.io/posts/go-json-tricks-embedded-marshaler
 func (p *Pay) MarshalJSON() ([]byte, error) {
-	type pay2 Pay // Break infinite Marshal loop
-	pay, err := Marshal((*pay2)(p))
+	pay, err := Marshal((*pay2)(p)) // Break infinite Marshal loop
 	if err != nil {
 		return nil, err
 	}
@@ -254,8 +252,7 @@ func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 // names of b in order. If custom is false, custom fields are validated but not
 // kept, which is for callers that only need the standard Coz fields.
 func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
-	type pay2 Pay // Break infinite unmarshal loop
-	p2 := new(pay2)
+	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
 	// Struct tag order is canonical for typed structs, so don't set can.
@@ -566,6 +563,7 @@ func checkJSON(b []byte) (topLevelNames []string, err error) {
 
 // jsonErr converts a JSON duplicate name error into [ErrJSONDuplicate]. As
 // with encoding/json (v1), errors from UnmarshalJSON methods are not wrapped.
+// It also reports the public type instead of the unexported helper type.
 func jsonErr(err error) error {
 	var se *jsontext.SyntacticError
 	if errors.As(err, &se) && errors.Is(se.Err, jsontext.ErrDuplicateName) {
@@ -576,8 +574,25 @@ func jsonErr(err error) error {
 		reflect.PointerTo(me.GoType).Implements(reflect.TypeFor[json.Unmarshaler]()) {
 		return jsonErr(me.Err)
 	}
+	if errors.As(err, &me) {
+		switch me.GoType {
+		case reflect.TypeFor[coz2]():
+			me.GoType = reflect.TypeFor[Coz]()
+		case reflect.TypeFor[pay2]():
+			me.GoType = reflect.TypeFor[Pay]()
+		case reflect.TypeFor[key2]():
+			me.GoType = reflect.TypeFor[Key]()
+		}
+	}
 	return err
 }
+
+// Helper types without Coz's, Pay's, and Key's (un)marshal methods.
+type (
+	coz2 Coz // Break infinite unmarshal loop
+	pay2 Pay // Break infinite (un)marshal loop
+	key2 Key // Break infinite unmarshal loop
+)
 
 // Timestamp is positive UTC Unix time in seconds with a max value of 2^53 - 1.
 // This ensures safe round-trip representation in environments like JavaScript
