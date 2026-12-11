@@ -29,7 +29,9 @@ func (c *Key) checkPubEd448() error {
 }
 
 // sLessThanL returns true if the little endian bytes s are less than the group
-// order L. S is 57 bytes, but L is 56 bytes, so the last byte must be zero.
+// order L. Verify must reject S >= L because S is reduced mod L, so S + L would
+// also verify, making signatures malleable (RFC 8032 §5.2.7). S is 57 bytes,
+// but L is 56 bytes, so the last byte must be zero.
 func sLessThanL(s []byte) bool {
 	if len(s) != ed448PubSize || s[ed448PubSize-1] != 0 {
 		return false
@@ -53,6 +55,7 @@ func verifyEd448(pub, msg, sig B64) bool {
 	if len(pub) != ed448PubSize || len(sig) != ed448SigSize {
 		return false
 	}
+	// Reject S >= L so signatures aren't malleable.
 	if !sLessThanL(sig[ed448PubSize:]) {
 		return false
 	}
