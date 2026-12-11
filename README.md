@@ -309,7 +309,7 @@ current Unix timestamp is the suggested value.
 
 - `rvk` - Unix timestamp of key expiry.
 
-`rvk` and `now` must be positive integers less than 2^53 – 1
+`rvk` and `now` must be non-negative integers less than 2^53 – 1
 (9,007,199,254,740,991), which is the integer precision limit specified by 
 IEEE 754 minus one. Implementations must error if either value is not an 
 integer or is larger than 2^53 - 1.
