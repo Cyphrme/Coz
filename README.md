@@ -672,7 +672,7 @@ fields `pay.alg` and `pay.tmb` is preferred.
 
 An **empty coz**, which has an empty `pay` and populated `sig`, is legitimate.
 It may be verified if `key` is known. The following empty coz was signed with
-the example key "cLj8vs".
+the example key "U5XUZots".
 
 ```json
 {
