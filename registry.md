@@ -46,6 +46,8 @@ underspecified or optional. This section defines the tighter rules required for
 Coz.
 
 ### ECDSA
+- `cad` is the message, so `sig` is over H(`cad`), where H is the alg's hash.
+  Standard ECDSA APIs, such as WebCrypto, verify with `cad` as the message.
 - Reject signatures where \(S > n/2\) (low-S required).
 - Reject \(R = 0\), \(S = 0\), or values \(\ge n\).
 - Reject public keys that are not on the curve (this includes (0, 0)).

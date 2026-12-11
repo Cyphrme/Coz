@@ -129,8 +129,9 @@ The JSON name `coz` may be used to wrap a coz.
 - `pay` "Payload" Signed payload. E.g. `"pay":{"msg":...,"alg":...}`
 - `sig` "Signature" Signature over `cad`. E.g. `"sig":"6PGc7F..."`
 
-`sig` is the signature over the raw bytes of `cad` (the b64ut-decoded digest).
-`cad` is not rehashed before signing. `czd`'s hashing algorithm must align with
+`sig` is the signature with the raw bytes of `cad` (the b64ut-decoded digest)
+as the message. Algorithms that hash the message, such as ECDSA, hash `cad`
+with `alg`'s hash before signing. `czd`'s hashing algorithm must align with
 `alg` in `pay`. `czd` refers to a particular signed message just as `cad` refers
 to a particular payload. `cad` and `czd` are calculated from brace to brace,
 including the braces. `cad` and `czd` are recalculatable and are recommended to
