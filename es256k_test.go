@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	json "encoding/json/v2"
-
-	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 )
 
 // secp256k1 constants, hex.
@@ -138,9 +136,8 @@ func TestES256kWycheproof(t *testing.T) {
 	var accepted, rejected int
 	for _, c := range wycheproofCases {
 		k := &Key{Alg: SEAlg(ES256k), Pub: hexb(wycheproofPubs[c.pub])}
-		d := sha256.Sum256(hexb(c.msg))
 		sig := append(hexb(c.r), hexb(c.s)...)
-		if got := k.Verify(d[:], sig); got != c.ok {
+		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // `cad` is the message.
 			t.Errorf("tcId %d (%s): Verify = %t, want %t", c.tcID, c.note, got, c.ok)
 		}
 		if c.ok {
@@ -170,37 +167,20 @@ func TestES256kKnownKey(t *testing.T) {
 	}
 }
 
-// TestES256kEmptyDigest checks that ES256k rejects an empty digest, as ES256 does.
-func TestES256kEmptyDigest(t *testing.T) {
+// TestES256kEmptyMessage checks that ES256k signs and verifies an empty
+// message, as ES256 does. ECDSA signs H(message), which is never empty.
+func TestES256kEmptyMessage(t *testing.T) {
 	for _, alg := range []SigAlg{ES256, ES256k} {
 		k, err := NewKey(SEAlg(alg))
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, empty := range []B64{nil, {}} {
-			if _, err := k.Sign(empty); err == nil || err.Error() != "ecdsa: hash cannot be empty" {
-				t.Errorf("%s: Sign(empty) err = %v", alg, err)
+			sig, err := k.Sign(empty)
+			if err != nil || !k.Verify(empty, sig) {
+				t.Errorf("%s: empty message sign/verify failed: %v", alg, err)
 			}
 		}
-	}
-
-	// A valid signature over the empty digest, made with dcrd directly since
-	// Sign now refuses it.
-	k, err := NewKey(SEAlg(ES256k))
-	if err != nil {
-		t.Fatal(err)
-	}
-	prv, err := parsePrvES256k(k.Prv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sig := ecdsa.Sign(prv, nil)
-	r, sv := sig.R(), sig.S()
-	var raw [64]byte
-	r.PutBytesUnchecked(raw[:32])
-	sv.PutBytesUnchecked(raw[32:])
-	if k.Verify(nil, raw[:]) {
-		t.Error("ES256k: Verify accepted an empty digest")
 	}
 }
 

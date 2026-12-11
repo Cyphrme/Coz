@@ -2,7 +2,9 @@ package coz
 
 import (
 	"bytes"
+	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"math/big"
@@ -17,8 +19,8 @@ import (
 // signatures to the canonicalized, coz compliant low-S form.
 func ExampleECDSAToLowSSig() {
 	highSCozies := []string{
-		`{"pay":{},"sig":"nN7tddth3aiSHaEh0WfhFzXFSSWuAfB7wdS_fUAc9kai2fBx9jXY8j-MWDZW-5Pm4AsX7ed5UQ9MAStNOMNa8g"}`,
-		`{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"fGNQ_xCWAlvSjuNZdh6Suam7_O7-LdoKmC8LAjPawRv7XciadwUmLXGom6StDQKpY5ue0gXuLz3xk-_jhaq_tg"}`,
+		`{"pay":{},"sig":"M7KSc35COCVvY1NBE1_SHghyhjp-E3s0Q4Oy1VWteyqgNf9tIsApPtsUTAXOr5Hu4txTzzLh_zTCL6suQ-Y1Fw"}`,
+		`{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"ZJMjyp3jKXdzrGU_1J511t1VxUEWxZLh8K2nTh7HHqrtzXLIcGurQ9E5iomY9_qrCdpl2lcBlKYNmroFmcOKkQ"}`,
 	}
 
 	for _, s := range highSCozies {
@@ -46,8 +48,29 @@ func ExampleECDSAToLowSSig() {
 	}
 
 	// Output:
-	// {"pay":{},"sig":"nN7tddth3aiSHaEh0WfhFzXFSSWuAfB7wdS_fUAc9kZdJg-NCconDsBzp8mpBGwY3Nviv7-eTXWnuJ91w5_KXw"}
-	// {"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"fGNQ_xCWAlvSjuNZdh6Suam7_O7-LdoKmC8LAjPawRsEojdkiPrZ045XZFtS8v1WWUtb26Epb0cCJdrfdrhlmw"}
+	// {"pay":{},"sig":"M7KSc35COCVvY1NBE1_SHghyhjp-E3s0Q4Oy1VWteypfygCR3T_WwiTrs_oxUG4Q2gqm3nQ1n1Axih-UuHzwOg"}
+	// {"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"ZJMjyp3jKXdzrGU_1J511t1VxUEWxZLh8K2nTh7HHqoSMo02j5RUvS7GdXZnCAVUswyU01AWCd7mHxC9Yp-awA"}
+}
+
+// TestECDSACadIsMessage checks that a standard ECDSA verifier, with `cad` as
+// the message, verifies a Coz ES256 signature, and that Coz rejects the old
+// signature over the raw `cad`.
+func TestECDSACadIsMessage(t *testing.T) {
+	cad, pub := MustDecode(GoldenCad), GoldenKey.ToPubEcdsa()
+	sig := MustDecode(GoldenSig)
+	h := sha256.Sum256(cad)
+	if !ecdsa.Verify(pub, h[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])) {
+		t.Error("stdlib should verify sig over SHA-256(cad)")
+	}
+
+	// GoldenSig before cad was the message.
+	old := MustDecode("OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg")
+	if !ecdsa.Verify(pub, cad, new(big.Int).SetBytes(old[:32]), new(big.Int).SetBytes(old[32:])) {
+		t.Fatal("old sig should be over raw cad")
+	}
+	if GoldenKey.Verify(cad, old) {
+		t.Error("Verify should reject sig over raw cad")
+	}
 }
 
 // Test_lowS tests to make sure generated ECDSA keys are low-s and not high-s.

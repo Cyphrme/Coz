@@ -21,7 +21,7 @@ communication.
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
     "typ": "cyphr.me/msg/create"
   },
-  "sig": "OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"
+  "sig": "6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"
 }
 ```
 
@@ -116,7 +116,7 @@ The JSON name `coz` may be used to wrap a coz.
       "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
       "typ": "cyphr.me/msg/create"
     },
-    "sig": "OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"
+    "sig": "6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"
   }
 }
 ```
@@ -125,9 +125,9 @@ The JSON name `coz` may be used to wrap a coz.
 - `coz` "Coz" Coz object. E.g. `{"coz":{"pay":..., sig:...}}`
 - `can` "Canon" Canon of `pay`. E.g. `["msg","alg","now","tmb","typ"]`
 - `cad` "Canon digest" Digest of `pay`. E.g. `"XzrXMG..."`
-- `czd` "Coz digest" Digest of `["cad","sig"]`. E.g. `xrYMu8...`
+- `czd` "Coz digest" Digest of `["cad","sig"]`. E.g. `pLJPWG...`
 - `pay` "Payload" Signed payload. E.g. `"pay":{"msg":...,"alg":...}`
-- `sig` "Signature" Signature over `cad`. E.g. `"sig":"OJ4_ti..."`
+- `sig` "Signature" Signature over `cad`. E.g. `"sig":"6PGc7F..."`
 
 `sig` is the signature over the raw bytes of `cad` (the b64ut-decoded digest).
 `cad` is not rehashed before signing. `czd`'s hashing algorithm must align with
@@ -170,8 +170,8 @@ A tautologic coz:
     },
     "can": ["msg","alg","now","tmb","typ"],
     "cad": "XzrXMGnY0QFwAKkr43Hh-Ku3yUS8NVE0BdzSlMLSuTU",
-    "czd": "xrYMu87EXes58PnEACcDW1t0jF2ez4FCN-njTF0MHNo",
-    "sig": "OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"
+    "czd": "pLJPWGeMfXSYEyKh2NfbupI1nzxiSyLczzHYYc2fjuI",
+    "sig": "6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"
   }
 }
 ```
@@ -187,7 +187,7 @@ Simplified:
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
     "typ": "cyphr.me/msg/create"
   },
-  "sig": "OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"
+  "sig": "6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"
 }
 ```
 
@@ -242,7 +242,7 @@ Using the first example, the following canonical digests are calculated:
 
 - `tmb` is `U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg`
 - `cad` is `XzrXMGnY0QFwAKkr43Hh-Ku3yUS8NVE0BdzSlMLSuTU`.
-- `czd` is `xrYMu87EXes58PnEACcDW1t0jF2ez4FCN-njTF0MHNo`.
+- `czd` is `pLJPWGeMfXSYEyKh2NfbupI1nzxiSyLczzHYYc2fjuI`.
 
 Signing and verification functions must not mutate `pay`. Since `pay`'s canon is
 the present fields, no fields are removed when canonicalizing `pay`.  Any
@@ -276,7 +276,7 @@ to upload a file to a user's account. Note that Coz associates the signature
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
     "typ": "cyphr.me/file/create"
   },
-  "sig": "AV_gPaDCEd9OEyA1oZPo7LwpypzXkk2htmA-bEobpmcA4Vc7xNcaFPVaEBgU8DDCAZcQZcBHgRlOIjNk9g-Mkw"
+  "sig": "DDrJ4pxyu046XxfGil4KYg98cm612Q62fvFFpBiFKoNxWsfYOScet3capjSQKvh1BKXrSihcThGlCrvrpM5jcA"
 }
 ```
 
@@ -337,7 +337,7 @@ methods are outside the scope of Coz.
     "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g",
     "typ": "cyphr.me/key/revoke"
   },
-  "sig": "X7MazsPsPvAeaaZ1A_Zi_pN4Tppfq12q9zSN4OCHs0drYvWuAkKT7c092Y8FCtRmXxt3WyG66Om5jduoULC9fQ"
+  "sig": "psGduF6IbPE_0FRgesk8IxTxxvHU3aqnxssQHB_SxF17-Mx2GeQk_kdOmVycNgB8NTOKC9DauemjImzT2pXIMw"
 }
 ```
 
@@ -677,7 +677,7 @@ the example key "cLj8vs".
 ```json
 {
   "pay": {},
-  "sig": "9iesKUSV7L1-xz5yd3A94vCkKLmdOAnrcPXTU3_qeKSuk4RMG7Qz0KyubpATy0XA_fXrcdaxJTvXg6saaQQcVQ"
+  "sig": "gPqXbNhIdIXtBYq0mIbYe7MmGIVSxIohCHzvzNCPVvZ9KnERSxzfVDzQimBDWHG2H_G3D67AvbV5w-2-aWHU9g"
 }
 ```
 
@@ -932,7 +932,7 @@ When using Coz with HTTP cookies, Coz messages should be JSON minified. For
 example, we've encountered no issues using the first example as a cookie:
 
 ```
-token={"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"}; Path=/;  Secure; Max-Age=999999999; SameSite=None
+token={"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"}; Path=/;  Secure; Max-Age=999999999; SameSite=None
 ```
 
 For more considerations see [http_headers.md][http_headers]
