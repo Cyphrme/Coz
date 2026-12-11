@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math/big"
 
+	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/hdevalence/ed25519consensus"
 )
 
@@ -83,6 +84,14 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 		// ed25519.GenerateKey returns "private key" that is the seed || publicKey.
 		// Remove public key for 32 byte "seed", which is used as the private key.
 		c.Prv = []byte(pri[:32])
+		c.Pub = B64(pub)
+	case Ed448:
+		// circl's private key is seed || pub. The 57 byte seed is `prv`.
+		pub, pri, err := ed448.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, err
+		}
+		c.Prv = []byte(pri[:ed448.SeedSize])
 		c.Pub = B64(pub)
 	}
 
@@ -184,6 +193,9 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		// ECDSA Sig is R || S rounded up to byte left padded.
 		return PadInts(r, s, c.Alg.SigAlg().SigSize()), nil
 	case EdDSA:
+		if c.Alg.SigAlg() == Ed448 {
+			return ed448.Sign(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
+		}
 		pk := ed25519.NewKeyFromSeed(c.Prv)
 		if c.Alg.SigAlg() == Ed25519ph {
 			return pk.Sign(nil, digest, ed25519phOpts)
@@ -319,7 +331,9 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return false
 	}
-	// Exact length for canonical czd
+	// Exact length for canonical czd. The pub and sig length checks also keep
+	// algs of different sizes, such as Ed448 and Ed25519, from verifying each
+	// other's signatures.
 	if len(sig) != c.Alg.SigAlg().SigSize() {
 		return false
 	}
@@ -351,6 +365,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 		// reject S >= L, and accept non-canonical and low-order points.
 		// crypto/ed25519.Verify checks the cofactorless equation instead.
 		return ed25519consensus.Verify(ed25519.PublicKey(c.Pub), digest, sig)
+	case Ed448:
+		return ed448.Verify(ed448.PublicKey(c.Pub), digest, sig, ed448Ctx)
 	}
 }
 
@@ -455,6 +471,9 @@ func (c *Key) Correct() (err error) {
 		if err := c.checkPubEcdsa(); err != nil {
 			return fmt.Errorf("Correct: %w", err)
 		}
+		if err := c.checkPubEd448(); err != nil {
+			return fmt.Errorf("Correct: %w", err)
+		}
 		givenTmb := c.Tmb
 		err := c.Thumbprint()
 		if err != nil {
@@ -520,6 +539,11 @@ func (c *Key) calcPub() B64 {
 		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
 		return []byte(ed25519.NewKeyFromSeed(c.Prv)[32:])
+	case Ed448:
+		if len(c.Prv) != ed448.SeedSize {
+			return nil
+		}
+		return []byte(ed448.NewKeyFromSeed(c.Prv)[ed448.SeedSize:])
 	}
 }
 

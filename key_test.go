@@ -384,6 +384,7 @@ func ExampleNewSigningKey() {
 		ES512,
 		ES256k,
 		Ed25519,
+		Ed448,
 	}
 
 	for _, alg := range algs {
@@ -401,6 +402,7 @@ func ExampleNewSigningKey() {
 	// ES512, true
 	// ES256k, true
 	// Ed25519, true
+	// Ed448, true
 }
 
 // ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing alg.
@@ -501,7 +503,7 @@ func ExampleCanonicalHash_genCad() {
 // go test -bench=.
 // go test -bench=BenchmarkNSV -benchtime=30s
 func BenchmarkNSV(b *testing.B) {
-	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519}
+	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed448}
 	for j := 0; j < b.N; j++ {
 		for _, alg := range algs {
 			ck, err := NewSigningKey(alg)
@@ -959,7 +961,7 @@ func TestKeyTmb_nilX(t *testing.T) {
 // TestVerifySigLength tests that Verify requires a signature exactly the
 // algorithm's size. See Cyphrme/Coz#44.
 func TestVerifySigLength(t *testing.T) {
-	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph} {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448} {
 		t.Run(string(alg), func(t *testing.T) {
 			k, err := NewKey(SEAlg(alg))
 			if err != nil {
