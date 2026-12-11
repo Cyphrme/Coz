@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha512"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -85,7 +86,7 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 		// Remove public key for 32 byte "seed", which is used as the private key.
 		c.Prv = []byte(pri[:32])
 		c.Pub = B64(pub)
-	case Ed448:
+	case Ed448, Ed448ph:
 		// circl's private key is seed || pub. The 57 byte seed is `prv`.
 		pub, pri, err := ed448.GenerateKey(rand.Reader)
 		if err != nil {
@@ -196,9 +197,13 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		if c.Alg.SigAlg() == Ed448 {
 			return ed448.Sign(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
 		}
+		if c.Alg.SigAlg() == Ed448ph {
+			return ed448.SignPh(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
+		}
 		pk := ed25519.NewKeyFromSeed(c.Prv)
 		if c.Alg.SigAlg() == Ed25519ph {
-			return pk.Sign(nil, digest, ed25519phOpts)
+			sum := sha512.Sum512(digest)
+			return pk.Sign(nil, sum[:], ed25519phOpts)
 		}
 		// Alternatively, concat prv with pub
 		// b := make([]coz.B64, 64)
@@ -207,8 +212,8 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	}
 }
 
-// ed25519phOpts selects Ed25519ph (RFC 8032): the digest is the SHA-512
-// prehash, PH(M).
+// ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
+// SHA-512 prehash PH(M), so callers pass the SHA-512 of `cad`, the message.
 var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
@@ -359,14 +364,17 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	case ES256k:
 		return c.verifyES256k(digest, sig)
 	case Ed25519ph:
-		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), digest, sig, ed25519phOpts) == nil
+		sum := sha512.Sum512(digest)
+		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), sum[:], sig, ed25519phOpts) == nil
 	case Ed25519:
 		// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
 		// reject S >= L, and accept non-canonical and low-order points.
 		// crypto/ed25519.Verify checks the cofactorless equation instead.
 		return ed25519consensus.Verify(ed25519.PublicKey(c.Pub), digest, sig)
 	case Ed448:
-		return verifyEd448(c.Pub, digest, sig)
+		return verifyEd448(c.Pub, digest, sig, false)
+	case Ed448ph:
+		return verifyEd448(c.Pub, digest, sig, true)
 	}
 }
 
@@ -539,7 +547,7 @@ func (c *Key) calcPub() B64 {
 		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
 		return []byte(ed25519.NewKeyFromSeed(c.Prv)[32:])
-	case Ed448:
+	case Ed448, Ed448ph:
 		if len(c.Prv) != ed448.SeedSize {
 			return nil
 		}
