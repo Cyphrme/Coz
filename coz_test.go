@@ -35,6 +35,39 @@ func ExampleCoz_verifyBinary() {
 	// true <nil>
 }
 
+// ExampleCoz_wrapped demonstrates unmarshaling and verifying a coz wrapped in
+// "coz", as in the README.
+func ExampleCoz_wrapped() {
+	var w struct {
+		Coz *Coz `json:"coz"`
+	}
+	if err := json.Unmarshal([]byte(`{"coz":`+GoldenCoz+`}`), &w); err != nil {
+		fmt.Println(err)
+	}
+	fmt.Println(GoldenKey.VerifyCoz(w.Coz))
+
+	// Output:
+	// true <nil>
+}
+
+// ExampleCoz_wrappedMarshal demonstrates marshaling a coz wrapped in "coz".
+func ExampleCoz_wrappedMarshal() {
+	cz := new(Coz)
+	if err := json.Unmarshal([]byte(GoldenCoz), cz); err != nil {
+		fmt.Println(err)
+	}
+	b, err := Marshal(struct {
+		Coz *Coz `json:"coz"`
+	}{cz})
+	if err != nil {
+		fmt.Println(err)
+	}
+	fmt.Printf("%s\n", b)
+
+	// Output:
+	// {"coz":{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"}}
+}
+
 // ExamplePay_embedded demonstrates signing a Pay with a custom struct set in Pay.Struct.
 func ExamplePay_embedded() {
 	// Example custom struct.
