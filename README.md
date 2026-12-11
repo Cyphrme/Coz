@@ -550,13 +550,13 @@ The following example, which signs a portion of this README, isn't ergonomic.
 ```
 
 The SHA-256 digest (which aligns with an `alg` of ES256) of the message gives
-`4FO2pB9yGxo8BBW2whULqbL5m7eAfUWOkvgQu7-9h08`, which is then signed.
+`D5yxVJIEuY5K9bXVGMslTeTte6iAoOJhj4vaRV39Lz8`, which is then signed.
 
 ```JSON
 {
   "alg": "ES256",
   "now": 1623132000,
-  "dig": "4FO2pB9yGxo8BBW2whULqbL5m7eAfUWOkvgQu7-9h08",
+  "dig": "D5yxVJIEuY5K9bXVGMslTeTte6iAoOJhj4vaRV39Lz8",
   "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
   "typ": "cyphr.me/msg/dig/create"
 }
@@ -565,8 +565,7 @@ The SHA-256 digest (which aligns with an `alg` of ES256) of the message gives
 Like binary, the text is transported independently of the JSON Coz payload.
 
 ```md
-# Coz
-
+# Coz 
 **Coz** is a cryptographic JSON messaging specification.
 
 [Try Coz out!](https://cyphr.me/coz)
