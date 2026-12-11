@@ -70,6 +70,11 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 		prvBytes := make([]byte, alg.PrvSize())
 		c.Prv = eck.D.FillBytes(prvBytes) // Left pads bytes
 		c.Pub = PadInts(eck.X, eck.Y, alg.PubSize())
+	case ES256k:
+		c.Prv, c.Pub, err = newKeyES256k()
+		if err != nil {
+			return nil, err
+		}
 	case Ed25519, Ed25519ph:
 		pub, pri, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
@@ -141,6 +146,9 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	default:
 		return nil, fmt.Errorf("Sign: unsupported alg %q", c.Alg)
 	case ECDSA:
+		if c.Alg.SigAlg() == ES256k {
+			return c.signES256k(digest)
+		}
 		curve := c.Alg.Curve().EllipticCurve()
 		d := new(big.Int).SetBytes(c.Prv)
 		// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
@@ -334,6 +342,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 			return false
 		}
 		return ecdsa.Verify(pub, digest, r, s)
+	case ES256k:
+		return c.verifyES256k(digest, sig)
 	case Ed25519ph:
 		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), digest, sig, ed25519phOpts) == nil
 	case Ed25519:
@@ -506,6 +516,8 @@ func (c *Key) calcPub() B64 {
 	case ES224, ES256, ES384, ES512:
 		pukx, puky := c.Alg.Curve().EllipticCurve().ScalarBaseMult(c.Prv)
 		return PadInts(pukx, puky, c.Alg.PubSize())
+	case ES256k:
+		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
 		return []byte(ed25519.NewKeyFromSeed(c.Prv)[32:])
 	}
@@ -522,12 +534,20 @@ func (c *Key) checkPubEcdsa() error {
 	if c.Alg.SigAlg().Genus() != ECDSA {
 		return nil
 	}
+	if c.Alg.SigAlg() == ES256k {
+		_, err := parsePubES256k(c.Pub)
+		return err
+	}
 	_, err := c.parsePubEcdsa()
 	return err
 }
 
-// ToPubEcdsa converts a Coz Key to [ecdsa.PublicKey].
+// ToPubEcdsa converts a Coz Key to [ecdsa.PublicKey]. Returns nil for ES256k,
+// which has no standard library curve.
 func (c *Key) ToPubEcdsa() (key *ecdsa.PublicKey) {
+	if c.Alg.SigAlg() == ES256k {
+		return nil
+	}
 	size := c.Alg.PubSize() / 2
 	return &ecdsa.PublicKey{
 		Curve: c.Alg.Curve().EllipticCurve(),
@@ -538,20 +558,22 @@ func (c *Key) ToPubEcdsa() (key *ecdsa.PublicKey) {
 
 // curveOrders contains curve group orders.
 var curveOrders = map[SigAlg]*big.Int{
-	ES224: elliptic.P224().Params().N,
-	ES256: elliptic.P256().Params().N,
-	ES384: elliptic.P384().Params().N,
-	ES512: elliptic.P521().Params().N,
+	ES224:  elliptic.P224().Params().N,
+	ES256:  elliptic.P256().Params().N,
+	ES384:  elliptic.P384().Params().N,
+	ES512:  elliptic.P521().Params().N,
+	ES256k: secp256k1Order,
 }
 
 // curveHalfOrders contains curve group orders halved for ToLowS.  From
 // https://github.com/golang/go/issues/54549
 var curveHalfOrders = map[SigAlg]*big.Int{
 	// Logical right shift divides a number by 2 discreetly.
-	ES224: new(big.Int).Rsh(elliptic.P224().Params().N, 1),
-	ES256: new(big.Int).Rsh(elliptic.P256().Params().N, 1),
-	ES384: new(big.Int).Rsh(elliptic.P384().Params().N, 1),
-	ES512: new(big.Int).Rsh(elliptic.P521().Params().N, 1),
+	ES224:  new(big.Int).Rsh(elliptic.P224().Params().N, 1),
+	ES256:  new(big.Int).Rsh(elliptic.P256().Params().N, 1),
+	ES384:  new(big.Int).Rsh(elliptic.P384().Params().N, 1),
+	ES512:  new(big.Int).Rsh(elliptic.P521().Params().N, 1),
+	ES256k: new(big.Int).Rsh(secp256k1Order, 1),
 }
 
 // IsLowS checks if S is a low-S for ECDSA.  See Coz docs on low-S.
@@ -570,7 +592,7 @@ func ToLowS(c *Key, s *big.Int) error {
 		return err
 	}
 	if !lowS {
-		s.Sub(c.Alg.Curve().EllipticCurve().Params().N, s)
+		s.Sub(curveOrders[c.Alg.SigAlg()], s)
 		return nil
 	}
 	return nil

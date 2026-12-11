@@ -3,6 +3,7 @@ package coz
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 )
 
 var GoldenKey = Key{
@@ -368,6 +371,7 @@ func ExampleNewSigningKey() {
 		ES256,
 		ES384,
 		ES512,
+		ES256k,
 		Ed25519,
 	}
 
@@ -384,6 +388,7 @@ func ExampleNewSigningKey() {
 	// ES256, true
 	// ES384, true
 	// ES512, true
+	// ES256k, true
 	// Ed25519, true
 }
 
@@ -413,7 +418,7 @@ func ExampleKey_Correct() {
 
 	keys := []Key{GoldenKeyBadD, GoldenKeyBadX, GoldenKey}
 	// Test new keys.  These keys should pass every test.
-	algs := []string{"ES224", "ES256", "ES384", "ES512", "Ed25519"}
+	algs := []string{"ES224", "ES256", "ES384", "ES512", "ES256k", "Ed25519"}
 	for _, alg := range algs {
 		key, err := NewSigningKey(SigAlg(Parse(alg)))
 		if err != nil {
@@ -468,6 +473,7 @@ func ExampleKey_Correct() {
 	// true, true, true, true, true, true
 	// true, true, true, true, true, true
 	// true, true, true, true, true, true
+	// true, true, true, true, true, true
 }
 
 // See also ExampleCanonicalHash.
@@ -483,7 +489,7 @@ func ExampleCanonicalHash_genCad() {
 // go test -bench=.
 // go test -bench=BenchmarkNSV -benchtime=30s
 func BenchmarkNSV(b *testing.B) {
-	algs := []SigAlg{ES224, ES256, ES384, ES512, Ed25519}
+	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519}
 	for j := 0; j < b.N; j++ {
 		for _, alg := range algs {
 			ck, err := NewSigningKey(alg)
@@ -592,7 +598,7 @@ func Test_lowS(t *testing.T) {
 	}
 
 	// Tests runs 512 times (4 * 128)
-	algs := []SigAlg{ES224, ES256, ES384, ES512}
+	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k}
 	for i := 0; i < 128; i++ {
 		for _, alg := range algs {
 			ck, err := NewSigningKey(alg)
@@ -614,6 +620,82 @@ func Test_lowS(t *testing.T) {
 				t.Errorf("Signature was not low-s")
 			}
 		}
+	}
+}
+
+// TestECDSALowS checks low-S for every ECDSA alg: Sign produces low-S, the
+// high-S form N - s of a valid signature is rejected, and ToLowS and
+// ECDSAToLowSSig restore the original low-S signature.
+func TestECDSALowS(t *testing.T) {
+	// N from the stdlib and dcrd, not curveOrders: a wrong curveOrders entry would
+	// cancel out when both building and repairing high-S.
+	orders := map[SigAlg]*big.Int{
+		ES224:  elliptic.P224().Params().N,
+		ES256:  elliptic.P256().Params().N,
+		ES384:  elliptic.P384().Params().N,
+		ES512:  elliptic.P521().Params().N,
+		ES256k: secp256k1.S256().Params().N,
+	}
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
+		t.Run(string(alg), func(t *testing.T) {
+			k, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := Hash(alg.Hash(), []byte("msg"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sig, err := k.Sign(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			size := alg.SigSize() / 2
+			r := new(big.Int).SetBytes(sig[:size])
+			s := new(big.Int).SetBytes(sig[size:])
+			if low, err := IsLowS(k, s); err != nil || !low {
+				t.Fatalf("Sign produced high-S: %v", err)
+			}
+			if !k.Verify(d, sig) {
+				t.Fatal("low-S signature rejected")
+			}
+
+			highS := new(big.Int).Sub(orders[alg], s)
+			high := PadInts(r, highS, alg.SigSize())
+			if k.Verify(d, high) {
+				t.Fatal("high-S signature accepted")
+			}
+			repaired := new(big.Int).Set(highS)
+			if err := ToLowS(k, repaired); err != nil {
+				t.Fatal(err)
+			}
+			if repaired.Cmp(s) != 0 {
+				t.Fatal("ToLowS did not restore the original low-S")
+			}
+			if !k.Verify(d, PadInts(r, repaired, alg.SigSize())) {
+				t.Fatal("repaired signature rejected")
+			}
+
+			// Same through ECDSAToLowSSig on a coz.
+			cz, err := k.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi"}`, alg)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			lowSig := bytes.Clone(cz.Sig)
+			cz.Sig = PadInts(new(big.Int).SetBytes(cz.Sig[:size]), new(big.Int).Sub(orders[alg], new(big.Int).SetBytes(cz.Sig[size:])), alg.SigSize())
+			if ok, _ := k.VerifyCoz(cz); ok {
+				t.Fatal("high-S coz accepted")
+			}
+			if err := ECDSAToLowSSig(k, cz); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(cz.Sig, lowSig) {
+				t.Fatal("ECDSAToLowSSig did not restore the original low-S signature")
+			}
+			if ok, err := k.VerifyCoz(cz); !ok || err != nil {
+				t.Fatalf("repaired coz: %t, %v", ok, err)
+			}
+		})
 	}
 }
 
@@ -750,6 +832,7 @@ func Test_curveOrder(t *testing.T) {
 		ES256,
 		ES384,
 		ES512,
+		ES256k,
 	}
 
 	s := ""
@@ -767,11 +850,13 @@ func Test_curveOrder(t *testing.T) {
 FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973
 01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 
 7FFFFFFFFFFFFFFFFFFFFFFFFFFF8B51705C781F09EE94A2AE2E151E
 7FFFFFFF800000007FFFFFFFFFFFFFFFDE737D56D38BCF4279DCE5617E3192A8
 7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE3B1A6C0FA1B96EFAC0D06D9245853BD76760CB5666294B9
 00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFD28C343C1DF97CB35BFE600A47B84D2E81DDAE4DC44CE23D75DB7DB8F489C3204
+7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0
 `
 	if s != golden {
 		t.Errorf("incorrect curve order values")
@@ -783,7 +868,7 @@ FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77A
 // (ecdsa.ParseUncompressedPublicKey); these cases guard against a regression
 // there, in either direction.  See Cyphrme/Coz#44.
 func TestECDSAInvalidPub(t *testing.T) {
-	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512} {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
 		t.Run(string(alg), func(t *testing.T) {
 			good, err := NewKey(SEAlg(alg))
 			if err != nil {
@@ -805,7 +890,7 @@ func TestECDSAInvalidPub(t *testing.T) {
 				name string
 				pub  B64
 			}{
-				{"infinity (all zeros)", make(B64, len(good.Pub))},
+				{"all zeros (off curve)", make(B64, len(good.Pub))},
 				{"off curve", offCurve},
 				{"out of range (all 0xff)", slices.Repeat([]byte{0xff}, len(good.Pub))},
 			}
@@ -859,7 +944,7 @@ func TestKeyTmb_nilX(t *testing.T) {
 // TestVerifySigLength tests that Verify requires a signature exactly the
 // algorithm's size. See Cyphrme/Coz#44.
 func TestVerifySigLength(t *testing.T) {
-	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, Ed25519, Ed25519ph} {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph} {
 		t.Run(string(alg), func(t *testing.T) {
 			k, err := NewKey(SEAlg(alg))
 			if err != nil {
