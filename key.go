@@ -85,7 +85,7 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 		// Remove public key for 32 byte "seed", which is used as the private key.
 		c.Prv = []byte(pri[:32])
 		c.Pub = B64(pub)
-	case Ed448:
+	case Ed448, Ed448ph:
 		// circl's private key is seed || pub. The 57 byte seed is `prv`.
 		pub, pri, err := ed448.GenerateKey(rand.Reader)
 		if err != nil {
@@ -195,6 +195,9 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	case EdDSA:
 		if c.Alg.SigAlg() == Ed448 {
 			return ed448.Sign(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
+		}
+		if c.Alg.SigAlg() == Ed448ph {
+			return ed448.SignPh(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
 		}
 		pk := ed25519.NewKeyFromSeed(c.Prv)
 		if c.Alg.SigAlg() == Ed25519ph {
@@ -366,7 +369,9 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 		// crypto/ed25519.Verify checks the cofactorless equation instead.
 		return ed25519consensus.Verify(ed25519.PublicKey(c.Pub), digest, sig)
 	case Ed448:
-		return verifyEd448(c.Pub, digest, sig)
+		return verifyEd448(c.Pub, digest, sig, false)
+	case Ed448ph:
+		return verifyEd448(c.Pub, digest, sig, true)
 	}
 }
 
@@ -539,7 +544,7 @@ func (c *Key) calcPub() B64 {
 		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
 		return []byte(ed25519.NewKeyFromSeed(c.Prv)[32:])
-	case Ed448:
+	case Ed448, Ed448ph:
 		if len(c.Prv) != ed448.SeedSize {
 			return nil
 		}

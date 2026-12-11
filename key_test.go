@@ -593,7 +593,7 @@ func TestKeyTmb_nilX(t *testing.T) {
 // TestVerifySigLength tests that Verify requires a signature exactly the
 // algorithm's size. See Cyphrme/Coz#44.
 func TestVerifySigLength(t *testing.T) {
-	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448} {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph} {
 		t.Run(string(alg), func(t *testing.T) {
 			k, err := NewKey(SEAlg(alg))
 			if err != nil {

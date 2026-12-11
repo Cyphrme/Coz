@@ -6,9 +6,8 @@ import (
 	"github.com/cloudflare/circl/ecc/goldilocks"
 )
 
-// ed448Ctx is the RFC 8032 context for Ed448. Coz uses pure Ed448 (not
-// Ed448ph) with an empty context, and signs `cad` as the message,
-// like Ed25519.
+// ed448Ctx is the RFC 8032 context for Ed448 and Ed448ph. Coz uses an empty
+// context and signs `cad` as the message, like Ed25519.
 const ed448Ctx = ""
 
 // Ed448 sizes from RFC 8032: a point encoding is 57 bytes and a signature is
@@ -18,10 +17,10 @@ const (
 	ed448SigSize = 114
 )
 
-// checkPubEd448 errors if alg is Ed448 and `pub` does not decode to a point on
+// checkPubEd448 errors if alg is Ed448 or Ed448ph and `pub` does not decode to a point on
 // the curve.
 func (c *Key) checkPubEd448() error {
-	if c.Alg.SigAlg() != Ed448 {
+	if c.Alg.SigAlg() != Ed448 && c.Alg.SigAlg() != Ed448ph {
 		return nil
 	}
 	_, err := goldilocks.FromBytes(c.Pub)
@@ -45,13 +44,27 @@ func sLessThanL(s []byte) bool {
 	return false // S == L
 }
 
-// verifyEd448 verifies the Ed448 `sig` of `msg` under `pub` using the
+// writeDomEd448 writes dom4(F, C) from RFC 8032 to h, where F is 1 if ph and
+// otherwise 0, and C is the empty context. The flag keeps Ed448 and Ed448ph
+// signatures from verifying as each other.
+func writeDomEd448(h *sha3.SHAKE, ph bool) {
+	f := byte(0)
+	if ph {
+		f = 1
+	}
+	h.Write([]byte("SigEd448"))
+	h.Write([]byte{f, byte(len(ed448Ctx))})
+	h.Write([]byte(ed448Ctx))
+}
+
+// verifyEd448 verifies the Ed448 `sig` of `msg` under `pub`, or Ed448ph if ph,
+// which signs PH(M) = SHAKE256(M, 64) with dom4's flag set. It uses the
 // cofactored equation [4]R = [4]([S]B - [k]A) from RFC 8032 section 5.2.7. It
 // rejects S >= L, accepts S = 0, and accepts low-order A and R. circl's
 // verify is cofactorless and rejects low-order R, so it is not used.
 // Non-canonical point encodings are rejected since circl's decoder rejects
 // them.
-func verifyEd448(pub, msg, sig B64) bool {
+func verifyEd448(pub, msg, sig B64, ph bool) bool {
 	if len(pub) != ed448PubSize || len(sig) != ed448SigSize {
 		return false
 	}
@@ -68,11 +81,13 @@ func verifyEd448(pub, msg, sig B64) bool {
 		return false
 	}
 
-	// k = SHAKE256(dom4(0, ctx) || R || A || M, 114 bytes) mod L.
+	if ph {
+		msg = sha3.SumSHAKE256(msg, 64) // RFC 8032 PH(M).
+	}
+
+	// k = SHAKE256(dom4(F, ctx) || R || A || M, 114 bytes) mod L.
 	h := sha3.NewSHAKE256()
-	h.Write([]byte("SigEd448"))
-	h.Write([]byte{0, byte(len(ed448Ctx))})
-	h.Write([]byte(ed448Ctx))
+	writeDomEd448(h, ph)
 	h.Write(sig[:ed448PubSize])
 	h.Write(pub)
 	h.Write(msg)
