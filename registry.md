@@ -51,12 +51,11 @@ Coz.
 - Reject public keys that are not on the curve (this includes (0, 0)).
 
 ### EdDSA
-- For `Ed25519`, use \([8]R = [8]([s]B - [k]A)\).
+- For `Ed25519` and `Ed448`, use \([8]R = [8]([s]B - [k]A)\) and
+  \([4]R = [4]([s]B - [k]A)\) respectively.
 - `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the SHA-512 prehash.
   It is verified per RFC 8032 (cofactorless).
-- `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message. It
-  is verified per RFC 8032 (cofactorless, rejecting non-canonical
-  encodings).
+- `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message.
 - `Ed25519`, `Ed25519ph`, and `Ed448` reject \(S \ge L\) and accept \(S = 0\).
-- For `Ed25519`: accept non-canonical point encodings and low-order points for
-  both \(A\) and \(R\).
+- For `Ed25519` and `Ed448`: accept low-order points for both \(A\) and \(R\).
+- For `Ed25519`: accept non-canonical point encodings. `Ed448` rejects them.
