@@ -366,7 +366,7 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 		// crypto/ed25519.Verify checks the cofactorless equation instead.
 		return ed25519consensus.Verify(ed25519.PublicKey(c.Pub), digest, sig)
 	case Ed448:
-		return ed448.Verify(ed448.PublicKey(c.Pub), digest, sig, ed448Ctx)
+		return verifyEd448(c.Pub, digest, sig)
 	}
 }
 

@@ -2,6 +2,7 @@ package coz
 
 import (
 	"bytes"
+	"crypto/sha3"
 	"encoding/hex"
 	"math/big"
 	"slices"
@@ -507,22 +508,154 @@ func TestEd448InvalidPub(t *testing.T) {
 	}
 }
 
-// TestEd448Strict documents that, unlike Ed25519 (see Test_ed25519LowOrder),
-// Ed448 is verified per RFC 8032 as implemented by circl: cofactorless, and
-// non-canonical encodings are rejected. A is the identity and R is the order-2
-// point (0, -1), with S = 0; [4]R = [4]([S]B - [k]A) holds but R != [S]B - [k]A.
-func TestEd448Strict(t *testing.T) {
+// order2Ed448 is the encoding of the order-2 point (0, -1), y = p - 1 =
+// 2^448 - 2^224 - 2.
+func order2Ed448() B64 {
+	b := bytes.Repeat([]byte{0xff}, 57)
+	b[0], b[28], b[56] = 0xfe, 0xfe, 0
+	return b
+}
+
+// TestEd448Cofactored tests that, like Ed25519 (see Test_ed25519LowOrder),
+// Ed448 is verified with [4]R = [4]([S]B - [k]A), which accepts low-order A and
+// R. A is the identity and R is the order-2 point (0, -1), with S = 0;
+// [4]R = [4]([S]B - [k]A) holds but R != [S]B - [k]A, which circl rejects.
+func TestEd448Cofactored(t *testing.T) {
 	identity := make(B64, 57)
 	identity[0] = 1
-	order2 := bytes.Repeat([]byte{0xff}, 57) // y = p - 1 = 2^448 - 2^224 - 2.
-	order2[0], order2[28], order2[56] = 0xfe, 0xfe, 0
 	sig := make(B64, 114)
-	copy(sig, order2)
+	copy(sig, order2Ed448())
 
-	if _, err := goldilocks.FromBytes(order2); err != nil {
+	if _, err := goldilocks.FromBytes(order2Ed448()); err != nil {
 		t.Fatalf("(0, -1) must decode: %v", err)
 	}
-	if (&Key{Alg: SEAlg(Ed448), Pub: identity}).Verify(B64("coz"), sig) {
-		t.Error("low-order signature was accepted")
+	if ed448.Verify(ed448.PublicKey(identity), []byte("coz"), sig, ed448Ctx) {
+		t.Error("circl's cofactorless verify accepted the low-order signature")
+	}
+	k := &Key{Alg: SEAlg(Ed448), Pub: identity}
+	if !k.Verify(B64("coz"), sig) {
+		t.Error("low-order signature was rejected")
+	}
+
+	// S = 0 is accepted, but S = L is not.
+	L := goldilocks.Curve{}.Order()
+	bad := slices.Clone(sig)
+	copy(bad[57:], L[:])
+	if k.Verify(B64("coz"), bad) {
+		t.Error("S = L was accepted")
+	}
+}
+
+// signEd448Torsion signs msg with the seed `prv` like RFC 8032, except that
+// tA and tR are added to the public key A and the nonce point R. They are
+// low-order points, so the cofactored equation still holds. It returns the
+// public key and signature.
+func signEd448Torsion(t *testing.T, prv, msg B64, tA, tR *goldilocks.Point) (pub, sig B64) {
+	t.Helper()
+	c := goldilocks.Curve{}
+	h := sha3.NewSHAKE256()
+	h.Write(prv)
+	var hd [114]byte
+	h.Read(hd[:])
+	hd[0] &= 0xFC
+	hd[56] = 0
+	hd[55] |= 0x80
+	a := &goldilocks.Scalar{}
+	a.FromBytes(hd[:57])
+
+	// hash returns SHAKE256(dom4(0, "") || parts) as a scalar mod L.
+	hash := func(parts ...[]byte) *goldilocks.Scalar {
+		h := sha3.NewSHAKE256()
+		h.Write([]byte("SigEd448\x00\x00"))
+		for _, p := range parts {
+			h.Write(p)
+		}
+		var out [114]byte
+		h.Read(out[:])
+		x := &goldilocks.Scalar{}
+		x.FromBytes(out[:])
+		return x
+	}
+	r := hash(hd[57:], msg) // The nonce, from the prefix and the message.
+
+	// enc returns the 57 byte encoding of p.
+	enc := func(p *goldilocks.Point) B64 {
+		b := make(B64, 57)
+		if err := p.ToBytes(b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	pub = enc(c.Add(c.ScalarBaseMult(a), tA))
+	R := enc(c.Add(c.ScalarBaseMult(r), tR))
+	k := hash(R, pub, msg)
+	S := &goldilocks.Scalar{}
+	S.Mul(k, a)
+	S.Add(S, r)
+	sig = append(R, S[:]...)
+	return pub, append(sig, 0)
+}
+
+// TestEd448Torsion tests that signatures with a low-order component added to R
+// and to A verify, and that an honest signature is unchanged by that path.
+func TestEd448Torsion(t *testing.T) {
+	o2, err := goldilocks.FromBytes(order2Ed448())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := goldilocks.Curve{}.Identity()
+	prv := make(B64, 57)
+	prv[0] = 7
+	msg := B64("coz")
+
+	for name, tt := range map[string]struct{ tA, tR *goldilocks.Point }{
+		"honest":   {id, id},
+		"mixed R":  {id, o2},
+		"mixed A":  {o2, id},
+		"mixed AR": {o2, o2},
+	} {
+		pub, sig := signEd448Torsion(t, prv, msg, tt.tA, tt.tR)
+		k := &Key{Alg: SEAlg(Ed448), Pub: pub}
+		if !k.Verify(msg, sig) {
+			t.Errorf("%s: valid signature was rejected", name)
+		}
+		if k.Verify(B64("other"), sig) {
+			t.Errorf("%s: signature verified for the wrong message", name)
+		}
+		// circl's cofactorless check rejects a low-order component in R, and
+		// ignores one in A.
+		if got := ed448.Verify(ed448.PublicKey(pub), msg, sig, ed448Ctx); got != (name == "honest" || name == "mixed A") {
+			t.Errorf("%s: circl verify is %v", name, got)
+		}
+	}
+}
+
+// TestEd448VerifyMatchesCircl tests that for honest signatures, and for
+// signatures with a flipped bit, verifyEd448 agrees with circl.
+func TestEd448VerifyMatchesCircl(t *testing.T) {
+	for i := range 50 {
+		k, err := NewKey(SEAlg(Ed448))
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg := bytes.Repeat([]byte{byte(i)}, i)
+		sig, err := k.Sign(msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !verifyEd448(k.Pub, msg, sig) {
+			t.Fatalf("%d: honest signature was rejected", i)
+		}
+		// Flip one bit in R, S, the message and the public key.
+		for _, pos := range []int{0, 56, 57, 100} {
+			bad := slices.Clone(sig)
+			bad[pos] ^= 1
+			if got, want := verifyEd448(k.Pub, msg, bad), ed448.Verify(ed448.PublicKey(k.Pub), msg, bad, ed448Ctx); got != want || got {
+				t.Errorf("%d: bit flip at %d: got %v, circl %v", i, pos, got, want)
+			}
+		}
+		if verifyEd448(k.Pub, append(msg, 0), sig) {
+			t.Errorf("%d: wrong message verified", i)
+		}
 	}
 }
