@@ -234,3 +234,14 @@ func TestParseTypedUnknown(t *testing.T) {
 		t.Errorf("HshAlg.Parse(%q) = %q, want SHA-256", "SHA-256", h)
 	}
 }
+
+// TestParseHashAlgUnknown checks that ParseHashAlg returns UnknownHshAlg for an
+// unknown name.
+func TestParseHashAlgUnknown(t *testing.T) {
+	if h := ParseHashAlg("foo"); h != UnknownHshAlg {
+		t.Errorf("ParseHashAlg(%q) = %q, want %q", "foo", h, UnknownHshAlg)
+	}
+	if h := ParseHashAlg("SHA-256"); h != SHA256 {
+		t.Errorf("ParseHashAlg(%q) = %q, want SHA-256", "SHA-256", h)
+	}
+}

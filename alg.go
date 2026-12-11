@@ -472,7 +472,9 @@ func (h *HshAlg) Parse(s string) {
 
 // ParseHashAlg returns the HshAlg named s.
 func ParseHashAlg(s string) HshAlg {
-	return HshAlg(Parse(s))
+	var h HshAlg
+	h.Parse(s)
+	return h
 }
 
 // goHash returns a Go [hash.Hash] for HshAlg.
