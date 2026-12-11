@@ -51,8 +51,8 @@ var GoldenKeyBadX = Key{
 var (
 	GoldenTmb = "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"
 	GoldenCad = "XzrXMGnY0QFwAKkr43Hh-Ku3yUS8NVE0BdzSlMLSuTU"
-	GoldenCzd = "k0-4mPqRJkY3g0pX14wLiIpZkTsVv453xJ4vYZKcLJE"
-	GoldenSig = "OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg"
+	GoldenCzd = "pLJPWGeMfXSYEyKh2NfbupI1nzxiSyLczzHYYc2fjuI"
+	GoldenSig = "6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"
 )
 
 var GoldenPay = `{
@@ -81,7 +81,7 @@ var GoldenCozWKey = `{
 
 var GoldenEmptyCoz = json.RawMessage(`{
 	"pay":{},
-	"sig":"UG0KP-cElD3mPoN8LRVd4_uoNzMwmpUm3pKxt-iy6So8f1JxmxMcO9JFzsmecFXyt5PjsOTZdUKyV6eZRNl-hg"
+	"sig":"sLX9D--2drUaFOb0CLMr8g6H2BBUYT6LrgKnck2uvgMcRAJFVYMOgqduZawJeRUDGNMb1pxFDAEijIdowEKKCg"
 }`)
 
 var GoldenCozNoAlg = json.RawMessage(`{
@@ -91,7 +91,7 @@ var GoldenCozNoAlg = json.RawMessage(`{
 			"tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
 			"typ": "cyphr.me/msg/create"
 	},
-	"sig": "37R-VP0BaR31_vjtOgdZP7lpanTMdQy07xz83o_I7mFMMt2BdoZwdXOAn0dxtKpPrhPPNxBTe-O12ifeiCnONQ"
+	"sig": "bTrXoFslrbHcGWLpw935tl640ej8Wcb3AWFdHBp8zOo9KVTcP3iBjgKddEx9ZkFwDvzqwA6faHgpuM07pPsn9w"
 }`)
 
 var GoldenPayNoAlg = json.RawMessage(`{
@@ -158,7 +158,7 @@ func ExampleThumbprint() {
 
 // ExampleKey_Sign demonstrates signing a digest with Key.Sign.
 func ExampleKey_Sign() {
-	// Manual signing of empty Coz, `{"pay":{},"sig":"9iesKU..."}`, is a valid
+	// Manual signing of empty Coz, `{"pay":{},"sig":"gPqXbN..."}`, is a valid
 	// Coz.  In this case, it would be better to use SignPayJSON.
 	d, err := Hash(GoldenKey.Alg.Hash(), []byte("{}"))
 	if err != nil {
@@ -260,7 +260,7 @@ func Test_SignPayJSON_CustomFields(t *testing.T) {
 }
 
 // ExampleKey_SignPayJSON_empty demonstrates signing of empty Coz,
-// `{"pay":{},"sig":"9iesKU..."}`, is valid.
+// `{"pay":{},"sig":"gPqXbN..."}`, is valid.
 func ExampleKey_SignPayJSON_empty() {
 	coz, err := GoldenKey.SignPayJSON([]byte("{}"))
 	if err != nil {
@@ -544,7 +544,7 @@ func ExampleCoz_verifyRevoke() {
     "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g",
     "typ": "cyphr.me/key/revoke"
   },
-  "sig": "X7MazsPsPvAeaaZ1A_Zi_pN4Tppfq12q9zSN4OCHs0drYvWuAkKT7c092Y8FCtRmXxt3WyG66Om5jduoULC9fQ"
+  "sig": "psGduF6IbPE_0FRgesk8IxTxxvHU3aqnxssQHB_SxF17-Mx2GeQk_kdOmVycNgB8NTOKC9DauemjImzT2pXIMw"
 }`)
 
 	coz := new(Coz)

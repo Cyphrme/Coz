@@ -156,6 +156,11 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	default:
 		return nil, fmt.Errorf("Sign: unsupported alg %q", c.Alg)
 	case ECDSA:
+		// `cad` is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
+		digest, err = Hash(c.Alg.Hash(), digest)
+		if err != nil {
+			return nil, err
+		}
 		if c.Alg.SigAlg() == ES256k {
 			return c.signES256k(digest)
 		}
@@ -341,6 +346,13 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	// other's signatures.
 	if len(sig) != c.Alg.SigAlg().SigSize() {
 		return false
+	}
+	if c.Alg.SigAlg().Genus() == ECDSA {
+		// `cad` is the message, so ECDSA verifies over H(cad).
+		var err error
+		if digest, err = Hash(c.Alg.Hash(), digest); err != nil {
+			return false
+		}
 	}
 	switch c.Alg.SigAlg() {
 	default:
