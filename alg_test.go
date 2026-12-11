@@ -4,6 +4,7 @@ import (
 	"fmt"
 )
 
+// ExampleAlg_jsonMarshal demonstrates JSON marshaling of Alg and SEAlg.
 func ExampleAlg_jsonMarshal() {
 	type algStruct struct {
 		A Alg `json:"alg"`
@@ -30,6 +31,7 @@ func ExampleAlg_jsonMarshal() {
 	// {"alg":"ES256"}
 }
 
+// ExampleAlg_Parse demonstrates parsing alg names, including unknown names.
 func ExampleAlg_Parse() {
 	algs := []string{
 		"",
@@ -91,6 +93,7 @@ func ExampleAlg_Parse() {
 	// SHAKE256
 }
 
+// ExampleHshAlg_print demonstrates printing a HshAlg.
 func ExampleHshAlg_print() {
 	h := SHA256
 	fmt.Println(h)
@@ -99,6 +102,7 @@ func ExampleHshAlg_print() {
 	// SHA-256
 }
 
+// ExampleHshAlg_jsonMarshal demonstrates JSON marshaling of a HshAlg.
 func ExampleHshAlg_jsonMarshal() {
 	type testStruct = struct {
 		H HshAlg `json:"hshAlg"`
@@ -114,6 +118,7 @@ func ExampleHshAlg_jsonMarshal() {
 	// {"hshAlg":"SHA-256"}
 }
 
+// ExampleCrv_Parse demonstrates parsing curve names.
 func ExampleCrv_Parse() {
 	var c Crv
 
@@ -142,6 +147,7 @@ func ExampleCrv_Parse() {
 	// Curve448
 }
 
+// ExampleUse_Parse demonstrates parsing use names.
 func ExampleUse_Parse() {
 	var u Use
 	uses := []string{
@@ -160,6 +166,7 @@ func ExampleUse_Parse() {
 	// hsh
 }
 
+// ExampleAlg_Params demonstrates printing the Params of every alg.
 func ExampleAlg_Params() {
 	algs := []Alg{
 		Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph),

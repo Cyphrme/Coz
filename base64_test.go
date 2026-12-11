@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// B64 of nil is "" while B64 of 0 is "AA".
+// ExampleB64_zero_nil demonstrates that B64 of nil is "" while B64 of 0 is "AA".
 func ExampleB64_zero_nil() {
 	var b []byte
 	b = nil
@@ -22,6 +22,7 @@ func ExampleB64_zero_nil() {
 	// B64 string zero: `AA`
 }
 
+// ExampleB64_marshalJSON demonstrates JSON marshaling of a B64.
 func ExampleB64_marshalJSON() {
 	h := B64([]byte{0, 255})
 	b, err := h.MarshalJSON()
@@ -34,6 +35,7 @@ func ExampleB64_marshalJSON() {
 	// "AP8"
 }
 
+// ExampleDecode demonstrates decoding a b64ut string.
 func ExampleDecode() {
 	b, err := Decode(GoldenTmb)
 	if err != nil {
@@ -43,6 +45,7 @@ func ExampleDecode() {
 	// Output: U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
 }
 
+// ExampleMustDecode demonstrates decoding a b64ut string with MustDecode.
 func ExampleMustDecode() {
 	fmt.Println(MustDecode(GoldenTmb))
 	// Output: U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
@@ -52,6 +55,7 @@ type B64Struct struct {
 	B B64
 }
 
+// ExampleB64_unmarshalJSON demonstrates JSON unmarshaling of a B64.
 func ExampleB64_unmarshalJSON() {
 	f := new(B64Struct)
 	err := json.Unmarshal([]byte(`{"B":"AP8"}`), f)
@@ -69,7 +73,7 @@ func ExampleB64_unmarshalJSON() {
 	// {"B":"AP8"},eyJCIjoiQVA4In0
 }
 
-// Demonstrates that Coz Go will error on non-canonical base 64 encoding.  See
+// ExampleB64_non_strict_decode demonstrates that Coz Go will error on non-canonical base 64 encoding.  See
 // https://github.com/Cyphrme/Coz/issues/18. The last three characters of
 // example `tmb` is `hOk`, but `hOl` also decodes to the same byte value (in
 // Hex, `84E9`) even though they are different UTF-8 values. Tool for decoding

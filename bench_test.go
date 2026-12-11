@@ -27,6 +27,7 @@ var benchPays = []struct {
 	{"large", benchLargePay},
 }
 
+// benchEdKey returns a new Ed25519 key for benchmarks.
 func benchEdKey(b *testing.B) *Key {
 	k, err := NewKey(SEAlg(Ed25519))
 	if err != nil {
@@ -35,6 +36,7 @@ func benchEdKey(b *testing.B) *Key {
 	return k
 }
 
+// BenchmarkCozUnmarshal benchmarks unmarshaling a Coz.
 func BenchmarkCozUnmarshal(b *testing.B) {
 	in := []byte(GoldenCoz)
 	b.ReportAllocs()
@@ -45,6 +47,7 @@ func BenchmarkCozUnmarshal(b *testing.B) {
 	}
 }
 
+// BenchmarkPayUnmarshal benchmarks unmarshaling a Pay.
 func BenchmarkPayUnmarshal(b *testing.B) {
 	for _, p := range benchPays {
 		b.Run(p.name, func(b *testing.B) {
@@ -58,6 +61,7 @@ func BenchmarkPayUnmarshal(b *testing.B) {
 	}
 }
 
+// BenchmarkKeyUnmarshal benchmarks unmarshaling a public Key.
 func BenchmarkKeyUnmarshal(b *testing.B) {
 	// Public key only, so that Correct does not sign and verify.
 	in := []byte(`{"alg":"ES256","tag":"Zami's Majuscule Key.","now":1623132000,"pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`)
@@ -69,6 +73,7 @@ func BenchmarkKeyUnmarshal(b *testing.B) {
 	}
 }
 
+// BenchmarkMeta benchmarks Coz.Meta.
 func BenchmarkMeta(b *testing.B) {
 	sig := MustDecode(GoldenSig)
 	for _, p := range benchPays {
@@ -84,6 +89,7 @@ func BenchmarkMeta(b *testing.B) {
 	}
 }
 
+// BenchmarkCanonical benchmarks Canonical.
 func BenchmarkCanonical(b *testing.B) {
 	canon := []string{"alg", "now", "tmb", "typ", "msg"}
 	for _, p := range benchPays {
@@ -106,6 +112,7 @@ func BenchmarkCanonical(b *testing.B) {
 	}
 }
 
+// BenchmarkCanon benchmarks Canon.
 func BenchmarkCanon(b *testing.B) {
 	for _, p := range benchPays {
 		b.Run(p.name, func(b *testing.B) {
@@ -119,6 +126,7 @@ func BenchmarkCanon(b *testing.B) {
 	}
 }
 
+// BenchmarkThumbprint benchmarks Thumbprint.
 func BenchmarkThumbprint(b *testing.B) {
 	k := GoldenKey
 	b.ReportAllocs()
@@ -129,6 +137,7 @@ func BenchmarkThumbprint(b *testing.B) {
 	}
 }
 
+// BenchmarkMarshalPay benchmarks marshaling a Pay.
 func BenchmarkMarshalPay(b *testing.B) {
 	p := new(Pay)
 	if err := json.Unmarshal([]byte(GoldenPay), p); err != nil {
@@ -142,6 +151,7 @@ func BenchmarkMarshalPay(b *testing.B) {
 	}
 }
 
+// BenchmarkMarshalCoz benchmarks marshaling a Coz.
 func BenchmarkMarshalCoz(b *testing.B) {
 	cz := new(Coz)
 	if err := json.Unmarshal([]byte(GoldenCoz), cz); err != nil {
@@ -155,6 +165,7 @@ func BenchmarkMarshalCoz(b *testing.B) {
 	}
 }
 
+// BenchmarkSignPayJSON benchmarks Key.SignPayJSON.
 func BenchmarkSignPayJSON(b *testing.B) {
 	k := benchEdKey(b)
 	// "no now" signs the compacted input. "has now" updates now and re-marshals Pay.
@@ -176,6 +187,7 @@ func BenchmarkSignPayJSON(b *testing.B) {
 	}
 }
 
+// BenchmarkVerifyCoz benchmarks Key.VerifyCoz.
 func BenchmarkVerifyCoz(b *testing.B) {
 	b.Run("ES256", func(b *testing.B) {
 		cz := &Coz{Pay: []byte(GoldenPay), Sig: MustDecode(GoldenSig)}

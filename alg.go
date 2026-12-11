@@ -170,12 +170,14 @@ var HshAlgs = []HshAlg{
 	SHAKE256,
 }
 
+// Parse returns the Alg named s, or UnknownAlg if s is not a known alg.
 func Parse(s string) Alg {
 	a := new(Alg)
 	a.Parse(s)
 	return *a
 }
 
+// Parse parses the name s into Alg, or UnknownAlg if s is not a known alg.
 func (a *Alg) Parse(s string) {
 	s = strings.Trim(s, `"`)
 	if slices.Contains(algs, s) {
@@ -185,7 +187,7 @@ func (a *Alg) Parse(s string) {
 	}
 }
 
-// Genus is for ECDSA, EdDSA, SHA-2, SHA-3.
+// Genus returns the genus of Alg.
 func (a Alg) Genus() GenAlg {
 	switch a {
 	default:
@@ -201,7 +203,7 @@ func (a Alg) Genus() GenAlg {
 	}
 }
 
-// Family is for EC, SHA, and RSA.
+// Family returns the family of Alg.
 func (a Alg) Family() FamAlg {
 	switch a {
 	default:
@@ -213,8 +215,8 @@ func (a Alg) Family() FamAlg {
 	}
 }
 
-// Hash returns respective hashing algorithm if specified. If alg is a hashing
-// algorithm, it returns itself.
+// Hash returns the hash algorithm of Alg. If Alg is a hash algorithm, Hash
+// returns Alg itself.
 func (a Alg) Hash() HshAlg {
 	// Return itself if type HshAlg
 	if a.Family() == SHA {
@@ -224,6 +226,7 @@ func (a Alg) Hash() HshAlg {
 	return SEAlg(a).Hash()
 }
 
+// SigAlg returns Alg as type SigAlg.
 func (a Alg) SigAlg() SigAlg {
 	return SigAlg(a)
 }
@@ -249,7 +252,7 @@ type Params struct {
 	SigSizeB64  int    `json:"SigSizeB64,omitempty"`
 }
 
-// Params sets and returns a Params struct. See struct definition.
+// Params returns the Params of Alg.
 func (a Alg) Params() Params {
 	p := Params{
 		Name:     string(a),
@@ -299,6 +302,7 @@ const (
 	SEAlgUnknown SEAlg = "UnknownSEAlg"
 )
 
+// SigAlg returns SEAlg as type SigAlg, or UnknownSigAlg if SEAlg is not a signature alg.
 func (se SEAlg) SigAlg() SigAlg {
 	if slices.Contains(SigAlgs, SigAlg(se)) {
 		return SigAlg(se)
@@ -306,28 +310,33 @@ func (se SEAlg) SigAlg() SigAlg {
 	return UnknownSigAlg
 }
 
+// Parse parses the name s into SEAlg.
 func (se *SEAlg) Parse(s string) {
 	*se = SEAlg(Parse(s))
 }
 
+// Curve returns the curve for SEAlg.
 func (se SEAlg) Curve() Crv {
 	return Alg(se).Curve()
 }
 
+// Genus returns the genus of SEAlg.
 func (se SEAlg) Genus() GenAlg {
 	return Alg(se).Genus()
 }
 
+// Family returns the family of SEAlg.
 func (se SEAlg) Family() FamAlg {
 	return Alg(se).Family()
 }
 
-// Hash returns respective hashing algorithm if specified.
+// Hash returns the hash algorithm of SEAlg.
 func (se SEAlg) Hash() HshAlg {
 	// Only SigAlgs support .Hash() at the moment.
 	return se.SigAlg().Hash()
 }
 
+// SigSize returns the signature size in bytes for SEAlg.
 func (se SEAlg) SigSize() int {
 	return SigAlg(se).SigSize()
 }
@@ -376,6 +385,7 @@ func (se SEAlg) PrvSize() int {
 //  SigAlg
 ////////////////
 
+// FamAlg returns the family of SigAlg.
 func (s SigAlg) FamAlg() FamAlg {
 	switch s {
 	default:
@@ -385,6 +395,7 @@ func (s SigAlg) FamAlg() FamAlg {
 	}
 }
 
+// Genus returns the genus of SigAlg.
 func (s SigAlg) Genus() GenAlg {
 	switch s {
 	default:
@@ -396,7 +407,7 @@ func (s SigAlg) Genus() GenAlg {
 	}
 }
 
-// Hash returns respective hashing algorithm if specified.
+// Hash returns the hash algorithm of SigAlg.
 func (s SigAlg) Hash() HshAlg {
 	switch s {
 	default:
@@ -414,7 +425,7 @@ func (s SigAlg) Hash() HshAlg {
 	}
 }
 
-// SigSize returns the signature size for the given Crypto Algorithm.
+// SigSize returns the signature size in bytes of SigAlg.
 //
 // Ed25519's SigSize is from RFC8032_5.1.6.6.
 func (s SigAlg) SigSize() int {
@@ -444,15 +455,17 @@ func (s SigAlg) SigSize() int {
 //  HshAlg
 ////////////////
 
+// Parse parses the name s into HshAlg.
 func (h *HshAlg) Parse(s string) {
 	*h = HshAlg(Parse(s))
 }
 
+// ParseHashAlg returns the HshAlg named s.
 func ParseHashAlg(s string) HshAlg {
 	return HshAlg(Parse(s))
 }
 
-// goHash returns a Go [hash.Hash] from the hashing algo.
+// goHash returns a Go [hash.Hash] for HshAlg.
 //
 // SHAKE does not satisfy Go's [hash.Hash] and uses [sha3.ShakeHash].
 func (h *HshAlg) goHash() hash.Hash {
@@ -478,7 +491,7 @@ func (h *HshAlg) goHash() hash.Hash {
 	}
 }
 
-// HashSize returns the digest size in bytes for the given hashing algorithm.
+// Size returns the digest size in bytes of HshAlg.
 //
 // For SHAKE128 and SHAKE256, this function returns the static sizes, 32 and 64
 // respectively, although the algorithm permits any larger arbitrary output
@@ -512,7 +525,7 @@ const (
 	HshUse     Use = "hsh" // "Hash Use"
 )
 
-// Use returns the Use.
+// Use returns the use of Alg.
 func (a Alg) Use() Use {
 	switch a.Family() {
 	default:
@@ -524,6 +537,7 @@ func (a Alg) Use() Use {
 	}
 }
 
+// Parse parses the name s into Use, or UseUnknown if s is not a known use.
 func (u *Use) Parse(s string) {
 	switch Use(strings.Trim(s, "\"")) {
 	default:
@@ -537,6 +551,7 @@ func (u *Use) Parse(s string) {
 	}
 }
 
+// ParseUse returns the Use named s, or UseUnknown if s is not a known use.
 func ParseUse(s string) Use {
 	var u Use
 	u.Parse(s)
@@ -558,8 +573,7 @@ const (
 	Curve448   Crv = "Curve448"
 )
 
-// Curve returns the curve for the given alg.  Returns empty if alg does not
-// have a curve.
+// Curve returns the curve of Alg, or empty if Alg has no curve.
 func (a Alg) Curve() Crv {
 	switch SigAlg(a) {
 	default:
@@ -581,6 +595,7 @@ func (a Alg) Curve() Crv {
 	}
 }
 
+// Parse parses the name s into Crv, or UnknownCrv if s is not a known curve.
 func (c *Crv) Parse(s string) {
 	switch Crv(s) {
 	default:
@@ -602,8 +617,8 @@ func (c *Crv) Parse(s string) {
 	}
 }
 
-// Curve returns Go's [elliptic.Curve] for the given crv.  Returns nil if there is
-// no matching [elliptic.Curve].
+// EllipticCurve returns Go's [elliptic.Curve] for Crv, or nil if there is no
+// matching [elliptic.Curve].
 func (c Crv) EllipticCurve() elliptic.Curve {
 	switch c {
 	default:

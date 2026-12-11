@@ -158,7 +158,7 @@ var CzdCanon = []string{"cad", "sig"}
 // revoke payloads. Set to 0 to disable the limit. Default is 2048 bytes.
 var RVK_MAX_SIZE = 2048
 
-// GenCzd generates and returns `czd`.
+// GenCzd returns `czd`, the hash of canon {"cad": cad, "sig": sig}.
 func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 	return Hash(hash, fmt.Appendf(nil, `{"cad":%q,"sig":%q}`, cad, sig))
 }
@@ -514,11 +514,12 @@ func ParseDigest(s string) (alg Alg, digest B64, err error) {
 	return alg, digest, nil
 }
 
-// IsRevoke returns true if the given Key is marked as revoked.
+// IsRevoke returns true if the Pay is marked as revoked.
 func (p *Pay) IsRevoke() bool {
 	return isRevoke(p.Rvk)
 }
 
+// isRevoke reports whether rvk is a positive timestamp no larger than MaxSafeTimestamp.
 func isRevoke(rvk Timestamp) bool {
 	// rvk is not allowed to be larger than 2^53 -1.  This library assumes that
 	// Unmarshal will error on rvk's that do not meet the specification
@@ -600,6 +601,7 @@ func jsonErr(err error) error {
 // explicit t < 0 check is safer and clearer than uint64.
 type Timestamp int64
 
+// Now returns the current Unix time as a Timestamp.
 func Now() Timestamp {
 	return Timestamp(time.Now().Unix())
 }
@@ -661,7 +663,7 @@ func (t Timestamp) String() string {
 	return strconv.FormatInt(int64(t), 10)
 }
 
-// Time returns a [time.Time].
+// Time returns Timestamp as a [time.Time] in UTC.
 func (t Timestamp) Time() time.Time {
 	return time.Unix(int64(t), 0).UTC()
 }

@@ -116,6 +116,7 @@ type CustomStruct struct {
 	Msg string `json:"msg,omitempty"`
 }
 
+// ExampleKey_String demonstrates printing a Key.
 func ExampleKey_String() {
 	fmt.Printf("%s\n", GoldenKey)
 
@@ -136,6 +137,7 @@ func ExampleKey_jsonUnmarshal() {
 	//{"alg":"ES256","prv":"bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA","now":1623132000,"tag":"Zami's Majuscule Key.","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"}
 }
 
+// ExampleKey_jsonMarshal demonstrates JSON marshaling of a Key.
 func ExampleKey_jsonMarshal() {
 	b, err := Marshal(GoldenKey)
 	if err != nil {
@@ -147,6 +149,7 @@ func ExampleKey_jsonMarshal() {
 	//{"alg":"ES256","prv":"bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA","now":1623132000,"tag":"Zami's Majuscule Key.","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"}
 }
 
+// ExampleKey_Thumbprint demonstrates recalculating `tmb` with Key.Thumbprint.
 func ExampleKey_Thumbprint() {
 	gk2 := GoldenKey   // Make a copy.
 	gk2.Tmb = []byte{} // Set to empty to ensure recalculation.
@@ -157,11 +160,13 @@ func ExampleKey_Thumbprint() {
 	// U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg <nil>
 }
 
+// ExampleThumbprint demonstrates computing a key's thumbprint.
 func ExampleThumbprint() {
 	fmt.Println(Thumbprint(&GoldenKey))
 	// Output: U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg <nil>
 }
 
+// ExampleKey_Sign demonstrates signing a digest with Key.Sign.
 func ExampleKey_Sign() {
 	// Manual signing of empty Coz, `{"pay":{},"sig":"9iesKU..."}`, is a valid
 	// Coz.  In this case, it would be better to use SignPayJSON.
@@ -213,6 +218,7 @@ func ExampleKey_SignPay() {
 	// Output: true <nil>
 }
 
+// ExampleKey_SignPayJSON demonstrates signing a JSON payload with Key.SignPayJSON.
 func ExampleKey_SignPayJSON() {
 	coz, err := GoldenKey.SignPayJSON(json.RawMessage(GoldenPay))
 	if err != nil {
@@ -263,7 +269,7 @@ func Test_SignPayJSON_CustomFields(t *testing.T) {
 	}
 }
 
-// ExampleKey_Sign_empty demonstrates signing of empty Coz,
+// ExampleKey_SignPayJSON_empty demonstrates signing of empty Coz,
 // `{"pay":{},"sig":"9iesKU..."}`, is valid.
 func ExampleKey_SignPayJSON_empty() {
 	coz, err := GoldenKey.SignPayJSON([]byte("{}"))
@@ -275,7 +281,7 @@ func ExampleKey_SignPayJSON_empty() {
 	// Output: true <nil>
 }
 
-// Example demonstrating the verification of the empty coz from the README.
+// ExampleKey_Verify_empty demonstrates the verification of the empty coz from the README.
 func ExampleKey_Verify_empty() {
 	cz := new(Coz)
 	err := json.Unmarshal(GoldenEmptyCoz, cz)
@@ -287,7 +293,7 @@ func ExampleKey_Verify_empty() {
 	// Output: true <nil>
 }
 
-// Example demonstrating that unmarshal generates `tmb` from pub,
+// ExampleKey_unmarshal demonstrates that unmarshal generates `tmb` from pub.
 func ExampleKey_unmarshal() {
 	var GoldenPukNoTmb = json.RawMessage(`{
 		"alg":"ES256",
@@ -305,7 +311,7 @@ func ExampleKey_unmarshal() {
 	//  {"alg":"ES256","now":1623132000,"tag":"Zami's Majuscule Key.","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"}
 }
 
-// Example demonstrating that unmarshalling a `pay` that has duplicate field
+// ExampleKey_UnmarshalJSON_duplicate demonstrates that unmarshalling a Key that has duplicate field
 // names results in an error.
 func ExampleKey_UnmarshalJSON_duplicate() {
 	k := &Key{}
@@ -317,6 +323,7 @@ func ExampleKey_UnmarshalJSON_duplicate() {
 	// Coz: JSON duplicate field "alg"
 }
 
+// ExampleKey_SignCoz demonstrates signing a Coz with Key.SignCoz.
 func ExampleKey_SignCoz() {
 	cz := new(Coz)
 	cz.Pay = json.RawMessage(GoldenPay)
@@ -330,12 +337,14 @@ func ExampleKey_SignCoz() {
 	// Output: true <nil>
 }
 
+// ExampleKey_Verify demonstrates verifying a digest and signature.
 func ExampleKey_Verify() {
 	fmt.Println(GoldenKey.Verify(MustDecode(GoldenCad), MustDecode(GoldenSig)))
 
 	// Output: true
 }
 
+// ExampleKey_VerifyCoz demonstrates verifying a Coz.
 func ExampleKey_VerifyCoz() {
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
@@ -348,13 +357,14 @@ func ExampleKey_VerifyCoz() {
 	// Output: true <nil>
 }
 
-// Tests valid on a good Coz key and a bad Coz key
+// ExampleKey_Valid demonstrates Valid on a good Coz key and a bad Coz key.
 func ExampleKey_Valid() {
 	fmt.Println(GoldenKey.Valid(), GoldenKeyBadD.Valid())
 
 	// Output: true false
 }
 
+// ExampleNewSigningKey_valid demonstrates that NewSigningKey returns a valid key.
 func ExampleNewSigningKey_valid() {
 	ck, err := NewSigningKey(ES256)
 	if err != nil {
@@ -365,6 +375,7 @@ func ExampleNewSigningKey_valid() {
 	// Output: true
 }
 
+// ExampleNewSigningKey demonstrates generating signing keys for several algs.
 func ExampleNewSigningKey() {
 	algs := []SigAlg{
 		ES224,
@@ -392,6 +403,7 @@ func ExampleNewSigningKey() {
 	// Ed25519, true
 }
 
+// ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing alg.
 func ExampleNewSigningKey_bad() {
 	fmt.Println(NewSigningKey(SigAlg(SHA256))) // Invalid signing alg, fails.
 
@@ -476,7 +488,7 @@ func ExampleKey_Correct() {
 	// true, true, true, true, true, true
 }
 
-// See also ExampleCanonicalHash.
+// ExampleCanonicalHash_genCad demonstrates generating `cad` with CanonicalHash. See also ExampleCanonicalHash.
 func ExampleCanonicalHash_genCad() {
 	fmt.Println(CanonicalHash([]byte(GoldenPay), nil, GoldenKey.Alg.Hash()))
 
@@ -504,6 +516,7 @@ func BenchmarkNSV(b *testing.B) {
 	}
 }
 
+// ExampleKey_IsRevoked demonstrates IsRevoked before and after Revoke.
 func ExampleKey_IsRevoked() {
 	gk2 := GoldenKey // Make a copy
 	fmt.Println(gk2.IsRevoked())
@@ -527,7 +540,7 @@ func ExampleKey_IsRevoked() {
 	// true
 }
 
-// ExampleCoz_Revoke demonstrates the validity of the the README's revoke example.
+// ExampleCoz_verifyRevoke demonstrates the validity of the README's revoke example.
 func ExampleCoz_verifyRevoke() {
 	var goldenVerifyBinary = json.RawMessage(`{
   "pay": {
@@ -553,7 +566,7 @@ func ExampleCoz_verifyRevoke() {
 	// true <nil>
 }
 
-// Example_ECDSAToLowSSig demonstrates converting non-coz compliant high S
+// ExampleECDSAToLowSSig demonstrates converting non-coz compliant high S
 // signatures to the canonicalized, coz compliant low-S form.
 func ExampleECDSAToLowSSig() {
 	highSCozies := []string{
@@ -767,6 +780,7 @@ func Test_ed25519LowOrder(t *testing.T) {
 	}
 }
 
+// mustHex decodes a hex string and panics on error.
 func mustHex(s string) B64 {
 	b, err := hex.DecodeString(s)
 	if err != nil {
@@ -825,7 +839,7 @@ func TestEd25519ph(t *testing.T) {
 	}
 }
 
-// Test_curveOrder tests if the curve order values are correct
+// Test_curveOrder tests that the curve order values are correct.
 func Test_curveOrder(t *testing.T) {
 	algs := []SigAlg{
 		ES224,
@@ -910,6 +924,7 @@ func TestECDSAInvalidPub(t *testing.T) {
 	}
 }
 
+// TestKeyTmb_nilX tests that Thumbprint errors when pub is nil or the wrong length.
 func TestKeyTmb_nilX(t *testing.T) {
 	kb := []byte(`{
 		"alg":"ES256",

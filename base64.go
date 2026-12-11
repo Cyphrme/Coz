@@ -77,12 +77,12 @@ func MustDecode(b64 string) B64 {
 // implement this on their own, they may forget to have this enforcement.
 type B64s string
 
-// String implements [fmt.Stringer]
+// String implements [fmt.Stringer].
 func (b B64s) String() string {
 	return B64(b).String()
 }
 
-// GoString implements [fmt.GoStringer]
+// GoString implements [fmt.GoStringer].
 func (b B64s) GoString() string {
 	return b.String()
 }
