@@ -1033,12 +1033,11 @@ func TestMetaNoAlg(t *testing.T) {
 	}
 }
 
-// TestMetaMissingSig checks that Meta and MetaWithAlg allow a missing or null
-// sig and return cad with an empty czd.
+// TestMetaMissingSig checks that Meta and MetaWithAlg allow a missing sig and
+// return cad with an empty czd.
 func TestMetaMissingSig(t *testing.T) {
 	for _, in := range []string{
 		`{"pay":{"alg":"ES256"}}`,
-		`{"pay":{"alg":"ES256"},"sig":null}`,
 	} {
 		var cads []string
 		for _, meta := range []func(*Coz) error{
@@ -1064,11 +1063,33 @@ func TestMetaMissingSig(t *testing.T) {
 	}
 	// A missing pay is still an error.
 	cz := new(Coz)
-	if err := json.Unmarshal([]byte(`{"sig":null}`), cz); err != nil {
+	if err := json.Unmarshal([]byte(`{"sig":"AA"}`), cz); err != nil {
 		t.Fatal(err)
 	}
 	if err := cz.Meta(); err == nil || err.Error() != "Meta: missing pay" {
 		t.Errorf("missing pay: err = %v", err)
+	}
+}
+
+// TestCozUnmarshalNull checks that a JSON null coz member is an error, while a
+// missing member or a null inside pay is not.
+func TestCozUnmarshalNull(t *testing.T) {
+	for _, tt := range []struct {
+		in      string
+		wantErr bool
+	}{
+		{`{"pay":null}`, true},
+		{`{"key":null}`, true},
+		{`{"can":null}`, true},
+		{`{"cad":null}`, true},
+		{`{"czd":null}`, true},
+		{`{"sig":null}`, true},
+		{`{"pay":{"alg":"ES256"}}`, false},
+		{`{"pay":{"x":null}}`, false},
+	} {
+		if err := json.Unmarshal([]byte(tt.in), new(Coz)); (err != nil) != tt.wantErr {
+			t.Errorf("%s: err = %v", tt.in, err)
+		}
 	}
 }
 

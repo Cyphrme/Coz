@@ -144,7 +144,8 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 }
 
 // UnmarshalJSON unmarshals `coz`, replacing any previously set fields,
-// including `Key` and `Parsed`. Errors on duplicates and invalid UTF-8.
+// including `Key` and `Parsed`. Errors on duplicates, invalid UTF-8, and a
+// null pay, key, can, cad, sig, or czd (standard fields are strictly typed).
 // See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
@@ -152,7 +153,38 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return jsonErr(err)
 	}
+	if err = rejectNullMembers(b); err != nil {
+		return err
+	}
 	*cz = *(*Coz)(cz2)
+	return nil
+}
+
+// rejectNullMembers errors if the top level of the coz b has a null pay, key,
+// can, cad, sig, or czd, since the unmarshaled Coz can't tell null from missing.
+func rejectNullMembers(b []byte) error {
+	d := jsontext.NewDecoder(bytes.NewBuffer(b))
+	if d.PeekKind() != '{' {
+		return nil
+	}
+	if _, err := d.ReadToken(); err != nil { // {
+		return jsonErr(err)
+	}
+	for d.PeekKind() == '"' {
+		t, err := d.ReadToken()
+		if err != nil {
+			return jsonErr(err)
+		}
+		switch name := t.String(); name {
+		case "pay", "key", "can", "cad", "sig", "czd":
+			if d.PeekKind() == 'n' {
+				return fmt.Errorf("Coz.UnmarshalJSON: %s must not be null", name)
+			}
+		}
+		if err = d.SkipValue(); err != nil {
+			return jsonErr(err)
+		}
+	}
 	return nil
 }
 
