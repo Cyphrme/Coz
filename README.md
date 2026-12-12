@@ -59,7 +59,7 @@ additional application fields.
   specification."`
 - `dig` - Digest of external content. E.g. `"LSgWE4v..."`
 
-Standard fields are typed.  A standard field with wrong type errors.
+Standard fields are typed.  A standard field with the wrong type errors.
 
 `typ`'s value may be used by applications as desired. The value is recommended
 to denote API information such as versioning, expected fields, and/or other
