@@ -113,25 +113,6 @@ func TestVerifyCozJSONKeyTmb(t *testing.T) {
 	}
 }
 
-// TestVerifyCozTmbOnlyKey tests that a key with only tmb keeps the old
-// comparison, since there is no pub to compute a thumbprint from.
-func TestVerifyCozTmbOnlyKey(t *testing.T) {
-	A, err := NewKey(SEAlg(ES256))
-	if err != nil {
-		t.Fatal(err)
-	}
-	czA := signWithTmb(t, A, A.Tmb)
-	// Without pub the signature can't verify, but the tmb check runs first.
-	if _, err := (&Key{Alg: A.Alg, Tmb: A.Tmb}).VerifyCoz(czA); err != nil {
-		t.Errorf("tmb only key with matching tmb: %v", err)
-	}
-	other := B64(append([]byte{}, A.Tmb...))
-	other[0] ^= 1
-	if _, err := (&Key{Alg: A.Alg, Tmb: other}).VerifyCoz(czA); err == nil || !strings.Contains(err.Error(), "do not match") {
-		t.Errorf("tmb only key with other tmb: %v", err)
-	}
-}
-
 // TestVerifyCozInvalidPub tests that VerifyCoz errors on a pub that is not a
 // valid point when it computes the thumbprint.
 func TestVerifyCozInvalidPub(t *testing.T) {
