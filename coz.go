@@ -258,7 +258,8 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
-// duplicates and invalid UTF-8.
+// duplicates, invalid UTF-8, and a null alg, tmb, or typ (standard fields are
+// strictly typed) or an empty alg or tmb.
 func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 	_, err = p.unmarshal(b, true)
 	return err
@@ -303,13 +304,24 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			}
 			name := t.String()
 			names = append(names, name)
+			// Standard fields are strictly typed and null is not a string, so
+			// null is an error rather than the field being absent.
+			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
+				return nil, fmt.Errorf("Pay.UnmarshalJSON: %s must be a string, not null", name)
+			}
 			switch name {
 			case "alg":
 				err = decodeString(d, &p2.Alg)
+				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
+					err = errors.New("Pay.UnmarshalJSON: alg must not be empty")
+				}
 			case "now":
 				err = json.UnmarshalDecode(d, &p2.Now)
 			case "tmb":
 				err = json.UnmarshalDecode(d, &p2.Tmb)
+				if err == nil && len(p2.Tmb) == 0 { // Present, so it can't be absent.
+					err = errors.New("Pay.UnmarshalJSON: tmb must not be empty")
+				}
 			case "typ":
 				err = decodeString(d, &p2.Typ)
 			case "rvk":
