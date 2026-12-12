@@ -90,6 +90,9 @@ func (cz *Coz) Meta() (err error) {
 // Coz.Parsed ("alg","now","tmb","typ") from Pay.  Does not calculate `czd`
 // if Coz.Sig is empty.
 //
+// MetaWithAlg does not fill custom fields in Parsed.Struct, because Meta only
+// needs the standard Coz fields.
+//
 // Errors on
 // 1. Invalid JSON.
 // 2. No alg is given. (both coz.pay.alg and alg are empty).
@@ -103,7 +106,8 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	}
 
 	// Set Parsed from Pay.
-	can, err := cz.Parsed.unmarshal(cz.Pay, true)
+	// Parsed holds only the standard fields, so custom fields are validated but not kept.
+	can, err := cz.Parsed.unmarshal(cz.Pay, false)
 	if err != nil {
 		return err
 	}
