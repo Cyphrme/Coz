@@ -630,3 +630,38 @@ func TestVerifySigLength(t *testing.T) {
 		})
 	}
 }
+
+// TestThumbprintOffCurve tests that Thumbprint errors on a pub that is not a
+// valid point, such as an all-zero ECDSA pub, so a hand-built key gets no tmb.
+func TestThumbprintOffCurve(t *testing.T) {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
+		k := &Key{Alg: SEAlg(alg), Pub: make(B64, SEAlg(alg).PubSize())}
+		tmb, err := Thumbprint(k)
+		if err == nil {
+			t.Errorf("%s: Thumbprint should error on an all-zero pub", alg)
+		}
+		if tmb != nil {
+			t.Errorf("%s: Thumbprint should return nil tmb on error", alg)
+		}
+	}
+
+	// y = 2 is not on the Ed448 curve.
+	offCurve := make(B64, ed448PubSize)
+	offCurve[0] = 2
+	for _, alg := range []SigAlg{Ed448, Ed448ph} {
+		tmb, err := Thumbprint(&Key{Alg: SEAlg(alg), Pub: offCurve})
+		if err == nil {
+			t.Errorf("%s: Thumbprint should error on an off-curve pub", alg)
+		}
+		if tmb != nil {
+			t.Errorf("%s: Thumbprint should return nil tmb on error", alg)
+		}
+	}
+
+	// Ed25519 is ZIP-215, which accepts low-order points such as all zeros.
+	for _, alg := range []SigAlg{Ed25519, Ed25519ph} {
+		if _, err := Thumbprint(&Key{Alg: SEAlg(alg), Pub: make(B64, SEAlg(alg).PubSize())}); err != nil {
+			t.Errorf("%s: Thumbprint should accept a low-order pub: %v", alg, err)
+		}
+	}
+}

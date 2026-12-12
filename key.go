@@ -118,6 +118,13 @@ func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return nil, fmt.Errorf("Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
+	// ECDSA and Ed448 pub must be a valid point.
+	if err := c.checkPubEcdsa(); err != nil {
+		return nil, fmt.Errorf("Thumbprint: %w", err)
+	}
+	if err := c.checkPubEd448(); err != nil {
+		return nil, fmt.Errorf("Thumbprint: %w", err)
+	}
 	b, err := Marshal(c)
 	if err != nil {
 		return nil, err
