@@ -45,6 +45,11 @@ Unix time. Standard fields are typed. A standard field with the wrong type
 errors.
 
 #### All Coz Standard Fields
+![Coz Standard Fields](docs/img/coz_standard_fields.png)
+
+<details>
+<summary>Text version</summary>
+
 | Name | Location | Type          | Description                                |
 | ---- | -------- | ------------- | ------------------------------------------ |
 | alg  | key, pay | string        | Algorithm used to sign and hash.           |
@@ -84,6 +89,8 @@ errors.
 | cad  | "XzrXMG..."                           |
 | czd  | "xrYMu8..."                           |
 | sig  | "OJ4_ti..."                           |
+
+</details>
 
 ## Pay
 `pay` contains the fields `alg`, `now`, `tmb`, and `typ` and optionally any
