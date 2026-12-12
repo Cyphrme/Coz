@@ -47,6 +47,51 @@ errors.
 #### All Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)
 
+<details>
+<summary>Text version</summary>
+
+| Name | Location | Type          | Description                                |
+| ---- | -------- | ------------- | ------------------------------------------ |
+| alg  | key, pay | string        | Algorithm used to sign and hash.           |
+| now  | key, pay | integer       | Unix timestamp.                            |
+| tmb  | key, pay | b64ut         | Thumbprint of the key.                     |
+| typ  | key, pay | string        | Object structure (fields and order).       |
+| msg  | key, pay | string        | UTF-8 encoded message.                     |
+| dig  | key, pay | b64ut         | Cryptographic digest.                      |
+| rvk  | key, pay | integer       | Unix timestamp of key revoke.              |
+| tag  | key      | string        | Human readable, non-programmatic label.    |
+| prv  | key      | b64ut         | Private component.                         |
+| pub  | key      | b64ut         | Public component.                          |
+| coz  | root     | object        | Encapsulates Coz components.               |
+| pay  | coz      | object        | Encapsulates signed fields.                |
+| key  | coz      | object        | Encapsulates key fields.                   |
+| can  | coz      |array\<string\>| Pay field names in order of appearance.    |
+| cad  | coz      | b64ut         | Digest of the canonical form of pay.       |
+| czd  | coz      | b64ut         | Digest of {"cad":...,"sig":...}.           |
+| sig  | coz      | b64ut         | Signature over cad.                        |
+
+| Name | Example                               |
+| ---- | ------------------------------------- |
+| alg  | "ES256"                               |
+| now  | 1623132000                            |
+| tmb  | "U5XUZo..."                           |
+| typ  | "cyphr.me/msg/create"                 |
+| msg  | "Coz is a cryptographic..."           |
+| dig  | "YBG8cU..."                           |
+| rvk  | 1623132000                            |
+| tag  | "Zami's Majuscule Key."               |
+| prv  | "bNstg4..."                           |
+| pub  | "2nTOaF..."                           |
+| coz  | {"coz":{"pay":...,"sig":"ywctP6..."}} |
+| pay  | "pay":{"alg":...}                     |
+| key  | "key":{"alg":...}                     |
+| can  | ["msg","alg","now","tmb","typ"]       |
+| cad  | "XzrXMG..."                           |
+| czd  | "xrYMu8..."                           |
+| sig  | "OJ4_ti..."                           |
+
+</details>
+
 ## Pay
 `pay` contains the fields `alg`, `now`, `tmb`, and `typ` and optionally any
 additional application fields.
