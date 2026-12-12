@@ -734,3 +734,53 @@ func TestThumbprintErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestVerifyCozHandBuiltKeyTmb tests VerifyCoz on keys built by hand, which skip
+// Correct, for every alg.  A is the signer and V is another key.
+func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
+	for _, alg := range SigAlgs[1:] { // Skip UnknownSigAlg.
+		t.Run(string(alg), func(t *testing.T) {
+			A, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			V, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A key labeled with V's tmb signs a pay that claims V's tmb.
+			signer := *A
+			signer.Tmb = V.Tmb
+			czA, err := A.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi","tmb":%q}`, alg, A.Tmb)))
+			czV, err2 := signer.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi","tmb":%q}`, alg, V.Tmb)))
+			czN, err3 := A.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi"}`, alg)))
+			if err != nil || err2 != nil || err3 != nil {
+				t.Fatal(err, err2, err3)
+			}
+
+			for _, tt := range []struct {
+				name    string
+				key     *Key
+				cz      *Coz
+				want    bool
+				wantErr bool
+			}{
+				{"honest key", &Key{Alg: A.Alg, Pub: A.Pub, Tmb: A.Tmb}, czA, true, false},
+				{"A pub with V tmb, pay tmb V", &Key{Alg: A.Alg, Pub: A.Pub, Tmb: V.Tmb}, czV, false, true},
+				{"A pub with V tmb, pay tmb A", &Key{Alg: A.Alg, Pub: A.Pub, Tmb: V.Tmb}, czA, false, true},
+				{"pub only, pay tmb A", &Key{Alg: A.Alg, Pub: A.Pub}, czA, true, false},
+				{"pub only, pay tmb V", &Key{Alg: A.Alg, Pub: A.Pub}, czV, false, true},
+				{"pub only, no pay tmb", &Key{Alg: A.Alg, Pub: A.Pub}, czN, true, false},
+				{"honest key, no pay tmb", &Key{Alg: A.Alg, Pub: A.Pub, Tmb: A.Tmb}, czN, true, false},
+				{"other key", &Key{Alg: V.Alg, Pub: V.Pub, Tmb: V.Tmb}, czA, false, true},
+				{"short pub", &Key{Alg: A.Alg, Pub: A.Pub[:len(A.Pub)-1]}, czA, false, true},
+				{"empty pub", &Key{Alg: A.Alg, Tmb: A.Tmb}, czA, false, true},
+			} {
+				ok, err := tt.key.VerifyCoz(tt.cz)
+				if ok != tt.want || (err != nil) != tt.wantErr {
+					t.Errorf("%s: got %v, %v; want %v, error %v", tt.name, ok, err, tt.want, tt.wantErr)
+				}
+			}
+		})
+	}
+}
