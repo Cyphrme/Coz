@@ -59,8 +59,8 @@ additional application fields.
   specification."`
 - `dig` - Digest of external content. E.g. `"LSgWE4v..."`
 
-Standard fields are strictly typed: `alg`, `tmb` and `typ` are strings, and
-`now` and `rvk` are integers.
+Standard fields are strictly typed.  A standard field with a value of the wrong
+type is invalid and errors.
 
 `typ`'s value may be used by applications as desired. The value is recommended
 to denote API information such as versioning, expected fields, and/or other
