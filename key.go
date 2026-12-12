@@ -411,7 +411,7 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 
 // VerifyCoz cryptographically verifies `pay` with given `sig`.  If set
 // VerifyCoz checks that `pay.alg` and `key.alg` match and that `pay.tmb` and
-// `key.tmb`, if set, are the thumbprint of `key.pub`. Always returns false on
+// `key.tmb` are the thumbprint of `key.pub`. Always returns false on
 // error.
 //
 // VerifyCoz works with contextual cozies that lack pay.alg and/or
