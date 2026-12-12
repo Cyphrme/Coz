@@ -304,8 +304,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			}
 			name := t.String()
 			names = append(names, name)
-			// Standard fields are strictly typed and null is not a string, so
-			// null is an error rather than the field being absent.
+			// Standard fields, if present, must have the type Coz specifies.
 			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
 				return nil, fmt.Errorf("Pay.UnmarshalJSON: %s must be a string, not null", name)
 			}
