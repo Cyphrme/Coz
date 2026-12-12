@@ -1006,3 +1006,42 @@ func TestMetaNoAlg(t *testing.T) {
 		}
 	}
 }
+
+// TestMetaMissingSig checks that Meta and MetaWithAlg allow a missing or null
+// sig and return cad with an empty czd.
+func TestMetaMissingSig(t *testing.T) {
+	for _, in := range []string{
+		`{"pay":{"alg":"ES256"}}`,
+		`{"pay":{"alg":"ES256"},"sig":null}`,
+	} {
+		var cads []string
+		for _, meta := range []func(*Coz) error{
+			(*Coz).Meta,
+			func(cz *Coz) error { return cz.MetaWithAlg("") },
+		} {
+			cz := new(Coz)
+			if err := json.Unmarshal([]byte(in), cz); err != nil {
+				t.Fatal(err)
+			}
+			if err := meta(cz); err != nil {
+				t.Errorf("%s: %v", in, err)
+				continue
+			}
+			if len(cz.Cad) == 0 || len(cz.Czd) != 0 {
+				t.Errorf("%s: cad %q, czd %q", in, cz.Cad, cz.Czd)
+			}
+			cads = append(cads, cz.Cad.String())
+		}
+		if cads[0] != cads[1] {
+			t.Errorf("%s: Meta cad %s != MetaWithAlg cad %s", in, cads[0], cads[1])
+		}
+	}
+	// A missing pay is still an error.
+	cz := new(Coz)
+	if err := json.Unmarshal([]byte(`{"sig":null}`), cz); err != nil {
+		t.Fatal(err)
+	}
+	if err := cz.Meta(); err == nil || err.Error() != "Meta: missing pay" {
+		t.Errorf("missing pay: err = %v", err)
+	}
+}

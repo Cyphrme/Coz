@@ -70,15 +70,15 @@ func (cz Coz) String() string {
 }
 
 // Meta calculates [can, cad, czd] and sets Coz.Parsed
-// ["alg","now","tmb","typ"] from Pay. Coz.Pay, Coz.Pay.Alg, and Coz.Sig must
-// be set.  Meta resets Parsed ("alg","now","tmb","typ") to zero before
+// ["alg","now","tmb","typ"] from Pay. Coz.Pay and Coz.Pay.Alg must be set.
+// If Coz.Sig is not set, czd is not calculated.  Meta resets Parsed ("alg","now","tmb","typ") to zero before
 // populating Parsed from Pay. If needing to use for contextual cozies, use
 // "MetaWithAlg".
 //
 // Meta does no cryptographic verification.
 func (cz *Coz) Meta() (err error) {
-	if cz.Pay == nil || cz.Sig == nil {
-		return errors.New("Meta: pay and/or sig is nil")
+	if cz.Pay == nil {
+		return errors.New("Meta: missing pay")
 	}
 	// Reset coz.parsed to zero.
 	cz.Parsed = new(Pay)
