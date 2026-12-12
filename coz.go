@@ -86,7 +86,7 @@ func (cz *Coz) Meta() (err error) {
 }
 
 // MetaWithAlg is for contextual cozies that may be lacking `alg` in `pay`, but
-// `alg` in otherwise known.  `alg` may also be a hash alg to compute digests directly.  MetaWithAlg recalculates [can, cad, czd] and sets
+// `alg` in otherwise known.  MetaWithAlg recalculates [can, cad, czd] and sets
 // Coz.Parsed ("alg","now","tmb","typ") from Pay.  Does not calculate `czd`
 // if Coz.Sig is empty.
 //
