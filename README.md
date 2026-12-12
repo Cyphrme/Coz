@@ -41,7 +41,8 @@ encoded as [RFC 4648 base 64 URI canonical with padding truncated][RFC4648]
 (b64ut). JSON components are serialized into UTF-8 for signing, verification,
 and hashing. All JSON fields must be unique, and unmarshalling JSON with
 duplicate fields must result in an error. All timestamp values should be UTC
-Unix time.
+Unix time. Standard fields are typed. A standard field with the wrong type
+errors.
 
 #### All Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)
@@ -58,8 +59,6 @@ additional application fields.
 - `msg` - Message payload (string). E.g. `"Coz is a cryptographic JSON messaging
   specification."`
 - `dig` - Digest of external content. E.g. `"LSgWE4v..."`
-
-Standard fields are typed.  A standard field with the wrong type errors.
 
 `typ`'s value may be used by applications as desired. The value is recommended
 to denote API information such as versioning, expected fields, and/or other
