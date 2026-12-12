@@ -512,7 +512,7 @@ func ExampleCoz_MetaWithAlg() {
 	}
 
 	// Test no coz.pay.alg or alg given, which must error.
-	// Will error with Hash: invalid HshAlg "UnknownHshAlg")
+	// Will error with MetaWithAlg: pay.alg or alg parameter must be set
 	cz2 := new(Coz)
 	err = json.Unmarshal(GoldenCozNoAlg, cz2)
 	if err != nil {
@@ -985,6 +985,24 @@ func TestCozUnmarshalFresh(t *testing.T) {
 		}
 		if cz.Parsed != nil {
 			t.Errorf("%s: result kept preset Parsed %+v", tt.in, cz.Parsed)
+		}
+	}
+}
+
+// TestMetaNoAlg checks that Meta and MetaWithAlg give a clear error when
+// neither pay.alg nor the alg parameter is set.
+func TestMetaNoAlg(t *testing.T) {
+	const want = "MetaWithAlg: pay.alg or alg parameter must be set"
+	for _, in := range [][]byte{GoldenCozNoAlg, GoldenEmptyCoz} {
+		cz := new(Coz)
+		if err := json.Unmarshal(in, cz); err != nil {
+			t.Fatal(err)
+		}
+		if err := cz.Meta(); err == nil || err.Error() != want {
+			t.Errorf("Meta: err = %v, want %q", err, want)
+		}
+		if err := cz.MetaWithAlg(""); err == nil || err.Error() != want {
+			t.Errorf("MetaWithAlg: err = %v, want %q", err, want)
 		}
 	}
 }
