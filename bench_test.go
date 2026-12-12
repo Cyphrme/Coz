@@ -213,3 +213,37 @@ func BenchmarkVerifyCoz(b *testing.B) {
 		}
 	})
 }
+
+// BenchmarkB64 benchmarks B64 JSON marshaling and unmarshaling of a signature.
+func BenchmarkB64(b *testing.B) {
+	sig := MustDecode(GoldenSig)
+	in := []byte(`"` + sig.String() + `"`)
+	b.Run("marshal", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := sig.MarshalJSON(); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("unmarshal", func(b *testing.B) {
+		b.ReportAllocs()
+		var t B64
+		for b.Loop() {
+			if err := t.UnmarshalJSON(in); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
+// BenchmarkGenCzd benchmarks GenCzd.
+func BenchmarkGenCzd(b *testing.B) {
+	cad, sig := MustDecode(GoldenCad), MustDecode(GoldenSig)
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := GenCzd(SHA256, cad, sig); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

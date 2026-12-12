@@ -3,8 +3,10 @@ package coz
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -233,5 +235,79 @@ func TestB64UnmarshalJSONString(t *testing.T) {
 		} else if string(b) != tt.want {
 			t.Errorf("%s: got %v, want %v", tt.in, []byte(b), []byte(tt.want))
 		}
+	}
+}
+
+// oldB64Decode decodes b64ut the way B64.UnmarshalJSON did before it avoided
+// strings, as the reference for TestB64UnmarshalJSONMatchesOld.
+func oldB64Decode(b []byte) (B64, error) {
+	s, err := base64.URLEncoding.Strict().WithPadding(base64.NoPadding).DecodeString(strings.Trim(string(b), "\""))
+	return B64(s), err
+}
+
+// TestB64MarshalJSONMatchesOld tests that MarshalJSON output equals the former
+// fmt based output, including nil and empty.
+func TestB64MarshalJSONMatchesOld(t *testing.T) {
+	for n := range 70 {
+		b := make(B64, n)
+		for i := range b {
+			b[i] = byte(i*37 + n)
+		}
+		got, err := b.MarshalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := fmt.Sprintf("\"%v\"", b); string(got) != want {
+			t.Errorf("len %d: got %s, want %s", n, got, want)
+		}
+	}
+	got, err := B64(nil).MarshalJSON()
+	if err != nil || string(got) != `""` {
+		t.Errorf("nil: got %s, %v", got, err)
+	}
+}
+
+// TestB64UnmarshalJSONMatchesOld tests that UnmarshalJSON gives the same bytes
+// and errors as the former string based decoding on valid, non-canonical, and
+// malformed JSON strings.
+func TestB64UnmarshalJSONMatchesOld(t *testing.T) {
+	for _, in := range []string{
+		`""`, `"AA"`, `"AAA"`, `"AAAA"`, `"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"`,
+		`"AB"`, `"AA=="`, `"A"`, `"+/"`, `"A A"`, `"AA\n"`, `"\u0041A"`, `"AA\""`, `""AA""`, `"é"`,
+	} {
+		want, wantErr := oldB64Decode([]byte(in))
+		var got B64
+		err := got.UnmarshalJSON([]byte(in))
+		if (err == nil) != (wantErr == nil) || (err != nil && err.Error() != wantErr.Error()) {
+			t.Errorf("%s: got error %v, want %v", in, err, wantErr)
+		}
+		if err == nil && (!bytes.Equal(got, want) || (got == nil) != (want == nil)) {
+			t.Errorf("%s: got %v, want %v", in, got, want)
+		}
+	}
+}
+
+// TestGenCzdMatchesOld tests that GenCzd hashes the same bytes as the former
+// fmt based canon, for each sig size.
+func TestGenCzdMatchesOld(t *testing.T) {
+	for _, n := range []int{0, 1, 32, 48, 64, 66, 114, 132} {
+		cad, sig := make(B64, 32), make(B64, n)
+		for i := range cad {
+			cad[i] = byte(i + 1)
+		}
+		for i := range sig {
+			sig[i] = byte(i*7 + 3)
+		}
+		want, err := Hash(SHA256, fmt.Appendf(nil, `{"cad":%q,"sig":%q}`, cad, sig))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := GenCzd(SHA256, cad, sig)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Errorf("sig len %d: got %s, %v, want %s", n, got, err, want)
+		}
+	}
+	if _, err := GenCzd(UnknownHshAlg, B64{1}, B64{2}); err == nil {
+		t.Error("GenCzd should error on an unknown hash alg")
 	}
 }

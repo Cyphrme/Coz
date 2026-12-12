@@ -162,7 +162,13 @@ var RVK_MAX_SIZE = 2048
 
 // GenCzd returns `czd`, the hash of canon {"cad": cad, "sig": sig}.
 func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
-	return Hash(hash, fmt.Appendf(nil, `{"cad":%q,"sig":%q}`, cad, sig))
+	b := make([]byte, 0, 20+b64ut.EncodedLen(len(cad))+b64ut.EncodedLen(len(sig)))
+	b = append(b, `{"cad":"`...)
+	b = b64ut.AppendEncode(b, cad)
+	b = append(b, `","sig":"`...)
+	b = b64ut.AppendEncode(b, sig)
+	b = append(b, `"}`...)
+	return Hash(hash, b)
 }
 
 // Pay contains the standard Coz pay fields as well as custom struct given by
