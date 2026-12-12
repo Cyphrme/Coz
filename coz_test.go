@@ -1,6 +1,7 @@
 package coz
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -1043,5 +1044,38 @@ func TestMetaMissingSig(t *testing.T) {
 	}
 	if err := cz.Meta(); err == nil || err.Error() != "Meta: missing pay" {
 		t.Errorf("missing pay: err = %v", err)
+	}
+}
+
+// TestMetaWithAlgHashAlg checks that MetaWithAlg accepts a hash alg and computes
+// cad and czd with it.
+func TestMetaWithAlgHashAlg(t *testing.T) {
+	for _, h := range HshAlgs[1:] { // Skip UnknownHshAlg.
+		cz := &Coz{Pay: GoldenPayNoAlg, Sig: []byte("sig")}
+		if err := cz.MetaWithAlg(SEAlg(h)); err != nil {
+			t.Errorf("%s: %v", h, err)
+			continue
+		}
+		cp, err := compact(GoldenPayNoAlg, false) // cad is the digest of compact pay.
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantCad, err := Hash(h, cp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantCzd, err := GenCzd(h, wantCad, cz.Sig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(cz.Cad, wantCad) || !bytes.Equal(cz.Czd, wantCzd) {
+			t.Errorf("%s: cad %s, czd %s", h, cz.Cad, cz.Czd)
+		}
+	}
+
+	// An unknown alg still errors.
+	cz := &Coz{Pay: GoldenPayNoAlg}
+	if err := cz.MetaWithAlg("bogus"); err == nil {
+		t.Error("bogus alg: want error")
 	}
 }

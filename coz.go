@@ -121,7 +121,9 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	if err != nil {
 		return err
 	}
-	cz.Cad, err = Hash(alg.Hash(), b)
+	// Alg.Hash returns a hash alg as itself, which SEAlg.Hash maps to UnknownHshAlg.
+	h := Alg(alg).Hash()
+	cz.Cad, err = Hash(h, b)
 	if err != nil {
 		return err
 	}
@@ -131,7 +133,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	cz.Can = can
 	cz.Czd = nil // Zero `czd` in case Coz.Sig is not set.
 	if len(cz.Sig) != 0 {
-		cz.Czd, err = GenCzd(alg.Hash(), cz.Cad, cz.Sig)
+		cz.Czd, err = GenCzd(h, cz.Cad, cz.Sig)
 		return err
 	}
 	return nil
