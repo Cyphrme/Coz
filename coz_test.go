@@ -1,6 +1,7 @@
 package coz
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -1043,5 +1044,49 @@ func TestMetaMissingSig(t *testing.T) {
 	}
 	if err := cz.Meta(); err == nil || err.Error() != "Meta: missing pay" {
 		t.Errorf("missing pay: err = %v", err)
+	}
+}
+
+// TestMetaWithAlgHashAlg checks that MetaWithAlg accepts a hash alg and computes
+// cad and czd with it, including when pay.alg is the same hash alg.
+func TestMetaWithAlgHashAlg(t *testing.T) {
+	for _, h := range HshAlgs[1:] { // Skip UnknownHshAlg.
+		for _, pay := range [][]byte{GoldenPayNoAlg, []byte(fmt.Sprintf(`{"alg":%q,"msg":"Coz is a cryptographic JSON messaging specification."}`, h))} {
+			cz := &Coz{Pay: pay, Sig: []byte("sig")}
+			if err := cz.MetaWithAlg(SEAlg(h)); err != nil {
+				t.Errorf("%s with pay %s: %v", h, pay, err)
+				continue
+			}
+			cp, err := compact(pay, false) // cad is the digest of compact pay.
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantCad, err := Hash(h, cp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantCzd, err := GenCzd(h, wantCad, cz.Sig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(cz.Cad, wantCad) || !bytes.Equal(cz.Czd, wantCzd) {
+				t.Errorf("%s with pay %s: cad %s, czd %s", h, pay, cz.Cad, cz.Czd)
+			}
+		}
+	}
+
+	// pay.alg ES256 and parameter SHA-256 are unequal.
+	cz := new(Coz)
+	if err := json.Unmarshal([]byte(GoldenCoz), cz); err != nil {
+		t.Fatal(err)
+	}
+	if err := cz.MetaWithAlg(SEAlg(SHA256)); err == nil {
+		t.Error("pay.alg ES256 with parameter SHA-256: want error")
+	}
+
+	// An unknown alg still errors.
+	cz = &Coz{Pay: GoldenPayNoAlg}
+	if err := cz.MetaWithAlg("bogus"); err == nil {
+		t.Error("bogus alg: want error")
 	}
 }
