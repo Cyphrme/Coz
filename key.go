@@ -411,7 +411,9 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 
 // VerifyCoz cryptographically verifies `pay` with given `sig`.  If set
 // VerifyCoz checks that `pay.alg` and `key.alg` match and that `pay.tmb` is
-// correct according to `key`. Always returns false on error.
+// the thumbprint of `key`.  If `key.pub` is set, the thumbprint is computed
+// from `pub`, and a `key.tmb` that differs from it is an error. Always returns
+// false on error.
 //
 // VerifyCoz works with contextual cozies that lack pay.alg and/or
 // pay.tmb and uses key as a source of truth.
@@ -423,8 +425,20 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return false, fmt.Errorf("VerifyCoz: key.alg %q and coz.alg %q do not match", c.Alg, p.Alg)
 	}
-	if len(p.Tmb) != 0 && !bytes.Equal(c.Tmb, p.Tmb) {
-		return false, fmt.Errorf("VerifyCoz: key tmb %q and coz tmb %q do not match", c.Tmb, p.Tmb)
+	// With pub, tmb comes from pub, so a hand-built key can't claim another
+	// key's tmb.  Without pub, a tmb only key, key.tmb is all there is.
+	tmb := c.Tmb
+	if len(c.Pub) != 0 {
+		var err error
+		if tmb, err = Thumbprint(c); err != nil {
+			return false, fmt.Errorf("VerifyCoz: %w", err)
+		}
+		if len(c.Tmb) != 0 && !bytes.Equal(c.Tmb, tmb) {
+			return false, fmt.Errorf("VerifyCoz: key tmb %q does not match its pub", c.Tmb)
+		}
+	}
+	if len(p.Tmb) != 0 && !bytes.Equal(tmb, p.Tmb) {
+		return false, fmt.Errorf("VerifyCoz: key tmb %q and coz tmb %q do not match", tmb, p.Tmb)
 	}
 
 	b, err := compact(cz.Pay, false)
