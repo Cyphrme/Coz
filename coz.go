@@ -110,6 +110,10 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	if alg == "" {
 		alg = cz.Parsed.Alg
 	}
+	// No alg given, so there is no hash to calculate cad with.
+	if alg == "" {
+		return errors.New("MetaWithAlg: pay.alg or alg parameter must be set")
+	}
 	if cz.Parsed.Alg != "" && alg != cz.Parsed.Alg {
 		return fmt.Errorf("MetaWithAlg: input alg %q and pay.alg %q are unequal", alg, cz.Parsed.Alg)
 	}
