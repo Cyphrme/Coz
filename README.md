@@ -400,7 +400,7 @@ Its [codebase is in the CozJS repo][CozeJSVerifier] and may be locally hosted.
 - [Coz Go][Coz] (this repo)
 - [Coz Rust][CozRust] Official Rust implementation.
 - [Coz JS (Javascript)][CozeJS] Official Javascript implementation.
-- [Coz CLI repository][CozeCLI]. Command line using Go Coz.
+- [CozCLI][CozCLI]: command line `coz` using Go Coz. Install with `go install github.com/cyphrme/cozcli/cmd/coz@latest`.
 
 See [`docs/development.md`](docs/development.md) for the development guide.
 
@@ -990,17 +990,17 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [GithubCozeVerifier]: https://cyphrme.github.io/Cozejs/verifier/coze.html
 [Coz]: https://github.com/Cyphrme/Coz
 [CozRust]: https://github.com/Cyphrme/coz-rust
-[CozeCLI]: https://github.com/Cyphrme/CozeCLI
+[CozCLI]: https://github.com/Cyphrme/CozCLI
 [CozX]: https://github.com/Cyphrme/CozX
-[CozeGoX]: https://github.com/Cyphrme/CozeGoX
+[CozeGoX]: https://github.com/Cyphrme/CozGoX
 [CozeJS]: https://github.com/Cyphrme/CozeJS
 [CozeJSX]: https://github.com/Cyphrme/CozeJS
-[Normal]: https://github.com/Cyphrme/Coze_go_x/tree/master/normal
-[checksums]: https://github.com/Cyphrme/Coze_x/blob/master/proposal/checksum.md
-[coze_vs]: https://github.com/Cyphrme/Coze_x/blob/master/coze_vs.md
-[http_headers]: https://github.com/Cyphrme/Coze_x/blob/master/http_headers.md
-[low_s]: https://github.com/Cyphrme/Coze_x/blob/master/implemented/malleability_low_s.md
-[base64.md]: https://github.com/Cyphrme/Coze_x/blob/master/implemented/base64.md
+[Normal]: https://github.com/Cyphrme/CozGoX/tree/master/normal
+[checksums]: https://github.com/Cyphrme/CozX/blob/master/proposal/serialization_truncation_checksum_seed_self_describing.md
+[coze_vs]: https://github.com/Cyphrme/CozX/blob/master/coze_vs.md
+[http_headers]: https://github.com/Cyphrme/CozX/blob/master/http_headers.md
+[low_s]: https://github.com/Cyphrme/CozX/blob/master/implemented/malleability_low_s.md
+[base64.md]: https://github.com/Cyphrme/CozX/blob/master/implemented/base64.md
 [RFC6468Canonical]: https://datatracker.ietf.org/doc/html/rfc4648#section-3.5
 [RFC4648]: https://datatracker.ietf.org/doc/html/rfc4648
 [RFC8259]: https://datatracker.ietf.org/doc/html/rfc8259
