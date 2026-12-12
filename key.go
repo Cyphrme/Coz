@@ -106,18 +106,19 @@ func NewSigningKey(alg SigAlg) (c *Key, err error) {
 }
 
 // Thumbprint generates `tmb` which is the digest of canon [alg, pub].  Pub must be
-// set, be a valid length, and be a valid point.  On error, tmb is set to nil.
+// set and be a valid length.  On error, tmb is set to nil.
 func (c *Key) Thumbprint() (err error) {
 	c.Tmb, err = Thumbprint(c)
 	return err
 }
 
 // Thumbprint generates `tmb` which is the digest of canon [alg, pub].  Pub must be
-// set, be a valid length, and be a valid point.  On error, tmb is set to nil.
+// set and be a valid length.  On error, tmb is set to nil.
 func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return nil, fmt.Errorf("Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
+	// ECDSA and Ed448 pub must be a valid point.
 	if err := c.checkPubEcdsa(); err != nil {
 		return nil, fmt.Errorf("Thumbprint: %w", err)
 	}
