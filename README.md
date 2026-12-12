@@ -41,7 +41,8 @@ encoded as [RFC 4648 base 64 URI canonical with padding truncated][RFC4648]
 (b64ut). JSON components are serialized into UTF-8 for signing, verification,
 and hashing. All JSON fields must be unique, and unmarshalling JSON with
 duplicate fields must result in an error. All timestamp values should be UTC
-Unix time.
+Unix time. Standard fields are typed. A standard field with the wrong type
+errors.
 
 #### All Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)

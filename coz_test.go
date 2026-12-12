@@ -958,6 +958,31 @@ func TestTimestampNull(t *testing.T) {
 	}
 }
 
+// TestPayStrictTypes checks that a null typ, or a null or empty alg or tmb, is
+// an error in Meta and VerifyCoz, since standard pay fields are strictly typed.
+func TestPayStrictTypes(t *testing.T) {
+	for _, tt := range []struct {
+		name, in string
+		wantErr  bool
+	}{
+		{"alg null", `{"alg":null}`, true},
+		{"alg empty", `{"alg":""}`, true},
+		{"tmb null", `{"alg":"ES256","tmb":null}`, true},
+		{"tmb empty", `{"alg":"ES256","tmb":""}`, true},
+		{"typ null", `{"alg":"ES256","typ":null}`, true},
+		{"typ empty", `{"alg":"ES256","typ":""}`, false},
+		{"valid", `{"alg":"ES256","tmb":"` + GoldenKey.Tmb.String() + `","typ":"t"}`, false},
+	} {
+		cz := &Coz{Pay: []byte(tt.in)}
+		if err := cz.Meta(); (err != nil) != tt.wantErr {
+			t.Errorf("%s: Meta err = %v", tt.name, err)
+		}
+		if _, err := GoldenKey.VerifyCoz(cz); (err != nil) != tt.wantErr {
+			t.Errorf("%s: VerifyCoz err = %v", tt.name, err)
+		}
+	}
+}
+
 // TestCozUnmarshalFresh tests that unmarshalling replaces any previously set
 // Key and Parsed instead of carrying them over, and does not modify the
 // caller's preset Key.
