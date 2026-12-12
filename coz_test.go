@@ -1041,7 +1041,7 @@ func TestMetaMissingSig(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"sig":null}`), cz); err != nil {
 		t.Fatal(err)
 	}
-	if err := cz.Meta(); err == nil || err.Error() != "Meta: pay is nil" {
+	if err := cz.Meta(); err == nil || err.Error() != "Meta: missing pay" {
 		t.Errorf("missing pay: err = %v", err)
 	}
 }

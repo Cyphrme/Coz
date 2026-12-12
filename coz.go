@@ -78,7 +78,7 @@ func (cz Coz) String() string {
 // Meta does no cryptographic verification.
 func (cz *Coz) Meta() (err error) {
 	if cz.Pay == nil {
-		return errors.New("Meta: pay is nil")
+		return errors.New("Meta: missing pay")
 	}
 	// Reset coz.parsed to zero.
 	cz.Parsed = new(Pay)
