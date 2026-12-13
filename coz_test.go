@@ -2,8 +2,13 @@ package coz
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/json/jsontext"
+	"flag"
 	"fmt"
+	"maps"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -1177,6 +1182,94 @@ func TestMetaParsedCustomFields(t *testing.T) {
 	} {
 		if err := (&Coz{Pay: []byte(bad)}).Meta(); err == nil {
 			t.Errorf("%s: Meta should error", bad)
+		}
+	}
+}
+
+var update = flag.Bool("update", false, "rewrite test/vectors.json from Go's results")
+
+// vecCase is one case in test/vectors.json.
+type vecCase struct {
+	Name   string   `json:"name"`
+	Op     string   `json:"op"`
+	Key    string   `json:"key,omitempty"`
+	Coz    string   `json:"coz,omitempty"`
+	CozHex string   `json:"coz_hex,omitempty"`
+	Want   string   `json:"want"`
+	Absent []string `json:"absent,omitempty"`
+}
+
+// vecRun runs case c and returns its outcome and, for meta, the absent members.
+func vecRun(c vecCase, keys map[string]jsontext.Value) (want string, absent []string) {
+	raw := []byte(c.Coz)
+	if c.CozHex != "" {
+		raw, _ = hex.DecodeString(c.CozHex)
+	}
+	cz := new(Coz)
+	if cz.UnmarshalJSON(raw) != nil {
+		return "error", nil
+	}
+	if c.Op == "meta" {
+		if cz.Meta() != nil {
+			return "error", nil
+		}
+		for name, empty := range map[string]bool{"key": cz.Key == nil, "sig": len(cz.Sig) == 0, "czd": len(cz.Czd) == 0} {
+			if empty {
+				absent = append(absent, name)
+			}
+		}
+		slices.Sort(absent)
+		return "ok", absent
+	}
+	k := new(Key)
+	if k.UnmarshalJSON(keys[c.Key]) != nil {
+		return "error", nil
+	}
+	switch ok, err := k.VerifyCoz(cz); {
+	case err != nil:
+		return "error", nil
+	case ok:
+		return "valid", nil
+	}
+	return "invalid", nil
+}
+
+// TestVectors checks Go against test/vectors.json, the cases shared by every
+// Coz implementation. With -update, it rewrites the outcomes from Go's results.
+func TestVectors(t *testing.T) {
+	b, err := os.ReadFile("test/vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Comment string                    `json:"comment"`
+		Keys    map[string]jsontext.Value `json:"keys"`
+		Cases   []vecCase                 `json:"cases"`
+	}
+	if err = json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	var keys, cases []string // One line each, so the file stays readable.
+	for _, name := range slices.Sorted(maps.Keys(f.Keys)) {
+		n, _ := Marshal(name)
+		v := slices.Clone(f.Keys[name]) // Compact works in place.
+		v.Compact()
+		keys = append(keys, string(n)+": "+string(v))
+	}
+	for i, c := range f.Cases {
+		want, absent := vecRun(c, f.Keys)
+		if !*update && (c.Want != want || !slices.Equal(c.Absent, absent)) {
+			t.Errorf("%s %s: got %s %v, want %s %v", c.Op, c.Name, want, absent, c.Want, c.Absent)
+		}
+		f.Cases[i].Want, f.Cases[i].Absent = want, absent
+		line, _ := Marshal(f.Cases[i])
+		cases = append(cases, string(line))
+	}
+	if *update {
+		cm, _ := Marshal(f.Comment)
+		out := fmt.Sprintf("{\n \"comment\": %s,\n \"keys\": {\n  %s\n },\n \"cases\": [\n  %s\n ]\n}\n", cm, strings.Join(keys, ",\n  "), strings.Join(cases, ",\n  "))
+		if err = os.WriteFile("test/vectors.json", []byte(out), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
