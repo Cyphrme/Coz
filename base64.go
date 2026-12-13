@@ -19,14 +19,9 @@ type B64 []byte
 
 // UnmarshalJSON implements [json.Unmarshaler].
 func (t *B64) UnmarshalJSON(b []byte) error {
-	// JSON null sets B64 to nil, as encoding/json does for []byte.
-	if string(b) == "null" {
-		*t = nil
-		return nil
-	}
-	// Only a JSON string is b64ut; e.g. true would otherwise decode as base64.
+	// Only a JSON string is b64ut; e.g. true or null would otherwise decode as base64.
 	if len(b) == 0 || b[0] != '"' {
-		return fmt.Errorf("B64: JSON value must be a string or null; given %s", b)
+		return fmt.Errorf("B64: JSON value must be a string; given %s", b)
 	}
 	// JSON.Unmarshal returns b encapsulated in quotes which is invalid base64 characters.
 	b = bytes.Trim(b, "\"")

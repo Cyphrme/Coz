@@ -143,14 +143,18 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	return nil
 }
 
-// UnmarshalJSON unmarshals `coz`, replacing any previously set fields,
-// including `Key` and `Parsed`. Errors on duplicates and invalid UTF-8.
+// UnmarshalJSON unmarshals `coz`, replacing any previously set fields.
+// Errors on duplicates, invalid UTF-8, and incorrectly typed fields.
 // See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, cz2)
 	if err != nil {
 		return jsonErr(err)
+	}
+	// json/v2 sets a null key or can to nil, so those read as absent.
+	if string(cz2.Pay) == "null" {
+		return errors.New("Coz.UnmarshalJSON: pay must not be null")
 	}
 	*cz = *(*Coz)(cz2)
 	return nil
