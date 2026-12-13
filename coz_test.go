@@ -2,7 +2,6 @@ package coz
 
 import (
 	"bytes"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"flag"
@@ -1189,20 +1188,20 @@ var update = flag.Bool("update", false, "rewrite test/vectors.json from Go's res
 
 // vecCase is one case in test/vectors.json.
 type vecCase struct {
-	Name   string   `json:"name"`
-	Op     string   `json:"op"`
-	Key    string   `json:"key,omitempty"`
-	Coz    string   `json:"coz,omitempty"`
-	CozHex string   `json:"coz_hex,omitempty"`
-	Want   string   `json:"want"`
-	Absent []string `json:"absent,omitempty"`
+	Name     string   `json:"name"`
+	Op       string   `json:"op"`
+	Key      string   `json:"key,omitempty"`
+	Coz      string   `json:"coz,omitempty"`
+	CozB64ut string   `json:"coz_b64ut,omitempty"`
+	Want     string   `json:"want"`
+	Absent   []string `json:"absent,omitempty"`
 }
 
 // vecRun runs case c and returns its outcome and, for meta, the absent members.
 func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string) {
-	raw, _ := hex.DecodeString(c.CozHex)
-	if c.CozHex == "" {
-		raw = []byte(c.Coz)
+	raw := []byte(c.Coz)
+	if c.CozB64ut != "" {
+		raw, _ = Decode(c.CozB64ut)
 	}
 	cz := new(Coz)
 	if err := cz.UnmarshalJSON(raw); err != nil {
