@@ -43,12 +43,10 @@ and hashing. All JSON fields must be unique, and unmarshalling JSON with
 duplicate fields must result in an error. All timestamp values should be UTC
 Unix time. Standard fields are typed and wrong types error.
 
-#### All Coz Standard Fields
+#### Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)
-
-<details>
-<summary>Text version</summary>
-
+<details><summary>Table as Markdown</summary>
+  
 | Name | Location | Type          | Description                                |
 | ---- | -------- | ------------- | ------------------------------------------ |
 | alg  | key, pay | string        | Algorithm used to sign and hash.           |
@@ -88,7 +86,6 @@ Unix time. Standard fields are typed and wrong types error.
 | cad  | "XzrXMG..."                           |
 | czd  | "xrYMu8..."                           |
 | sig  | "OJ4_ti..."                           |
-
 </details>
 
 ## Pay
