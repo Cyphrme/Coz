@@ -409,13 +409,16 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	}
 }
 
-// VerifyCoz cryptographically verifies `pay` with given `sig`.  If set
-// VerifyCoz checks that `pay.alg` and `key.alg` match and that `pay.tmb` and
-// `key.tmb` are the thumbprint of `key.pub`, and that `cz.Cad`, if set, is the
-// digest of `pay`. Always returns false on error.
+// VerifyCoz cryptographically verifies `pay` with given `sig`.
 //
-// VerifyCoz works with contextual cozies that lack pay.alg and/or
-// pay.tmb and uses key as a source of truth.
+// If set, VerifyCoz checks that:
+//   - `pay.alg` and `key.alg` match,
+//   - `pay.tmb` and `key.tmb` are the thumbprint of `key.pub`,
+//   - `cz.Cad` is the digest of `pay`,
+//   - `cz.Czd` is the digest of `cad` and `sig`.
+//
+// VerifyCoz works with contextual cozies that lack pay.alg and/or pay.tmb and
+// uses key as a source of truth.  Always returns false on error.
 func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	p := new(Pay)
 	if _, err := p.unmarshal(cz.Pay, false); err != nil {
@@ -447,6 +450,16 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	}
 	if len(cz.Cad) != 0 && !bytes.Equal(cz.Cad, d) {
 		return false, fmt.Errorf("VerifyCoz: coz cad %q does not match pay", cz.Cad)
+	}
+	// Check czd when given.
+	if len(cz.Czd) != 0 {
+		czd, err := GenCzd(c.Alg.Hash(), d, cz.Sig)
+		if err != nil {
+			return false, err
+		}
+		if !bytes.Equal(cz.Czd, czd) {
+			return false, fmt.Errorf("VerifyCoz: coz czd %q does not match cad and sig", cz.Czd)
+		}
 	}
 
 	return c.Verify(d, cz.Sig), nil

@@ -754,7 +754,7 @@ read as if missing, and "invalid" means Verify returns false.
 A `null` `key` or `can` reads as absent, unlike other standard fields, but a
 `null` element of `can` errors. `pay.now` and `pay.rvk` are integers from 0 to
 2^53 - 1. A missing or empty `sig` makes Verify false, while Meta succeeds. A
-`cad` that does not match `pay` makes Verify error.
+`cad` or `czd` that does not match makes Verify error.
 [test/vectors.json](test/vectors.json) has the exact cases.
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding
