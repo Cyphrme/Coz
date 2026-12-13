@@ -3,7 +3,10 @@ package coz
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	"flag"
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -1177,6 +1180,94 @@ func TestMetaParsedCustomFields(t *testing.T) {
 	} {
 		if err := (&Coz{Pay: []byte(bad)}).Meta(); err == nil {
 			t.Errorf("%s: Meta should error", bad)
+		}
+	}
+}
+
+var update = flag.Bool("update", false, "rewrite test/vectors.json from Go's results")
+
+// vecCase is one case in test/vectors.json.
+type vecCase struct {
+	Name     string   `json:"name"`
+	Op       string   `json:"op"`
+	Key      string   `json:"key,omitempty"`
+	Coz      string   `json:"coz,omitempty"`
+	CozB64ut string   `json:"coz_b64ut,omitempty"`
+	Want     string   `json:"want"`
+	Absent   []string `json:"absent,omitempty"`
+}
+
+// vecRun runs case c and returns its outcome and, for meta, the absent members.
+func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string) {
+	raw := []byte(c.Coz)
+	if c.CozB64ut != "" {
+		raw, _ = Decode(c.CozB64ut)
+	}
+	cz := new(Coz)
+	if err := cz.UnmarshalJSON(raw); err != nil {
+		return "error", nil
+	}
+	if c.Op == "meta" {
+		if err := cz.Meta(); err != nil {
+			return "error", nil
+		}
+		var absent []string
+		for _, m := range []struct {
+			name  string
+			empty bool
+		}{{"czd", len(cz.Czd) == 0}, {"key", cz.Key == nil}, {"sig", len(cz.Sig) == 0}} {
+			if m.empty {
+				absent = append(absent, m.name)
+			}
+		}
+		return "ok", absent
+	}
+	k := new(Key)
+	if err := json.Unmarshal(keys[c.Key], k); err != nil {
+		return "error", nil
+	}
+	switch ok, err := k.VerifyCoz(cz); {
+	case err != nil:
+		return "error", nil
+	case ok:
+		return "valid", nil
+	}
+	return "invalid", nil
+}
+
+// TestVectors checks Go against test/vectors.json, the cases shared by every
+// Coz implementation. With -update, it rewrites the outcomes from Go's results.
+func TestVectors(t *testing.T) {
+	b, err := os.ReadFile("test/vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Comment string
+		Keys    jsontext.Value // Raw, so -update keeps key order and layout.
+		Cases   []vecCase
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	var keys map[string]jsontext.Value
+	json.Unmarshal(f.Keys, &keys)
+	lines := []string{}
+	for _, c := range f.Cases {
+		want, absent := vecRun(c, keys)
+		if !*update && (c.Want != want || !slices.Equal(c.Absent, absent)) {
+			t.Errorf("%s %s: got %s %v, want %s %v", c.Op, c.Name, want, absent, c.Want, c.Absent)
+		}
+		c.Want, c.Absent = want, absent
+		line, _ := Marshal(c)
+		lines = append(lines, string(line))
+	}
+	if *update {
+		comment, _ := Marshal(f.Comment)
+		out := "{\n \"comment\": " + string(comment) + ",\n \"keys\": " + string(f.Keys) +
+			",\n \"cases\": [\n  " + strings.Join(lines, ",\n  ") + "\n ]\n}\n"
+		if err := os.WriteFile("test/vectors.json", []byte(out), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
