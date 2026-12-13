@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"flag"
 	"fmt"
-	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -1200,29 +1199,32 @@ type vecCase struct {
 }
 
 // vecRun runs case c and returns its outcome and, for meta, the absent members.
-func vecRun(c vecCase, keys map[string]jsontext.Value) (want string, absent []string) {
-	raw := []byte(c.Coz)
-	if c.CozHex != "" {
-		raw, _ = hex.DecodeString(c.CozHex)
+func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string) {
+	raw, _ := hex.DecodeString(c.CozHex)
+	if c.CozHex == "" {
+		raw = []byte(c.Coz)
 	}
 	cz := new(Coz)
-	if cz.UnmarshalJSON(raw) != nil {
+	if err := cz.UnmarshalJSON(raw); err != nil {
 		return "error", nil
 	}
 	if c.Op == "meta" {
-		if cz.Meta() != nil {
+		if err := cz.Meta(); err != nil {
 			return "error", nil
 		}
-		for name, empty := range map[string]bool{"key": cz.Key == nil, "sig": len(cz.Sig) == 0, "czd": len(cz.Czd) == 0} {
-			if empty {
-				absent = append(absent, name)
+		var absent []string
+		for _, m := range []struct {
+			name  string
+			empty bool
+		}{{"czd", len(cz.Czd) == 0}, {"key", cz.Key == nil}, {"sig", len(cz.Sig) == 0}} {
+			if m.empty {
+				absent = append(absent, m.name)
 			}
 		}
-		slices.Sort(absent)
 		return "ok", absent
 	}
 	k := new(Key)
-	if k.UnmarshalJSON(keys[c.Key]) != nil {
+	if err := json.Unmarshal(keys[c.Key], k); err != nil {
 		return "error", nil
 	}
 	switch ok, err := k.VerifyCoz(cz); {
@@ -1242,33 +1244,30 @@ func TestVectors(t *testing.T) {
 		t.Fatal(err)
 	}
 	var f struct {
-		Comment string                    `json:"comment"`
-		Keys    map[string]jsontext.Value `json:"keys"`
-		Cases   []vecCase                 `json:"cases"`
+		Comment string
+		Keys    jsontext.Value // Raw, so -update keeps key order and layout.
+		Cases   []vecCase
 	}
-	if err = json.Unmarshal(b, &f); err != nil {
+	if err := json.Unmarshal(b, &f); err != nil {
 		t.Fatal(err)
 	}
-	var keys, cases []string // One line each, so the file stays readable.
-	for _, name := range slices.Sorted(maps.Keys(f.Keys)) {
-		n, _ := Marshal(name)
-		v := slices.Clone(f.Keys[name]) // Compact works in place.
-		v.Compact()
-		keys = append(keys, string(n)+": "+string(v))
-	}
-	for i, c := range f.Cases {
-		want, absent := vecRun(c, f.Keys)
+	var keys map[string]jsontext.Value
+	json.Unmarshal(f.Keys, &keys)
+	lines := []string{}
+	for _, c := range f.Cases {
+		want, absent := vecRun(c, keys)
 		if !*update && (c.Want != want || !slices.Equal(c.Absent, absent)) {
 			t.Errorf("%s %s: got %s %v, want %s %v", c.Op, c.Name, want, absent, c.Want, c.Absent)
 		}
-		f.Cases[i].Want, f.Cases[i].Absent = want, absent
-		line, _ := Marshal(f.Cases[i])
-		cases = append(cases, string(line))
+		c.Want, c.Absent = want, absent
+		line, _ := Marshal(c)
+		lines = append(lines, string(line))
 	}
 	if *update {
-		cm, _ := Marshal(f.Comment)
-		out := fmt.Sprintf("{\n \"comment\": %s,\n \"keys\": {\n  %s\n },\n \"cases\": [\n  %s\n ]\n}\n", cm, strings.Join(keys, ",\n  "), strings.Join(cases, ",\n  "))
-		if err = os.WriteFile("test/vectors.json", []byte(out), 0o644); err != nil {
+		comment, _ := Marshal(f.Comment)
+		out := "{\n \"comment\": " + string(comment) + ",\n \"keys\": " + string(f.Keys) +
+			",\n \"cases\": [\n  " + strings.Join(lines, ",\n  ") + "\n ]\n}\n"
+		if err := os.WriteFile("test/vectors.json", []byte(out), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
