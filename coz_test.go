@@ -1071,16 +1071,17 @@ func TestMetaMissingSig(t *testing.T) {
 	}
 }
 
-// TestCozUnmarshalNull checks that a JSON null coz member is an error, while a
-// missing member or a null inside pay is not.
+// TestCozUnmarshalNull checks that a JSON null pay, cad, sig, or czd is an
+// error, while a null key or can reads as absent, and a null inside pay is not
+// an error.
 func TestCozUnmarshalNull(t *testing.T) {
 	for _, tt := range []struct {
 		in      string
 		wantErr bool
 	}{
 		{`{"pay":null}`, true},
-		{`{"key":null}`, true},
-		{`{"can":null}`, true},
+		{`{"key":null}`, false}, // Reads as absent.
+		{`{"can":null}`, false}, // Reads as absent.
 		{`{"cad":null}`, true},
 		{`{"czd":null}`, true},
 		{`{"sig":null}`, true},

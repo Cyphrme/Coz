@@ -192,29 +192,26 @@ func ExampleB64s() {
 	// map[coz.B64s]coz.B64{zVzgRU3WFpnrlVJAnI4ZU1Od4Agl5Zd4jIP79oubOW0:vZIAk8rjcSIKZKokGylCtVoI3DXvFYJn4XNWzf_C_FA}
 }
 
-// TestB64UnmarshalJSONNull tests that JSON null sets B64 to nil, as
-// encoding/json does for []byte, rather than decoding "null" as base64.
+// TestB64UnmarshalJSONNull tests that JSON null is an error for B64, since
+// standard fields are strictly typed.
 func TestB64UnmarshalJSONNull(t *testing.T) {
 	for _, tt := range []struct {
 		in      string
-		wantNil bool
+		wantErr bool
 	}{
 		{`null`, true},
 		{`""`, false}, // Empty string is empty, non-nil.
 		{`"AP8"`, false},
 	} {
 		b := B64("xx")
-		if err := json.Unmarshal([]byte(tt.in), &b); err != nil {
-			t.Fatalf("%s: %v", tt.in, err)
-		}
-		if (b == nil) != tt.wantNil {
-			t.Errorf("%s: got %v, nil=%v, want nil=%v", tt.in, b, b == nil, tt.wantNil)
+		if err := json.Unmarshal([]byte(tt.in), &b); (err != nil) != tt.wantErr {
+			t.Errorf("%s: err = %v", tt.in, err)
 		}
 	}
 }
 
-// TestB64UnmarshalJSONString checks that B64 unmarshals only a JSON string or
-// null, rejecting true and numbers.
+// TestB64UnmarshalJSONString checks that B64 unmarshals only a JSON string,
+// rejecting true and numbers.
 func TestB64UnmarshalJSONString(t *testing.T) {
 	for _, in := range []string{`true`, `false`, `123`} {
 		b := B64("xx")
@@ -227,7 +224,6 @@ func TestB64UnmarshalJSONString(t *testing.T) {
 		want string
 	}{
 		{`"AP8"`, "\x00\xff"},
-		{`null`, ""},
 	} {
 		var b B64
 		if err := json.Unmarshal([]byte(tt.in), &b); err != nil {
