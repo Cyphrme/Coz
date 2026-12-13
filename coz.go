@@ -143,8 +143,8 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	return nil
 }
 
-// UnmarshalJSON unmarshals `coz`, replacing any previously set fields. Errors on
-// duplicates, invalid UTF-8, and incorrectly typed fields.
+// UnmarshalJSON unmarshals `coz`, replacing any previously set fields.
+// Errors on duplicates, invalid UTF-8, and incorrectly typed fields.
 // See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
