@@ -735,24 +735,27 @@ read as if missing, and "invalid" means Verify returns false.
 | `pay`     | ok      | error   | error      | error  |
 | `key`     | error   | ok      | error      | absent |
 | `can`     | ok      | ok      | error      | absent |
-| `cad`     | absent  | ok      | error      | error  |
+| `cad`     | error   | ok      | error      | error  |
 | `sig`     | invalid | invalid | error      | error  |
-| `czd`     | absent  | ok      | error      | error  |
+| `czd`     | error   | ok      | error      | error  |
 | `pay.alg` | error   | ok      | error      | error  |
 | `pay.now` | n/a     | ok      | error      | error  |
 | `pay.tmb` | error   | ok      | error      | error  |
 | `pay.typ` | ok      | ok      | error      | error  |
 | `pay.rvk` | n/a     | ok      | error      | error  |
+| `pay.msg` | ok      | ok      | error      | error  |
+| `pay.dig` | error   | ok      | error      | error  |
 | `key.alg` | error   | error   | error      | error  |
 | `key.pub` | error   | ok      | error      | error  |
 | `key.prv` | absent  | ok      | error      | error  |
 | `key.tmb` | absent  | ok      | error      | error  |
-| `key.tag` | ok      | ok      | error      | absent |
+| `key.tag` | ok      | ok      | error      | error  |
 
-A `null` `key` or `can` reads as absent, unlike other standard fields.
-`pay.now` and `pay.rvk` are integers from 0 to 2^53 - 1. A missing or empty
-`sig` makes Verify false, while Meta succeeds. `pay.msg` and `pay.dig` accept
-any JSON value. [test/vectors.json](test/vectors.json) has the exact cases.
+A `null` `key` or `can` reads as absent, unlike other standard fields, but a
+`null` element of `can` errors. `pay.now` and `pay.rvk` are integers from 0 to
+2^53 - 1. A missing or empty `sig` makes Verify false, while Meta succeeds. A
+`cad` that does not match `pay` makes Verify error.
+[test/vectors.json](test/vectors.json) has the exact cases.
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding
 [Canonical base 64][RFC6468Canonical] (sometimes called "strict") encoding is
