@@ -42,7 +42,7 @@ encoded as [RFC 4648 base 64 URI canonical with padding truncated][RFC4648]
 and hashing. All JSON fields must be unique, and unmarshalling JSON with
 duplicate fields must result in an error. All timestamp values should be UTC
 Unix time. Standard fields are typed. A standard field with the wrong type
-errors.
+errors ([Standard Field Values](#standard-field-values)).
 
 #### All Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)
@@ -725,6 +725,35 @@ the example key "U5XUZots".
   "sig": "gPqXbNhIdIXtBYq0mIbYe7MmGIVSxIohCHzvzNCPVvZ9KnERSxzfVDzQimBDWHG2H_G3D67AvbV5w-2-aWHU9g"
 }
 ```
+
+#### Standard Field Values
+What each standard field does when it is `null`, empty (`""`, `{}`, or `[]`),
+missing, or the wrong JSON type. "ok" means accepted, "absent" means read as if
+missing, and "invalid" means Verify returns false.
+
+| Field     | null   | empty   | missing | wrong type |
+| --------- | ------ | ------- | ------- | ---------- |
+| `pay`     | error  | ok      | error   | error      |
+| `key`     | absent | error   | ok      | error      |
+| `can`     | absent | ok      | ok      | error      |
+| `cad`     | error  | absent  | ok      | error      |
+| `sig`     | error  | invalid | invalid | error      |
+| `czd`     | error  | absent  | ok      | error      |
+| `pay.alg` | error  | error   | ok      | error      |
+| `pay.now` | error  | n/a     | ok      | error      |
+| `pay.tmb` | error  | error   | ok      | error      |
+| `pay.typ` | error  | ok      | ok      | error      |
+| `pay.rvk` | error  | n/a     | ok      | error      |
+| `key.alg` | error  | error   | error   | error      |
+| `key.pub` | error  | error   | ok      | error      |
+| `key.prv` | error  | absent  | ok      | error      |
+| `key.tmb` | error  | absent  | ok      | error      |
+| `key.tag` | absent | ok      | ok      | error      |
+
+A `null` `key` or `can` reads as absent, unlike other standard fields.
+`pay.now` and `pay.rvk` are integers from 0 to 2^53 - 1. A missing or empty
+`sig` makes Verify false, while Meta succeeds. `pay.msg` and `pay.dig` accept
+any JSON value. [test/vectors.json](test/vectors.json) has the exact cases.
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding
 [Canonical base 64][RFC6468Canonical] (sometimes called "strict") encoding is
