@@ -146,7 +146,7 @@ func thumbprint(c *Key) (tmb B64, err error) {
 // UnmarshalJSON always populates `tmb` even if it isn't given.
 func (c *Key) UnmarshalJSON(b []byte) error {
 	czk2 := new(key2) // Break infinite unmarshal loop
-	err := json.Unmarshal(b, czk2)
+	err := json.Unmarshal(b, czk2, stringOnly)
 	if err != nil {
 		return jsonErr(err)
 	}
@@ -411,8 +411,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 
 // VerifyCoz cryptographically verifies `pay` with given `sig`.  If set
 // VerifyCoz checks that `pay.alg` and `key.alg` match and that `pay.tmb` and
-// `key.tmb` are the thumbprint of `key.pub`. Always returns false on
-// error.
+// `key.tmb` are the thumbprint of `key.pub`, and that `cz.Cad`, if set, is the
+// digest of `pay`. Always returns false on error.
 //
 // VerifyCoz works with contextual cozies that lack pay.alg and/or
 // pay.tmb and uses key as a source of truth.
@@ -444,6 +444,9 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	d, err := Hash(c.Alg.Hash(), b)
 	if err != nil {
 		return false, err
+	}
+	if len(cz.Cad) != 0 && !bytes.Equal(cz.Cad, d) {
+		return false, fmt.Errorf("VerifyCoz: coz cad %q does not match pay", cz.Cad)
 	}
 
 	return c.Verify(d, cz.Sig), nil
