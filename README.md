@@ -727,28 +727,28 @@ the example key "U5XUZots".
 ```
 
 #### Standard Field Values
-What each standard field does when it is `null`, empty (`""`, `{}`, or `[]`),
-missing, or the wrong JSON type. "ok" means accepted, "absent" means read as if
-missing, and "invalid" means Verify returns false.
+What each standard field does when it is empty (`""`, `{}`, or `[]`),
+missing, the wrong JSON type, or `null`. "ok" means accepted, "absent" means
+read as if missing, and "invalid" means Verify returns false.
 
-| Field     | null   | empty   | missing | wrong type |
-| --------- | ------ | ------- | ------- | ---------- |
-| `pay`     | error  | ok      | error   | error      |
-| `key`     | absent | error   | ok      | error      |
-| `can`     | absent | ok      | ok      | error      |
-| `cad`     | error  | absent  | ok      | error      |
-| `sig`     | error  | invalid | invalid | error      |
-| `czd`     | error  | absent  | ok      | error      |
-| `pay.alg` | error  | error   | ok      | error      |
-| `pay.now` | error  | n/a     | ok      | error      |
-| `pay.tmb` | error  | error   | ok      | error      |
-| `pay.typ` | error  | ok      | ok      | error      |
-| `pay.rvk` | error  | n/a     | ok      | error      |
-| `key.alg` | error  | error   | error   | error      |
-| `key.pub` | error  | error   | ok      | error      |
-| `key.prv` | error  | absent  | ok      | error      |
-| `key.tmb` | error  | absent  | ok      | error      |
-| `key.tag` | absent | ok      | ok      | error      |
+| Field     | empty   | missing | wrong type | null   |
+| --------- | ------- | ------- | ---------- | ------ |
+| `pay`     | ok      | error   | error      | error  |
+| `key`     | error   | ok      | error      | absent |
+| `can`     | ok      | ok      | error      | absent |
+| `cad`     | absent  | ok      | error      | error  |
+| `sig`     | invalid | invalid | error      | error  |
+| `czd`     | absent  | ok      | error      | error  |
+| `pay.alg` | error   | ok      | error      | error  |
+| `pay.now` | n/a     | ok      | error      | error  |
+| `pay.tmb` | error   | ok      | error      | error  |
+| `pay.typ` | ok      | ok      | error      | error  |
+| `pay.rvk` | n/a     | ok      | error      | error  |
+| `key.alg` | error   | error   | error      | error  |
+| `key.pub` | error   | ok      | error      | error  |
+| `key.prv` | absent  | ok      | error      | error  |
+| `key.tmb` | absent  | ok      | error      | error  |
+| `key.tag` | ok      | ok      | error      | absent |
 
 A `null` `key` or `can` reads as absent, unlike other standard fields.
 `pay.now` and `pay.rvk` are integers from 0 to 2^53 - 1. A missing or empty
