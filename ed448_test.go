@@ -282,12 +282,12 @@ func TestEd448Vectors(t *testing.T) {
 					t.Errorf("Sign\n got %x\nwant %x", got, sig)
 				}
 
-				// Correct fills in pub and tmb from prv.
-				if err := k.Correct(); err != nil {
+				// Consistent fills in pub and tmb from prv.
+				if err := k.Consistent(); err != nil {
 					t.Fatal(err)
 				}
 				if !bytes.Equal(k.Pub, pub) || len(k.Tmb) != 64 {
-					t.Error("Correct did not set pub and tmb")
+					t.Error("Consistent did not set pub and tmb")
 				}
 				if !k.Valid() {
 					t.Error("key is not valid")
@@ -356,7 +356,7 @@ func TestEd448SignPay(t *testing.T) {
 	if !k.Valid() {
 		t.Error("new key is not valid")
 	}
-	if err := k.Correct(); err != nil {
+	if err := k.Consistent(); err != nil {
 		t.Error(err)
 	}
 	cz, err := k.SignPay(&Pay{Alg: k.Alg, Tmb: k.Tmb, Typ: "test/ed448"})
@@ -403,8 +403,8 @@ func TestEd448BadLengths(t *testing.T) {
 		if prv.Valid() {
 			t.Errorf("Valid accepted a %d byte prv", n)
 		}
-		if err := prv.Correct(); err == nil {
-			t.Errorf("Correct accepted a %d byte prv", n)
+		if err := prv.Consistent(); err == nil {
+			t.Errorf("Consistent accepted a %d byte prv", n)
 		}
 		if _, err := prv.Revoke(); err == nil {
 			t.Errorf("Revoke accepted a %d byte prv", n)
@@ -413,8 +413,8 @@ func TestEd448BadLengths(t *testing.T) {
 		if pub.Verify(d, sig) {
 			t.Errorf("Verify accepted a %d byte pub", n)
 		}
-		if err := pub.Correct(); err == nil {
-			t.Errorf("Correct accepted a %d byte pub", n)
+		if err := pub.Consistent(); err == nil {
+			t.Errorf("Consistent accepted a %d byte pub", n)
 		}
 	}
 
@@ -429,15 +429,6 @@ func TestEd448BadLengths(t *testing.T) {
 	}
 	if pub.Verify(d, sig[:113]) {
 		t.Error("Verify accepted a truncated sig")
-	}
-
-	// Key unmarshal calls Correct.
-	b, err := Marshal(&Key{Alg: SEAlg(Ed448), Prv: make(B64, 32)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := new(Key).UnmarshalJSON(b); err == nil {
-		t.Error("Key unmarshal accepted a 32 byte prv")
 	}
 }
 
@@ -479,13 +470,13 @@ func TestEd448InvalidPub(t *testing.T) {
 		if k.Verify(d, sig) {
 			t.Errorf("%s: Verify accepted the pub", name)
 		}
-		if err := k.Correct(); err == nil {
-			t.Errorf("%s: Correct accepted the pub", name)
+		if err := k.Consistent(); err == nil {
+			t.Errorf("%s: Consistent accepted the pub", name)
 		}
 	}
 
 	// A canonical encoding of a low-order point is a valid point.
-	if err := (&Key{Alg: SEAlg(Ed448), Pub: pubY(1)}).Correct(); err != nil {
+	if err := (&Key{Alg: SEAlg(Ed448), Pub: pubY(1)}).Consistent(); err != nil {
 		t.Errorf("the identity is a decodable point: %v", err)
 	}
 
@@ -707,11 +698,11 @@ func TestEd448phVector(t *testing.T) {
 	if !bytes.Equal(got, sig) {
 		t.Errorf("Sign\n got %x\nwant %x", got, sig)
 	}
-	if err := k.Correct(); err != nil {
+	if err := k.Consistent(); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(k.Pub, pub) || !k.Valid() {
-		t.Error("Correct did not set a valid key")
+		t.Error("Consistent did not set a valid key")
 	}
 
 	pk := &Key{Alg: SEAlg(Ed448ph), Pub: pub}

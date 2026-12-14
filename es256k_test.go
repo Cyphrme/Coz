@@ -156,7 +156,7 @@ func TestES256kKnownKey(t *testing.T) {
 	prv := make(B64, 32)
 	prv[31] = 1
 	k := &Key{Alg: SEAlg(ES256k), Prv: prv}
-	if err := k.Correct(); err != nil {
+	if err := k.Consistent(); err != nil {
 		t.Fatal(err)
 	}
 	if want := hexb(k1GenX + k1GenY); !bytes.Equal(k.Pub, want) {
@@ -193,11 +193,11 @@ func TestES256kRoundTrip(t *testing.T) {
 	if len(k.Prv) != 32 || len(k.Pub) != 64 || len(k.Tmb) != 32 {
 		t.Fatalf("sizes: prv %d, pub %d, tmb %d", len(k.Prv), len(k.Pub), len(k.Tmb))
 	}
-	if !k.Valid() || k.Correct() != nil {
+	if !k.Valid() || k.Consistent() != nil {
 		t.Fatal("new key should be valid and correct")
 	}
 
-	// Key marshal round trip, through key unmarshal's Correct.
+	// Key marshal round trip.
 	b, err := Marshal(k)
 	if err != nil {
 		t.Fatal(err)
@@ -312,15 +312,8 @@ func TestES256kRejectPub(t *testing.T) {
 		if k.Verify(d[:], sig) {
 			t.Errorf("%s: Verify should be false", name)
 		}
-		if k.Correct() == nil {
-			t.Errorf("%s: Correct should error", name)
-		}
-		if len(pub) == 0 {
-			continue
-		}
-		j := fmt.Sprintf(`{"alg":"ES256k","pub":%q}`, pub.String())
-		if json.Unmarshal([]byte(j), new(Key)) == nil {
-			t.Errorf("%s: key Unmarshal should error", name)
+		if k.Consistent() == nil {
+			t.Errorf("%s: Consistent should error", name)
 		}
 	}
 }
@@ -347,14 +340,14 @@ func TestES256kRejectPrv(t *testing.T) {
 		if k.Valid() {
 			t.Errorf("%s: Valid should be false", name)
 		}
-		if len(prv) != 0 && k.Correct() == nil {
-			t.Errorf("%s: Correct should error", name)
+		if len(prv) != 0 && k.Consistent() == nil {
+			t.Errorf("%s: Consistent should error", name)
 		}
 	}
 
 	// N-1 is the largest valid prv.
 	nm1 := hexb("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364140")
-	if k := (&Key{Alg: SEAlg(ES256k), Prv: nm1}); k.Correct() != nil || !k.Valid() {
+	if k := (&Key{Alg: SEAlg(ES256k), Prv: nm1}); k.Consistent() != nil || !k.Valid() {
 		t.Error("prv = N-1 should be valid")
 	}
 }
@@ -369,10 +362,10 @@ func TestES256kNoCrossVerify(t *testing.T) {
 	prv[31] = 7
 	k1 := &Key{Alg: SEAlg(ES256k), Prv: prv}
 	k2 := &Key{Alg: SEAlg(ES256), Prv: prv}
-	if err := k1.Correct(); err != nil {
+	if err := k1.Consistent(); err != nil {
 		t.Fatal(err)
 	}
-	if err := k2.Correct(); err != nil {
+	if err := k2.Consistent(); err != nil {
 		t.Fatal(err)
 	}
 	s1, err := k1.Sign(d[:])

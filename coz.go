@@ -144,10 +144,9 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 }
 
 // UnmarshalJSON unmarshals `coz`, replacing any previously set fields.
-// Errors on duplicates, invalid UTF-8, incorrectly typed fields, a null
-// `key` or `can`, and an empty `can`, `cad`, or `czd`. Empty is not
-// omitted: "cad":"" errors, while no cad is fine, and likewise for czd.
-// See notes on [Pay.UnmarshalJSON].
+// Errors on duplicates, invalid UTF-8, and standard fields that are null,
+// incorrectly typed, or empty where Coz requires a value. Empty is not omitted:
+// "cad":"" errors, while no cad is fine. See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, cz2, stringOnly)
@@ -166,7 +165,7 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	}
 	var key *Key
 	if cz2.Key != nil {
-		key = new(Key) // Key.UnmarshalJSON runs Correct.
+		key = new(Key)
 		if err := json.Unmarshal(cz2.Key, key); err != nil {
 			return jsonErr(err)
 		}
@@ -176,13 +175,9 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 		if err := json.Unmarshal(cz2.Can, &can, stringOnly); err != nil {
 			return jsonErr(err)
 		}
-		if len(can) == 0 {
-			return errors.New("Coz.UnmarshalJSON: can must not be empty")
-		}
 	}
-	// B64 decodes "" to empty but not nil, while a missing field is nil.
-	if (cz2.Cad != nil && len(cz2.Cad) == 0) || (cz2.Czd != nil && len(cz2.Czd) == 0) {
-		return errors.New("Coz.UnmarshalJSON: cad and czd must not be empty")
+	if emptyB64(cz2.Cad, cz2.Sig, cz2.Czd) {
+		return errors.New("Coz.UnmarshalJSON: cad, sig, and czd must not be empty")
 	}
 	*cz = Coz{Pay: cz2.Pay, Key: key, Can: can, Cad: cz2.Cad, Sig: cz2.Sig, Czd: cz2.Czd}
 	return nil
@@ -290,8 +285,8 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
-// duplicates, invalid UTF-8, and a null alg, tmb, or typ (standard fields are
-// strictly typed), an empty alg or tmb, and a msg or dig of the wrong type.
+// duplicates, invalid UTF-8, and standard fields that are null, incorrectly
+// typed, or empty where Coz requires a value.
 func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 	_, err = p.unmarshal(b, true)
 	return err
@@ -673,14 +668,42 @@ func jsonErr(err error) error {
 // stringOnly makes a string member error on null or a non-string, which json/v2
 // otherwise reads as an unchanged value, so `key.tag` and `can` elements
 // are typed.
-var stringOnly = json.WithUnmarshalers(json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) error {
+var stringOnly = json.WithUnmarshalers(stringFunc)
+
+// stringFunc unmarshals a string, erroring on null or a non-string.
+var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) error {
 	if d.PeekKind() != '"' {
 		return errors.New("must be a string")
 	}
 	t, err := d.ReadToken()
 	*s = t.String()
 	return err
-}))
+})
+
+// keyOptions is stringOnly, and also errors on a null, non-string, or empty
+// `alg`, since an alg that is present must name an algorithm.
+var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.UnmarshalFromFunc(func(d *jsontext.Decoder, a *SEAlg) error {
+	if d.PeekKind() != '"' {
+		return errors.New("must be a string")
+	}
+	t, err := d.ReadToken()
+	if err == nil && t.String() == "" {
+		err = errors.New("alg must not be empty")
+	}
+	*a = SEAlg(t.String())
+	return err
+})))
+
+// emptyB64 reports whether any b is present but empty. B64 decodes "" to empty
+// but not nil, while a missing field is nil.
+func emptyB64(bs ...B64) bool {
+	for _, b := range bs {
+		if b != nil && len(b) == 0 {
+			return true
+		}
+	}
+	return false
+}
 
 // coz2 keeps key and can raw so UnmarshalJSON can tell null from missing.
 type coz2 struct {

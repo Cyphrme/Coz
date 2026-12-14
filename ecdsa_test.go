@@ -238,7 +238,7 @@ func TestECDSAInvalidPub(t *testing.T) {
 				t.Fatal(err)
 			}
 			pub := func(p B64) *Key { return &Key{Alg: SEAlg(alg), Pub: p} }
-			if err := pub(good.Pub).Correct(); err != nil || !pub(good.Pub).Verify(d, sig) {
+			if err := pub(good.Pub).Consistent(); err != nil || !pub(good.Pub).Verify(d, sig) {
 				t.Fatalf("valid pub rejected: %v", err)
 			}
 
@@ -253,15 +253,11 @@ func TestECDSAInvalidPub(t *testing.T) {
 				{"out of range (all 0xff)", slices.Repeat([]byte{0xff}, len(good.Pub))},
 			}
 			for _, b := range bad {
-				if pub(b.pub).Correct() == nil {
-					t.Errorf("%s: Correct should error", b.name)
+				if pub(b.pub).Consistent() == nil {
+					t.Errorf("%s: Consistent should error", b.name)
 				}
 				if pub(b.pub).Verify(d, sig) {
 					t.Errorf("%s: Verify should be false", b.name)
-				}
-				j := fmt.Sprintf(`{"alg":%q,"pub":%q}`, alg, b.pub.String())
-				if json.Unmarshal([]byte(j), new(Key)) == nil {
-					t.Errorf("%s: Unmarshal should error", b.name)
 				}
 			}
 		})

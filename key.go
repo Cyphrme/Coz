@@ -143,19 +143,21 @@ func thumbprint(c *Key) (tmb B64, err error) {
 	return Hash(c.Alg.Hash(), b)
 }
 
-// UnmarshalJSON always populates `tmb` even if it isn't given.
+// UnmarshalJSON unmarshals `key`, replacing any previously set fields. Errors
+// on duplicates, invalid UTF-8, and standard fields that are null, incorrectly
+// typed, or empty where Coz requires a value. A key is data, so UnmarshalJSON
+// does not set `tmb` or check that the fields agree. See [Key.Consistent].
 func (c *Key) UnmarshalJSON(b []byte) error {
 	czk2 := new(key2) // Break infinite unmarshal loop
-	err := json.Unmarshal(b, czk2, stringOnly)
+	err := json.Unmarshal(b, czk2, keyOptions)
 	if err != nil {
 		return jsonErr(err)
 	}
+	if emptyB64(czk2.Pub, czk2.Prv, czk2.Tmb) {
+		return errors.New("Key.UnmarshalJSON: pub, prv, and tmb must not be empty")
+	}
 
 	*c = *(*Key)(czk2)
-	err = c.Correct() // Correct sets tmb.
-	if err != nil {
-		return err
-	}
 	return nil
 }
 
@@ -302,8 +304,16 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return nil, fmt.Errorf("SignPay: key alg %q and coz alg %q do not match", c.Alg, p.Alg)
 	}
-	if len(p.Tmb) != 0 && !bytes.Equal(c.Tmb, p.Tmb) {
-		return nil, fmt.Errorf("SignPay: key tmb %q and coz tmb %q do not match", c.Tmb, p.Tmb)
+	if len(p.Tmb) != 0 {
+		k := *c // A copy, since Consistent sets tmb, which unmarshal does not.
+		if len(k.Tmb) == 0 {
+			if err = k.Consistent(); err != nil {
+				return nil, fmt.Errorf("SignPay: %w", err)
+			}
+		}
+		if !bytes.Equal(k.Tmb, p.Tmb) {
+			return nil, fmt.Errorf("SignPay: key tmb %q and coz tmb %q do not match", k.Tmb, p.Tmb)
+		}
 	}
 
 	if b == nil {
@@ -469,7 +479,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 // verifying the resulting signature with the given "pub".
 //
 // Valid always returns false on public keys.  Use function "Verify" for public
-// keys with signed message.  See also function Correct.
+// keys with signed message.  See also function Consistent.
 func (c *Key) Valid() (valid bool) {
 	// fmt.Printf("Valid key: %v\n", c)
 	d, err := Hash(c.Alg.Hash(), []byte("7AtyaCHO2BAG06z0W1tOQlZFWbhxGgqej4k9-HWP3DE-zshRbrE-69DIfgY704_FDYez7h_rEI1WQVKhv5Hd5Q"))
@@ -483,34 +493,29 @@ func (c *Key) Valid() (valid bool) {
 	return c.Verify(d, sig)
 }
 
-// Correct is an advanced function for checking for the correct construction of
-// a Coz key if it can be known from the given inputs. Key must have at least
-// one of [`tmb`, `pub`,`prv`] and `alg` set.  Correct may return no error on
-// cryptographically invalid public keys.  Using input information, if possible
-// to definitively know the given key is incorrect, Correct returns an error,
-// but if plausibly correct, Correct returns no error. Correct answers the
-// question: "Is the given Coz key reasonable using the information provided?".
-// Correct is useful for sanity checking public keys without signed messages,
-// sanity checking `tmb` only keys, and validating private keys. Use function
-// "Verify" instead for verifying public keys when a signed message is
-// available. Correct is considered an advanced function. Please understand it
-// thoroughly before use.
+// Consistent checks that the given fields of a Coz key agree with each other, as
+// far as can be known from them. It answers "Is the given Coz key plausible
+// using the information provided?", so it may return no error on
+// cryptographically invalid public keys. Consistent requires `alg`, since every
+// check depends on it, and at least one of [`tmb`, `pub`, `prv`].
+// Consistent is useful for sanity checking public keys without signed messages,
+// `tmb` only keys, and private keys. Use [Key.VerifyCoz] to verify a public key
+// when a signed message is available. Consistent is an advanced function;
+// understand it thoroughly before use.
 //
-// Correct:
+// Consistent:
 //
 //  1. Checks the length of `pub` and/or `tmb` against `alg`.
-//  2. If `pub` and `tmb` are present, verifies correct `tmb`.
-//  3. If `prv` is present, verifies correct `tmb` and `pub` if present, and
-//     verifies the key by verifying a generated signature.
+//  2. If `pub` and `tmb` are present, verifies `tmb`.
+//  3. If `prv` is present, verifies `tmb` and `pub` if present, and verifies
+//     the key by verifying a generated signature.
 //  4. If possible, sets tmb and/or pub.
-//
-// Functions that call correct can check for correctness by `if key.Correct() != nil`
-func (c *Key) Correct() (err error) {
+func (c *Key) Consistent() (err error) {
 	if c.Alg == "" {
-		return errors.New("Correct: alg must be set")
+		return errors.New("Consistent: alg must be set")
 	}
 	if len(c.Tmb) == 0 && len(c.Pub) == 0 && len(c.Prv) == 0 {
-		return errors.New("Correct: at least one of [pub, tmb, prv] must be set")
+		return errors.New("Consistent: at least one of [pub, tmb, prv] must be set")
 	}
 
 	// prv is set.
@@ -519,10 +524,10 @@ func (c *Key) Correct() (err error) {
 		givenPub := c.Pub
 		c.Pub = c.calcPub()
 		if len(givenPub) != 0 && !bytes.Equal(c.Pub, givenPub) {
-			return fmt.Errorf("Correct: incorrect Pub; expected %q, given %q, ", c.Pub, givenPub)
+			return fmt.Errorf("Consistent: incorrect Pub; expected %q, given %q, ", c.Pub, givenPub)
 		}
 		if !c.Valid() {
-			return fmt.Errorf("Correct: key is invalid")
+			return fmt.Errorf("Consistent: key is invalid")
 		}
 	}
 
@@ -530,13 +535,13 @@ func (c *Key) Correct() (err error) {
 	// Calculate tmb from pub and compare with given value.
 	if len(c.Pub) != 0 {
 		if len(c.Pub) != c.Alg.PubSize() {
-			return fmt.Errorf("Correct: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
+			return fmt.Errorf("Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 		}
 		if err := c.checkPubEcdsa(); err != nil {
-			return fmt.Errorf("Correct: %w", err)
+			return fmt.Errorf("Consistent: %w", err)
 		}
 		if err := c.checkPubEd448(); err != nil {
-			return fmt.Errorf("Correct: %w", err)
+			return fmt.Errorf("Consistent: %w", err)
 		}
 		givenTmb := c.Tmb
 		c.Tmb, err = thumbprint(c) // Thumbprint's checks of pub were just done.
@@ -544,23 +549,23 @@ func (c *Key) Correct() (err error) {
 			return err
 		}
 		if len(givenTmb) != 0 && !bytes.Equal(c.Tmb, givenTmb) {
-			return fmt.Errorf("Correct: incorrect tmb; expected %q, given %q", c.Tmb, givenTmb)
+			return fmt.Errorf("Consistent: incorrect tmb; expected %q, given %q", c.Tmb, givenTmb)
 		}
 	}
 
 	// tmb only key.  (Coz assumes `pub` is calculable from `prv`, so at this point
 	// `tmb` should always be set. See `checksum_and_seed.md` for exposition.
 	if len(c.Tmb) != c.Alg.Hash().Size() {
-		return fmt.Errorf("Correct: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
+		return fmt.Errorf("Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
 	}
 	return nil
 }
 
 // Revoke returns a signed revoke coz and sets `rvk` on the key itself.
 func (c *Key) Revoke() (coz *Coz, err error) {
-	err = c.Correct()
+	err = c.Consistent()
 	if err != nil {
-		return nil, fmt.Errorf("Revoke: Coz key is not correct; %s", err)
+		return nil, fmt.Errorf("Revoke: Coz key is not consistent; %s", err)
 	}
 
 	r := new(Pay)

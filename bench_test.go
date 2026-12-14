@@ -63,7 +63,7 @@ func BenchmarkPayUnmarshal(b *testing.B) {
 
 // BenchmarkKeyUnmarshal benchmarks unmarshaling a public Key.
 func BenchmarkKeyUnmarshal(b *testing.B) {
-	// Public key only, so that Correct does not sign and verify.
+	// Public key only, so that Consistent does not sign and verify.
 	in := []byte(`{"alg":"ES256","tag":"Zami's Majuscule Key.","now":1623132000,"pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`)
 	b.ReportAllocs()
 	for b.Loop() {
