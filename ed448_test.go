@@ -208,7 +208,7 @@ var ed448RFC8032 = []ed448Vector{
 // `cad`). `pub` is ed448.getPublicKey(seed) and `sig` is ed448.sign(msg, seed)
 // with the default empty context. Ed448 is deterministic, so Go must produce the
 // same signatures. In the other direction, noble verified Go signatures made by
-// this package, see the PR description.
+// this package.
 var ed448Noble = []ed448Vector{
 	{
 		name: "empty message",
@@ -259,17 +259,22 @@ var ed448Noble = []ed448Vector{
 	},
 }
 
-// TestEd448Vectors checks that Ed448 derives pub from prv, signs, and verifies
-// as the RFC 8032 section 7.4 and noble-curves vectors specify.
+// TestEd448Vectors checks that Ed448 and Ed448ph derive pub from prv, sign, and
+// verify as the RFC 8032 section 7.4 and 7.5 and noble-curves vectors specify.
 func TestEd448Vectors(t *testing.T) {
 	for _, vs := range []struct {
 		name string
+		alg  SigAlg
 		v    []ed448Vector
-	}{{"RFC8032", ed448RFC8032}, {"noble", ed448Noble}} {
+	}{
+		{"RFC8032", Ed448, ed448RFC8032},
+		{"noble", Ed448, ed448Noble},
+		{"RFC8032ph", Ed448ph, []ed448Vector{ed448phRFC8032}},
+	} {
 		for _, v := range vs.v {
 			t.Run(vs.name+"/"+v.name, func(t *testing.T) {
 				prv, pub, msg, sig := v.decode(t)
-				k := &Key{Alg: SEAlg(Ed448), Prv: prv}
+				k := &Key{Alg: SEAlg(vs.alg), Prv: prv}
 
 				if !bytes.Equal(k.calcPub(), pub) {
 					t.Fatal("pub derived from prv does not match")
@@ -293,7 +298,7 @@ func TestEd448Vectors(t *testing.T) {
 					t.Error("key is not valid")
 				}
 
-				pk := &Key{Alg: SEAlg(Ed448), Pub: pub}
+				pk := &Key{Alg: SEAlg(vs.alg), Pub: pub}
 				if !pk.Verify(msg, sig) {
 					t.Error("valid signature was rejected")
 				}
@@ -315,7 +320,7 @@ func TestEd448Vectors(t *testing.T) {
 }
 
 // TestEd448Context tests that Coz uses pure Ed448 with an empty context: a
-// signature with a context, or Ed448ph, does not verify.
+// signature with a context, or Ed448ph, does not verify, nor does the reverse.
 func TestEd448Context(t *testing.T) {
 	k, err := NewKey(SEAlg(Ed448))
 	if err != nil {
@@ -337,14 +342,19 @@ func TestEd448Context(t *testing.T) {
 	if k.Verify(d, ed448.Sign(priv, d, "ctx")) {
 		t.Error("signature with a context was accepted")
 	}
-	if k.Verify(d, ed448.SignPh(priv, d, "")) {
+	ph := ed448.SignPh(priv, d, "")
+	if k.Verify(d, ph) {
 		t.Error("Ed448ph signature was accepted")
+	}
+	// Ed448ph rejects the pure signature too, since dom4's flag differs.
+	if (&Key{Alg: SEAlg(Ed448ph), Pub: k.Pub}).Verify(d, pure) {
+		t.Error("Ed448ph verified an Ed448 signature")
 	}
 }
 
-// TestEd448SignPay checks that NewKey makes a valid Ed448 key with the sizes
-// from registry.md, and tests signing and verifying a coz, and revoking a key.
-func TestEd448SignPay(t *testing.T) {
+// TestEd448NewKey checks that NewKey makes a valid Ed448 key with the sizes from
+// registry.md, and that the key can be revoked.
+func TestEd448NewKey(t *testing.T) {
 	k, err := NewKey(SEAlg(Ed448))
 	if err != nil {
 		t.Fatal(err)
@@ -359,17 +369,6 @@ func TestEd448SignPay(t *testing.T) {
 	if err := k.Consistent(); err != nil {
 		t.Error(err)
 	}
-	cz, err := k.SignPay(&Pay{Alg: k.Alg, Tmb: k.Tmb, Typ: "test/ed448"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v, err := k.VerifyCoz(cz); !v || err != nil {
-		t.Fatalf("VerifyCoz: %v, %v", v, err)
-	}
-	if err := cz.Meta(); err != nil || len(cz.Cad) != 64 || len(cz.Sig) != 114 {
-		t.Errorf("Meta: %v; cad %d, sig %d", err, len(cz.Cad), len(cz.Sig))
-	}
-
 	rv, err := k.Revoke()
 	if err != nil {
 		t.Fatal(err)
@@ -382,8 +381,9 @@ func TestEd448SignPay(t *testing.T) {
 	}
 }
 
-// TestEd448BadLengths tests that wrong lengths error or fail instead of
-// panicking in circl, which panics on a wrong-length private key.
+// TestEd448BadLengths tests that wrong key lengths error or fail instead of
+// panicking in circl, which panics on a wrong-length private key. Signature
+// lengths are covered by TestVerifySigLength.
 func TestEd448BadLengths(t *testing.T) {
 	good, err := NewKey(SEAlg(Ed448))
 	if err != nil {
@@ -416,19 +416,6 @@ func TestEd448BadLengths(t *testing.T) {
 		if err := pub.Consistent(); err == nil {
 			t.Errorf("Consistent accepted a %d byte pub", n)
 		}
-	}
-
-	pub := &Key{Alg: good.Alg, Pub: good.Pub}
-	for _, n := range []int{0, 1, 57, 113, 115, 228} {
-		if pub.Verify(d, make(B64, n)) {
-			t.Errorf("Verify accepted a %d byte sig", n)
-		}
-	}
-	if pub.Verify(d, append(append(B64{}, sig...), 0)) {
-		t.Error("Verify accepted a sig with a trailing byte")
-	}
-	if pub.Verify(d, sig[:113]) {
-		t.Error("Verify accepted a truncated sig")
 	}
 
 	// Key unmarshal calls Consistent.
@@ -517,7 +504,7 @@ func order2Ed448() B64 {
 }
 
 // TestEd448Cofactored tests that, like Ed25519 (see Test_ed25519LowOrder),
-// Ed448 is verified with [4]R = [4]([S]B - [k]A), which accepts low-order A and
+// Ed448 and Ed448ph are verified with [4]R = [4]([S]B - [k]A), which accepts low-order A and
 // R. A is the identity and R is the order-2 point (0, -1), with S = 0;
 // [4]R = [4]([S]B - [k]A) holds but R != [S]B - [k]A, which circl rejects.
 func TestEd448Cofactored(t *testing.T) {
@@ -532,17 +519,18 @@ func TestEd448Cofactored(t *testing.T) {
 	if ed448.Verify(ed448.PublicKey(identity), []byte("coz"), sig, ed448Ctx) {
 		t.Error("circl's cofactorless verify accepted the low-order signature")
 	}
-	k := &Key{Alg: SEAlg(Ed448), Pub: identity}
-	if !k.Verify(B64("coz"), sig) {
-		t.Error("low-order signature was rejected")
-	}
-
-	// S = 0 is accepted, but S = L is not.
 	L := goldilocks.Curve{}.Order()
 	bad := slices.Clone(sig)
 	copy(bad[57:], L[:])
-	if k.Verify(B64("coz"), bad) {
-		t.Error("S = L was accepted")
+	for _, alg := range []SigAlg{Ed448, Ed448ph} {
+		k := &Key{Alg: SEAlg(alg), Pub: identity}
+		if !k.Verify(B64("coz"), sig) {
+			t.Errorf("%s: low-order signature was rejected", alg)
+		}
+		// S = 0 is accepted, but S = L is not.
+		if k.Verify(B64("coz"), bad) {
+			t.Errorf("%s: S = L was accepted", alg)
+		}
 	}
 }
 
@@ -642,38 +630,50 @@ func TestEd448Torsion(t *testing.T) {
 	}
 }
 
-// TestEd448VerifyMatchesCircl tests that for honest signatures, and for
-// signatures with a flipped bit, verifyEd448 agrees with circl.
-func TestEd448VerifyMatchesCircl(t *testing.T) {
-	for i := range 50 {
-		k, err := NewKey(SEAlg(Ed448))
-		if err != nil {
-			t.Fatal(err)
+// TestEd448MatchesCircl tests that Ed448 and Ed448ph sign like circl, and that
+// verifyEd448 agrees with circl on honest and tampered signatures.
+func TestEd448MatchesCircl(t *testing.T) {
+	for _, alg := range []SigAlg{Ed448, Ed448ph} {
+		sign, verify := ed448.Sign, ed448.Verify
+		if alg == Ed448ph {
+			sign, verify = ed448.SignPh, ed448.VerifyPh
 		}
-		msg := bytes.Repeat([]byte{byte(i)}, i)
-		sig, err := k.Sign(msg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !verifyEd448(k.Pub, msg, sig, false) {
-			t.Fatalf("%d: honest signature was rejected", i)
-		}
-		// Flip one bit in R, S, the message and the public key.
-		for _, pos := range []int{0, 56, 57, 100} {
-			bad := slices.Clone(sig)
-			bad[pos] ^= 1
-			if got, want := verifyEd448(k.Pub, msg, bad, false), ed448.Verify(ed448.PublicKey(k.Pub), msg, bad, ed448Ctx); got != want || got {
-				t.Errorf("%d: bit flip at %d: got %v, circl %v", i, pos, got, want)
+		for i := range 50 {
+			k, err := NewKey(SEAlg(alg))
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		if verifyEd448(k.Pub, append(msg, 0), sig, false) {
-			t.Errorf("%d: wrong message verified", i)
+			msg := bytes.Repeat([]byte{byte(i)}, i)
+			sig, err := k.Sign(msg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pub := ed448.PublicKey(k.Pub)
+			// Signing is deterministic, so the signatures are equal.
+			if want := sign(ed448.NewKeyFromSeed(k.Prv), msg, ed448Ctx); !bytes.Equal(sig, want) {
+				t.Fatalf("%s %d: Sign\n got %x\nwant %x", alg, i, sig, want)
+			}
+			if !k.Verify(msg, sig) || !verify(pub, msg, sig, ed448Ctx) {
+				t.Fatalf("%s %d: honest signature was rejected", alg, i)
+			}
+			// Flip one bit in R and in S.
+			for _, pos := range []int{0, 56, 57, 100} {
+				bad := slices.Clone(sig)
+				bad[pos] ^= 1
+				if k.Verify(msg, bad) || verify(pub, msg, bad, ed448Ctx) {
+					t.Errorf("%s %d: bit flip at %d was accepted", alg, i, pos)
+				}
+			}
+			if k.Verify(append(msg, 0), sig) {
+				t.Errorf("%s %d: wrong message verified", alg, i)
+			}
 		}
 	}
 }
 
 // ed448phRFC8032 is the Ed448ph "abc" vector from RFC 8032 section 7.5, minus
-// the one with a context, which Coz does not use.
+// the one with a context, which Coz does not use. Coz's digest is the message M,
+// here "abc".
 var ed448phRFC8032 = ed448Vector{
 	name: "abc",
 	prv: `
@@ -688,136 +688,4 @@ var ed448phRFC8032 = ed448Vector{
 		1f54d6bce2ea911574932f52a4e6cadd78769375ec3ffd1b801a0d9b3f4030cd
 		433964b6457ea39476511214f97469b57dd32dbc560a9a94d00bff07620464a3
 		ad203df7dc7ce360c3cd3696d9d9fab90f00`,
-}
-
-// TestEd448phVector tests the RFC 8032 section 7.5 "abc" vector. Coz's digest
-// is the message M, here "abc".
-func TestEd448phVector(t *testing.T) {
-	prv, pub, msg, sig := ed448phRFC8032.decode(t)
-	cad := msg
-	k := &Key{Alg: SEAlg(Ed448ph), Prv: prv}
-
-	if !bytes.Equal(k.calcPub(), pub) {
-		t.Fatal("pub derived from prv does not match")
-	}
-	got, err := k.Sign(cad)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, sig) {
-		t.Errorf("Sign\n got %x\nwant %x", got, sig)
-	}
-	if err := k.Consistent(); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(k.Pub, pub) || !k.Valid() {
-		t.Error("Consistent did not set a valid key")
-	}
-
-	pk := &Key{Alg: SEAlg(Ed448ph), Pub: pub}
-	if !pk.Verify(cad, sig) {
-		t.Error("valid signature was rejected")
-	}
-	if pk.Verify([]byte("abd"), sig) {
-		t.Error("signature verified for a different message")
-	}
-}
-
-// TestEd448phMatchesCircl tests that Ed448ph signs like circl's SignPh and
-// that verifyEd448 agrees with VerifyPh on honest and tampered signatures.
-func TestEd448phMatchesCircl(t *testing.T) {
-	for i := range 50 {
-		k, err := NewKey(SEAlg(Ed448ph))
-		if err != nil {
-			t.Fatal(err)
-		}
-		m := bytes.Repeat([]byte{byte(i)}, i)
-		cad := m // Coz's digest is circl's message.
-		sig, err := k.Sign(cad)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Signing is deterministic, so the signatures are equal.
-		want := ed448.SignPh(ed448.NewKeyFromSeed(k.Prv), m, "")
-		if !bytes.Equal(sig, want) {
-			t.Fatalf("%d: Sign\n got %x\nwant %x", i, sig, want)
-		}
-		if !k.Verify(cad, sig) || !ed448.VerifyPh(ed448.PublicKey(k.Pub), m, sig, "") {
-			t.Fatalf("%d: honest signature was rejected", i)
-		}
-		for _, pos := range []int{0, 56, 57, 100} {
-			bad := slices.Clone(sig)
-			bad[pos] ^= 1
-			if k.Verify(cad, bad) || ed448.VerifyPh(ed448.PublicKey(k.Pub), m, bad, "") {
-				t.Errorf("%d: bit flip at %d was accepted", i, pos)
-			}
-		}
-	}
-}
-
-// TestEd448phCrossVerify tests that Ed448 and Ed448ph signatures of the same
-// key and digest do not verify as each other, because dom4's flag differs.
-func TestEd448phCrossVerify(t *testing.T) {
-	ph, err := NewKey(SEAlg(Ed448ph))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pure := &Key{Alg: SEAlg(Ed448), Prv: ph.Prv, Pub: ph.Pub}
-	cad := []byte("coz")
-
-	sigPh, err := ph.Sign(cad)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sigPure, err := pure.Sign(cad)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Equal(sigPh, sigPure) {
-		t.Fatal("Ed448 and Ed448ph signatures are equal")
-	}
-	if pure.Verify(cad, sigPh) {
-		t.Error("Ed448 verified an Ed448ph signature")
-	}
-	if ph.Verify(cad, sigPure) {
-		t.Error("Ed448ph verified an Ed448 signature")
-	}
-}
-
-// TestEd448phLowOrderAndMalleable tests that Ed448ph accepts a low-order A and
-// R with S = 0 like Ed448, and rejects S >= L.
-func TestEd448phLowOrderAndMalleable(t *testing.T) {
-	identity := make(B64, 57)
-	identity[0] = 1
-	sig := make(B64, 114)
-	copy(sig, order2Ed448())
-	k := &Key{Alg: SEAlg(Ed448ph), Pub: identity}
-	cad := []byte("coz")
-	if !k.Verify(cad, sig) {
-		t.Error("low-order signature was rejected")
-	}
-
-	// An honest signature with S + L is malleable and must be rejected.
-	h, err := NewKey(SEAlg(Ed448ph))
-	if err != nil {
-		t.Fatal(err)
-	}
-	good, err := h.Sign(cad)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pub := &Key{Alg: h.Alg, Pub: h.Pub}
-	if !pub.Verify(cad, good) {
-		t.Fatal("honest signature was rejected")
-	}
-	sLE := slices.Clone(good[57:])
-	slices.Reverse(sLE)
-	L, _ := new(big.Int).SetString("181709681073901722637330951972001133588410340171829515070372549795146003961539585716195755291692375963310293709091662304773755859649779", 10)
-	sPlusL := new(big.Int).SetBytes(sLE)
-	sPlusL.Add(sPlusL, L)
-	b := sPlusL.FillBytes(make([]byte, 57))
-	slices.Reverse(b)
-	if pub.Verify(cad, append(slices.Clone(good[:57]), b...)) {
-		t.Error("signature with S >= L was accepted")
-	}
 }

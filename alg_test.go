@@ -32,68 +32,43 @@ func ExampleAlg_jsonMarshal() {
 	// {"alg":"ES256"}
 }
 
-// ExampleAlg_Parse demonstrates parsing alg names, including unknown names.
-func ExampleAlg_Parse() {
-	algs := []string{
-		"",
-		"foo",
-		"UnknownAlg",
-		"UnknownSigAlg",
-		"ES224",
-		"ES256",
-		"ES384",
-		"ES512",
-		"ES256k",
-		"Ed25519",
-		"Ed25519ph",
-		"Ed448",
-		"Ed448ph",
-		"UnknownEncAlg",
-		"UnknownHshAlg",
-		"SHA-224",
-		"SHA-256",
-		"SHA-384",
-		"SHA-512",
-		"SHA3-224",
-		"SHA3-256",
-		"SHA3-384",
-		"SHA3-512",
-		"SHAKE128",
-		"SHAKE256",
+// TestAlgParse checks that Alg.Parse returns the alg named by s, ignoring
+// surrounding quotes, and UnknownAlg for a name that is not a known alg.
+func TestAlgParse(t *testing.T) {
+	for _, tt := range []struct{ in, want string }{
+		{"ES224", "ES224"},
+		{"ES256", "ES256"},
+		{`"ES256"`, "ES256"}, // Surrounding quotes are ignored.
+		{"ES384", "ES384"},
+		{"ES512", "ES512"},
+		{"ES256k", "ES256k"},
+		{"Ed25519", "Ed25519"},
+		{"Ed25519ph", "Ed25519ph"},
+		{"Ed448", "Ed448"},
+		{"Ed448ph", "Ed448ph"},
+		{"SHA-224", "SHA-224"},
+		{"SHA-256", "SHA-256"},
+		{"SHA-384", "SHA-384"},
+		{"SHA-512", "SHA-512"},
+		{"SHA3-224", "SHA3-224"},
+		{"SHA3-256", "SHA3-256"},
+		{"SHA3-384", "SHA3-384"},
+		{"SHA3-512", "SHA3-512"},
+		{"SHAKE128", "SHAKE128"},
+		{"SHAKE256", "SHAKE256"},
+		{"UnknownAlg", "UnknownAlg"},
+		{"UnknownSigAlg", "UnknownSigAlg"},
+		{"UnknownEncAlg", "UnknownEncAlg"},
+		{"UnknownHshAlg", "UnknownHshAlg"},
+		{"", "UnknownAlg"},
+		{"foo", "UnknownAlg"},
+	} {
+		var got Alg
+		got.Parse(tt.in)
+		if string(got) != tt.want || string(Parse(tt.in)) != tt.want {
+			t.Errorf("Parse(%q) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
-
-	var a Alg
-	for _, alg := range algs {
-		a.Parse(alg) // Call as method
-		fmt.Println(a)
-	}
-
-	// Output:
-	// UnknownAlg
-	// UnknownAlg
-	// UnknownAlg
-	// UnknownSigAlg
-	// ES224
-	// ES256
-	// ES384
-	// ES512
-	// ES256k
-	// Ed25519
-	// Ed25519ph
-	// Ed448
-	// Ed448ph
-	// UnknownEncAlg
-	// UnknownHshAlg
-	// SHA-224
-	// SHA-256
-	// SHA-384
-	// SHA-512
-	// SHA3-224
-	// SHA3-256
-	// SHA3-384
-	// SHA3-512
-	// SHAKE128
-	// SHAKE256
 }
 
 // ExampleHshAlg_print demonstrates printing a HshAlg.
@@ -121,21 +96,10 @@ func ExampleHshAlg_jsonMarshal() {
 	// {"hshAlg":"SHA-256"}
 }
 
-// ExampleCrv_Parse demonstrates parsing curve names.
+// ExampleCrv_Parse demonstrates parsing curve names, including unknown names.
 func ExampleCrv_Parse() {
 	var c Crv
-
-	crvs := []string{
-		"P-224",
-		"P-256",
-		"P-384",
-		"P-521",
-		"secp256k1",
-		"Curve25519",
-		"Curve448",
-	}
-
-	for _, crv := range crvs {
+	for _, crv := range []string{"P-224", "P-256", "P-384", "P-521", "secp256k1", "Curve25519", "Curve448", "foo"} {
 		c.Parse(crv)
 		fmt.Println(c)
 	}
@@ -148,17 +112,13 @@ func ExampleCrv_Parse() {
 	// secp256k1
 	// Curve25519
 	// Curve448
+	// UnknownCrv
 }
 
-// ExampleUse_Parse demonstrates parsing use names.
+// ExampleUse_Parse demonstrates parsing use names, including unknown names.
 func ExampleUse_Parse() {
 	var u Use
-	uses := []string{
-		"sig",
-		"enc",
-		"hsh",
-	}
-	for _, use := range uses {
+	for _, use := range []string{"sig", "enc", "hsh", "foo"} {
 		u.Parse(use)
 		fmt.Println(u)
 	}
@@ -167,6 +127,7 @@ func ExampleUse_Parse() {
 	// sig
 	// enc
 	// hsh
+	// UnknownUse
 }
 
 // ExampleAlg_Params demonstrates printing the Params of every alg.
@@ -208,8 +169,8 @@ func ExampleAlg_Params() {
 	// {"Name":"SHAKE256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86}
 }
 
-// TestParseTypedUnknown checks that SEAlg.Parse and HshAlg.Parse return their
-// own unknown value for unknown names.
+// TestParseTypedUnknown checks that SEAlg.Parse, HshAlg.Parse and ParseHashAlg
+// return their own unknown value for unknown names.
 func TestParseTypedUnknown(t *testing.T) {
 	for _, s := range []string{"foo", ""} {
 		var se SEAlg
@@ -219,7 +180,7 @@ func TestParseTypedUnknown(t *testing.T) {
 		}
 		var h HshAlg
 		h.Parse(s)
-		if h != UnknownHshAlg {
+		if h != UnknownHshAlg || ParseHashAlg(s) != h {
 			t.Errorf("HshAlg.Parse(%q) = %q, want %q", s, h, UnknownHshAlg)
 		}
 	}
@@ -230,18 +191,7 @@ func TestParseTypedUnknown(t *testing.T) {
 	}
 	var h HshAlg
 	h.Parse("SHA-256")
-	if h != SHA256 {
+	if h != SHA256 || ParseHashAlg("SHA-256") != h {
 		t.Errorf("HshAlg.Parse(%q) = %q, want SHA-256", "SHA-256", h)
-	}
-}
-
-// TestParseHashAlgUnknown checks that ParseHashAlg returns UnknownHshAlg for an
-// unknown name.
-func TestParseHashAlgUnknown(t *testing.T) {
-	if h := ParseHashAlg("foo"); h != UnknownHshAlg {
-		t.Errorf("ParseHashAlg(%q) = %q, want %q", "foo", h, UnknownHshAlg)
-	}
-	if h := ParseHashAlg("SHA-256"); h != SHA256 {
-		t.Errorf("ParseHashAlg(%q) = %q, want SHA-256", "SHA-256", h)
 	}
 }

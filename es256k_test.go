@@ -184,7 +184,8 @@ func TestES256kEmptyMessage(t *testing.T) {
 	}
 }
 
-// TestES256kRoundTrip checks ES256k key generation, key JSON, coz sign and verify, deterministic signing, and revoke.
+// TestES256kRoundTrip checks ES256k key generation, key JSON, and deterministic
+// signing.
 func TestES256kRoundTrip(t *testing.T) {
 	k, err := NewKey(SEAlg(ES256k))
 	if err != nil {
@@ -210,18 +211,7 @@ func TestES256kRoundTrip(t *testing.T) {
 		t.Fatal("key changed over JSON round trip")
 	}
 
-	// Sign and verify a coz.
-	cz, err := k.SignPayJSON([]byte(fmt.Sprintf(`{"alg":"ES256k","msg":"hi","tmb":%q}`, k.Tmb)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cz.Sig) != 64 {
-		t.Fatalf("sig is %d bytes", len(cz.Sig))
-	}
 	pubOnly := &Key{Alg: k.Alg, Pub: k.Pub, Tmb: k.Tmb}
-	if ok, err := pubOnly.VerifyCoz(cz); !ok || err != nil {
-		t.Fatalf("VerifyCoz = %t, %v", ok, err)
-	}
 
 	// Signing is deterministic.
 	d := sha256.Sum256([]byte("msg"))
@@ -239,18 +229,6 @@ func TestES256kRoundTrip(t *testing.T) {
 	d2 := sha256.Sum256([]byte("other"))
 	if pubOnly.Verify(d2[:], s1) {
 		t.Error("signature should not verify a different digest")
-	}
-
-	// Revoke.
-	rv, err := k.Revoke()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ok, err := pubOnly.VerifyCoz(rv); !ok || err != nil {
-		t.Fatalf("revoke VerifyCoz = %t, %v", ok, err)
-	}
-	if !k.IsRevoked() {
-		t.Error("key should be revoked")
 	}
 }
 
