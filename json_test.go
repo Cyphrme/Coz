@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -128,15 +129,16 @@ func TestJSONGolden(t *testing.T) {
 func TestJSONStrict(t *testing.T) {
 	inputs := []struct {
 		name, json, err string
+		code            Code
 	}{
-		{"duplicate", `{"alg":"ES256","alg":"ES384"}`, `Coz: JSON duplicate field "alg"`},
-		{"duplicate escaped", `{"alg":"ES256","\u0061lg":"ES384"}`, `Coz: JSON duplicate field "alg"`},
-		{"duplicate nested", `{"a":{"b":1,"b":2}}`, `Coz: JSON duplicate field "b"`},
-		{"duplicate in array", `{"a":[1,{"b":1,"b":2}]}`, `Coz: JSON duplicate field "b"`},
-		{"invalid UTF-8 value", "{\"a\":\"\xff\"}", "invalid UTF-8"},
-		{"invalid UTF-8 name", "{\"\xff\":1}", "invalid UTF-8"},
-		{"surrogate", `{"a":"\ud800"}`, "invalid surrogate pair"},
-		{"trailing data", `{"a":1} {"b":2}`, "after top-level value"},
+		{"duplicate", `{"alg":"ES256","alg":"ES384"}`, `Coz: JSON duplicate field "alg"`, ErrDuplicate},
+		{"duplicate escaped", `{"alg":"ES256","\u0061lg":"ES384"}`, `Coz: JSON duplicate field "alg"`, ErrDuplicate},
+		{"duplicate nested", `{"a":{"b":1,"b":2}}`, `Coz: JSON duplicate field "b"`, ErrDuplicate},
+		{"duplicate in array", `{"a":[1,{"b":1,"b":2}]}`, `Coz: JSON duplicate field "b"`, ErrDuplicate},
+		{"invalid UTF-8 value", "{\"a\":\"\xff\"}", "invalid UTF-8", ErrJSON},
+		{"invalid UTF-8 name", "{\"\xff\":1}", "invalid UTF-8", ErrJSON},
+		{"surrogate", `{"a":"\ud800"}`, "invalid surrogate pair", ErrJSON},
+		{"trailing data", `{"a":1} {"b":2}`, "after top-level value", ErrJSON},
 	}
 	funcs := []struct {
 		name string
@@ -168,6 +170,11 @@ func TestJSONStrict(t *testing.T) {
 			err := f.f([]byte(in.json))
 			if err == nil || !strings.Contains(err.Error(), in.err) {
 				t.Errorf("%s: %s: want error containing %q, got: %v", f.name, in.name, in.err, err)
+			}
+			// encoding/json errors on trailing data before calling UnmarshalJSON.
+			v1 := strings.HasPrefix(f.name, "json.Unmarshal") && in.name == "trailing data"
+			if !v1 && !errors.Is(err, in.code) {
+				t.Errorf("%s: %s: want %s, got: %v", f.name, in.name, in.code, err)
 			}
 		}
 	}

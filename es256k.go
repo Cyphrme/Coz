@@ -2,7 +2,6 @@ package coz
 
 import (
 	"errors"
-	"fmt"
 	"math/big"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
@@ -16,11 +15,11 @@ var secp256k1Order = new(big.Int).Set(secp256k1.S256().Params().N)
 // parsePrvES256k parses `prv` as a scalar d, which must be in [1, N-1].
 func parsePrvES256k(prv []byte) (*secp256k1.PrivateKey, error) {
 	if len(prv) != SEAlg(ES256k).PrvSize() {
-		return nil, fmt.Errorf("incorrect prv length for alg %q; expected %d, given %d", ES256k, SEAlg(ES256k).PrvSize(), len(prv))
+		return nil, errorf(ErrKey, "incorrect prv length for alg %q; expected %d, given %d", ES256k, SEAlg(ES256k).PrvSize(), len(prv))
 	}
 	var d secp256k1.ModNScalar
 	if overflow := d.SetByteSlice(prv); overflow || d.IsZero() {
-		return nil, errors.New("prv is not in [1, N-1]")
+		return nil, errorf(ErrKey, "prv is not in [1, N-1]")
 	}
 	return secp256k1.NewPrivateKey(&d), nil
 }
@@ -29,7 +28,7 @@ func parsePrvES256k(prv []byte) (*secp256k1.PrivateKey, error) {
 // curve or a coordinate is >= the field prime.
 func parsePubES256k(pub []byte) (*secp256k1.PublicKey, error) {
 	if len(pub) != SEAlg(ES256k).PubSize() {
-		return nil, fmt.Errorf("incorrect pub length for alg %q; expected %d, given %d", ES256k, SEAlg(ES256k).PubSize(), len(pub))
+		return nil, errorf(ErrKey, "incorrect pub length for alg %q; expected %d, given %d", ES256k, SEAlg(ES256k).PubSize(), len(pub))
 	}
 	return secp256k1.ParsePubKey(append([]byte{4}, pub...))
 }

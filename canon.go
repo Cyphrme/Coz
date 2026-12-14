@@ -3,7 +3,6 @@ package coz
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"slices"
 )
 
@@ -17,7 +16,7 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 		return nil, err
 	}
 	if raw.Kind() != '{' {
-		return nil, errors.New("Canon: JSON value is not an object")
+		return nil, errorf(ErrNotObject, "Canon: JSON value is not an object")
 	}
 	if can == nil {
 		can = []string{}
