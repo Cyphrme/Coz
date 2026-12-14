@@ -609,9 +609,10 @@ func checkJSON(b []byte) (topLevelNames []string, err error) {
 	return topLevelNames, nil
 }
 
-// jsonErr adds [ErrDuplicate] or [ErrJSON] to a JSON syntax error. As with
-// encoding/json (v1), errors from UnmarshalJSON methods are not wrapped. It also
-// reports the public type instead of the unexported helper type.
+// jsonErr adds [ErrDuplicate] or [ErrJSON] to a JSON syntax error, and
+// [ErrNotObject] or [ErrType] to a decoder type error. As with encoding/json
+// (v1), errors from UnmarshalJSON methods are not wrapped. It also reports the
+// public type instead of the unexported helper type.
 func jsonErr(err error) error {
 	var se *jsontext.SyntacticError
 	if errors.As(err, &se) && errors.Is(se.Err, jsontext.ErrDuplicateName) {
@@ -633,6 +634,12 @@ func jsonErr(err error) error {
 			me.GoType = reflect.TypeFor[Pay]()
 		case reflect.TypeFor[key2]():
 			me.GoType = reflect.TypeFor[Key]()
+		}
+		if me.Err == nil { // The decoder's own error, e.g. a number for an object.
+			if me.GoType != nil && me.GoType.Kind() == reflect.Struct {
+				return withCode(ErrNotObject, err)
+			}
+			return withCode(ErrType, err)
 		}
 	}
 	return err
