@@ -274,8 +274,12 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 // documentation on SignPay.
 func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	p := new(Pay)
-	if _, err = p.unmarshal(pay, true); err != nil {
+	names, err := p.unmarshal(pay, true)
+	if err != nil {
 		return nil, err
+	}
+	if names == nil { // A null pay unmarshals without error.
+		return nil, errors.New("Coz: pay must not be null")
 	}
 	// Auto-update now if present (non-zero).
 	if p.Now != 0 {
@@ -519,7 +523,7 @@ func (c *Key) Consistent() (err error) {
 		givenPub := c.Pub
 		c.Pub = c.calcPub()
 		if len(givenPub) != 0 && !bytes.Equal(c.Pub, givenPub) {
-			return fmt.Errorf("Consistent: incorrect Pub; expected %q, given %q, ", c.Pub, givenPub)
+			return fmt.Errorf("Consistent: incorrect Pub; expected %q, given %q", c.Pub, givenPub)
 		}
 		if !c.Valid() {
 			return fmt.Errorf("Consistent: key is invalid")
@@ -570,13 +574,8 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	r.Tmb = c.Tmb
 	// If needing "typ" populated, use Sign.
 
-	coz = new(Coz)
-	coz.Pay, err = r.MarshalJSON()
-	if err != nil {
-		return
-	}
-
-	err = c.SignCoz(coz)
+	// SignPayRaw, since SignCoz would set now again and now could differ from rvk.
+	coz, err = c.SignPayRaw(r)
 	if err != nil {
 		return nil, err
 	}
