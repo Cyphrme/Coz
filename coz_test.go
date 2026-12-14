@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/json/jsontext"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -1055,22 +1056,24 @@ type vecCase struct {
 	Coz      string   `json:"coz,omitempty"`
 	CozB64ut string   `json:"coz_b64ut,omitempty"`
 	Want     string   `json:"want"`
+	Code     string   `json:"code,omitempty"` // Error code, for want "error".
 	Absent   []string `json:"absent,omitempty"`
 }
 
-// vecRun runs case c and returns its outcome and, for meta, the absent members.
-func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string) {
+// vecRun runs case c and returns its outcome, for meta the absent members, and
+// for "error" the error.
+func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string, error) {
 	raw := []byte(c.Coz)
 	if c.CozB64ut != "" {
 		raw, _ = Decode(c.CozB64ut)
 	}
 	cz := new(Coz)
 	if err := cz.UnmarshalJSON(raw); err != nil {
-		return "error", nil
+		return "error", nil, err
 	}
 	if c.Op == "meta" {
 		if err := cz.Meta(); err != nil {
-			return "error", nil
+			return "error", nil, err
 		}
 		var absent []string
 		for _, m := range []struct {
@@ -1081,19 +1084,29 @@ func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string) {
 				absent = append(absent, m.name)
 			}
 		}
-		return "ok", absent
+		return "ok", absent, nil
 	}
 	k := new(Key)
 	if err := json.Unmarshal(keys[c.Key], k); err != nil {
-		return "error", nil
+		return "error", nil, err
 	}
 	switch ok, err := k.VerifyCoz(cz); {
 	case err != nil:
-		return "error", nil
+		return "error", nil, err
 	case ok:
-		return "valid", nil
+		return "valid", nil, nil
 	}
-	return "invalid", nil
+	return "invalid", nil, nil
+}
+
+// errCode returns the first [Codes] entry that err matches, or "" if none.
+func errCode(err error) string {
+	for _, c := range Codes {
+		if errors.Is(err, c) {
+			return string(c)
+		}
+	}
+	return ""
 }
 
 // TestVectors checks Go against test/vectors.json, the cases shared by every
@@ -1115,11 +1128,12 @@ func TestVectors(t *testing.T) {
 	json.Unmarshal(f.Keys, &keys)
 	lines := []string{}
 	for _, c := range f.Cases {
-		want, absent := vecRun(c, keys)
-		if !*update && (c.Want != want || !slices.Equal(c.Absent, absent)) {
-			t.Errorf("%s %s: got %s %v, want %s %v", c.Op, c.Name, want, absent, c.Want, c.Absent)
+		want, absent, err := vecRun(c, keys)
+		code := errCode(err)
+		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent)) {
+			t.Errorf("%s %s: got %s %s %v, want %s %s %v", c.Op, c.Name, want, code, absent, c.Want, c.Code, c.Absent)
 		}
-		c.Want, c.Absent = want, absent
+		c.Want, c.Code, c.Absent = want, code, absent
 		line, _ := Marshal(c)
 		lines = append(lines, string(line))
 	}
