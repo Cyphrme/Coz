@@ -252,6 +252,9 @@ var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 // SignPay works with contextual cozies that lack pay.alg and/or pay.tmb and
 // uses key as a source of truth.
 func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
+	if p == nil {
+		return nil, errors.New("Coz: missing pay")
+	}
 	// Auto-update now if present (non-zero).
 	if p.Now != 0 {
 		p.Now = Now()
@@ -263,6 +266,9 @@ func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
 // it does not update `pay.Now`. Use this when you need exact control over
 // the payload being signed.
 func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
+	if p == nil {
+		return nil, errors.New("Coz: missing pay")
+	}
 	return c.signPayJSON(p, nil)
 }
 
