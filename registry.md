@@ -58,18 +58,17 @@ Coz.
 - Reject public keys that are not on the curve (this includes (0, 0)).
 
 ### EdDSA
-- For `Ed25519`, verify per [ZIP-215](https://zips.z.cash/zip-0215): use
+- For `Ed25519` and `Ed25519ph`, verify per
+  [ZIP-215](https://zips.z.cash/zip-0215): use
   \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
   \([4]R = [4]([s]B - [k]A)\).
-- `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the message. It is verified per
-  RFC 8032 (cofactorless). Go's `crypto/ed25519` verifies Ed25519ph this
-  way, and ZIP-215 libraries cover only pure `Ed25519`.
+- `Ed25519ph` is RFC 8032 Ed25519ph with an empty context; `cad` is the
+  message. It is verified like `Ed25519`.
 - `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message.
 - `Ed448ph` is RFC 8032 Ed448ph with an empty context; `cad` is the message.
   It is verified like `Ed448`.
 - `Ed25519`, `Ed25519ph`, `Ed448`, and `Ed448ph` reject \(S \ge L\) and accept
   \(S = 0\).
-- For `Ed25519`, `Ed448`, and `Ed448ph`: accept low-order points for both
-  \(A\) and \(R\).
-- For `Ed25519`: accept non-canonical point encodings. `Ed448` and `Ed448ph`
-  reject them.
+- For all four: accept low-order points for both \(A\) and \(R\).
+- For `Ed25519` and `Ed25519ph`: accept non-canonical point encodings.
+  `Ed448` and `Ed448ph` reject them.
