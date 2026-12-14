@@ -6,11 +6,10 @@ import (
 	"crypto/sha512"
 	"hash"
 	"math"
+	"slices"
 	"strings"
 
 	"golang.org/x/crypto/sha3"
-	"golang.org/x/exp/maps"   // https://github.com/golang/go/issues/57436
-	"golang.org/x/exp/slices" // https://github.com/golang/go/issues/57433
 )
 
 type (
@@ -135,8 +134,6 @@ var Algs = map[string]Alg{
 	string(SHAKE256):      Alg(SHAKE256),
 }
 
-var algs []string = maps.Keys(Algs)
-
 var SigAlgs = []SigAlg{
 	UnknownSigAlg,
 	ES224,
@@ -153,10 +150,6 @@ var SigAlgs = []SigAlg{
 // Encryption algs.
 var EncAlgs = []EncAlg{
 	UnknownEncAlg,
-	//// Placeholder for future.
-	// "RS256",
-	// "RS384",
-	// "RS512",
 }
 
 // Hash algs.
@@ -184,8 +177,8 @@ func Parse(s string) Alg {
 // Parse parses the name s into Alg, or UnknownAlg if s is not a known alg.
 func (a *Alg) Parse(s string) {
 	s = strings.Trim(s, `"`)
-	if slices.Contains(algs, s) {
-		*a = Algs[s]
+	if alg, ok := Algs[s]; ok {
+		*a = alg
 	} else {
 		*a = UnknownAlg
 	}
@@ -453,10 +446,6 @@ func (s SigAlg) SigSize() int {
 		return 132
 	}
 }
-
-////////////////
-//  EncAlg
-////////////////
 
 ////////////////
 //  HshAlg

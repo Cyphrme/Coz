@@ -233,9 +233,6 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 			sum := sha512.Sum512(digest)
 			return pk.Sign(nil, sum[:], ed25519phOpts)
 		}
-		// Alternatively, concat prv with pub
-		// b := make([]coz.B64, 64)
-		// prv := append(b, c.Prv, c.Pub)
 		return ed25519.Sign(pk, digest), nil
 	}
 }
@@ -281,21 +278,6 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	if p.Now != 0 {
 		p.Now = Now() // Use Now() per existing code logic.
 		return c.signPayJSON(p, nil)
-
-		// This shouldn't be needed.
-		// // Use orderedMap to update "now" without dropping custom fields
-		// // or mutating the JSON field order.
-		// om := newOrderedMap()
-		// err = json.Unmarshal(pay, om)
-		// if err != nil {
-		// 	return nil, err
-		// }
-		// om.Set("now", p.Now)
-		// b, err := om.MarshalJSON()
-		// if err != nil {
-		// 	return nil, err
-		// }
-		// return c.signPayJSON(p, b)
 	}
 	return c.signPayJSON(p, pay)
 }
@@ -476,7 +458,6 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 // Valid always returns false on public keys.  Use function "Verify" for public
 // keys with signed message.  See also function Consistent.
 func (c *Key) Valid() (valid bool) {
-	// fmt.Printf("Valid key: %v\n", c)
 	d, err := Hash(c.Alg.Hash(), []byte("7AtyaCHO2BAG06z0W1tOQlZFWbhxGgqej4k9-HWP3DE-zshRbrE-69DIfgY704_FDYez7h_rEI1WQVKhv5Hd5Q"))
 	if err != nil {
 		return false
