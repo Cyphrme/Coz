@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// The Ed25519 and Ed25519ph ZIP-215 edge cases are in test/vectors.json:
-// low-order A and R, S=0 and non-canonical A and R verify, while S=L, which
-// only the S < L check rejects, does not.
-
 // Test_ed25519Malleability checks rejection of S >= L and demonstrates that the
 // implementation is not malleable. The malleable form was generated using
 // https://slowli.github.io/ed25519-quirks/malleability.
+//
+// The Ed25519 and Ed25519ph ZIP-215 edge cases are in test/vectors.json:
+// low-order A and R, S=0 and non-canonical A and R verify, while S=L, which
+// only the S < L check rejects, does not.
 func Test_ed25519Malleability(t *testing.T) {
 	msg := []byte("Hello, world!")
 	// Public key b64ut: 6ySOZK7GdGzY-AJvpRwNyWOD4RtWGB4rDJCD0MLCG-M
