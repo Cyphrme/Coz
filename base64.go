@@ -27,7 +27,7 @@ func (t *B64) UnmarshalJSON(b []byte) error {
 	out := make([]byte, b64ut.DecodedLen(len(b)))
 	n, err := b64ut.Decode(out, b)
 	if err != nil {
-		return withCode(ErrType, err)
+		return errorf(ErrType, "B64: invalid b64ut: %w", err)
 	}
 	*t = B64(out[:n])
 	return nil
@@ -51,9 +51,14 @@ func (t B64) GoString() string {
 	return b64ut.EncodeToString([]byte(t))
 }
 
-// Decode decodes a b64ut string.
+// Decode decodes a b64ut string. Invalid b64ut errors with [ErrType], like
+// unmarshalling a B64.
 func Decode(b64 string) (B64, error) {
-	return b64ut.DecodeString(b64)
+	b, err := b64ut.DecodeString(b64)
+	if err != nil {
+		return nil, errorf(ErrType, "Decode: invalid b64ut: %w", err)
+	}
+	return b, nil
 }
 
 // MustDecode decodes b64ut and panics on error.

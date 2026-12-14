@@ -627,7 +627,8 @@ func jsonErr(err error) error {
 	}
 	var me *json.SemanticError
 	if errors.As(err, &me) && me.Err != nil && me.GoType != nil &&
-		reflect.PointerTo(me.GoType).Implements(reflect.TypeFor[json.Unmarshaler]()) {
+		(reflect.PointerTo(me.GoType).Implements(reflect.TypeFor[json.Unmarshaler]()) ||
+			CodeOf(me.Err) != "") {
 		return jsonErr(me.Err)
 	}
 	if errors.As(err, &me) {
