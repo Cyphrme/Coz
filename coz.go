@@ -119,7 +119,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 		return errors.New("MetaWithAlg: pay.alg or alg parameter must be set")
 	}
 	if cz.Parsed.Alg != "" && alg != cz.Parsed.Alg {
-		return fmt.Errorf("MetaWithAlg: input alg %q and pay.alg %q are unequal", alg, cz.Parsed.Alg)
+		return fmt.Errorf("MetaWithAlg: pay.alg %q and alg parameter %q do not match", cz.Parsed.Alg, alg)
 	}
 	b, err := compact(cz.Pay, false)
 	if err != nil {
@@ -154,10 +154,10 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 		return jsonErr(err)
 	}
 	if string(cz2.Pay) == "null" {
-		return errors.New("Coz.UnmarshalJSON: pay must not be null")
+		return errors.New("Coz: pay must not be null")
 	}
-	if emptyB64(cz2.Cad, cz2.Sig, cz2.Czd) {
-		return errors.New("Coz.UnmarshalJSON: cad, sig, and czd must not be empty")
+	if i := emptyB64(cz2.Cad, cz2.Sig, cz2.Czd); i >= 0 {
+		return fmt.Errorf("Coz: %s must not be empty", []string{"cad", "sig", "czd"}[i])
 	}
 	*cz = *(*Coz)(cz2)
 	return nil
@@ -312,20 +312,20 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			names = append(names, name)
 			// Standard fields, if present, must have the type Coz specifies.
 			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
-				return nil, fmt.Errorf("Pay.UnmarshalJSON: %s must be a string, not null", name)
+				return nil, fmt.Errorf("Pay.UnmarshalJSON: pay.%s must be a string", name)
 			}
 			switch name {
 			case "alg":
 				err = decodeString(d, &p2.Alg)
 				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
-					err = errors.New("Pay.UnmarshalJSON: alg must not be empty")
+					err = errors.New("Pay.UnmarshalJSON: pay.alg must not be empty")
 				}
 			case "now":
 				err = json.UnmarshalDecode(d, &p2.Now)
 			case "tmb":
 				err = json.UnmarshalDecode(d, &p2.Tmb)
 				if err == nil && len(p2.Tmb) == 0 { // Present, so it can't be absent.
-					err = errors.New("Pay.UnmarshalJSON: tmb must not be empty")
+					err = errors.New("Pay.UnmarshalJSON: pay.tmb must not be empty")
 				}
 			case "typ":
 				err = decodeString(d, &p2.Typ)
@@ -387,14 +387,14 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 func checkMsgDig(name string, v jsontext.Value) error {
 	switch {
 	case name == "msg" && v.Kind() != '"':
-		return errors.New("Pay.UnmarshalJSON: msg must be a string")
+		return errors.New("Pay.UnmarshalJSON: pay.msg must be a string")
 	case name == "dig":
 		var dig B64
 		if err := dig.UnmarshalJSON(v); err != nil {
-			return fmt.Errorf("Pay.UnmarshalJSON: dig: %w", err)
+			return fmt.Errorf("Pay.UnmarshalJSON: pay.dig: %w", err)
 		}
 		if len(dig) == 0 {
-			return errors.New("Pay.UnmarshalJSON: dig must not be empty")
+			return errors.New("Pay.UnmarshalJSON: pay.dig must not be empty")
 		}
 	}
 	return nil
@@ -659,7 +659,7 @@ var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 // as nil, like missing.
 func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 	if d.PeekKind() == 'n' {
-		return errors.New("Coz.UnmarshalJSON: key must not be null")
+		return errors.New("Coz: key must not be null")
 	}
 	v, err := d.ReadValue()
 	if err != nil {
@@ -673,7 +673,7 @@ func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 // as nil, like missing.
 func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	if d.PeekKind() == 'n' {
-		return errors.New("Coz.UnmarshalJSON: can must not be null")
+		return errors.New("Coz: can must not be null")
 	}
 	v, err := d.ReadValue()
 	if err != nil {
@@ -706,15 +706,15 @@ var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.Un
 	return err
 })))
 
-// emptyB64 reports whether any b is present but empty. B64 decodes "" to empty
-// but not nil, while a missing field is nil.
-func emptyB64(bs ...B64) bool {
-	for _, b := range bs {
+// emptyB64 returns the index of the first b that is present but empty, or -1.
+// B64 decodes "" to empty but not nil, while a missing field is nil.
+func emptyB64(bs ...B64) int {
+	for i, b := range bs {
 		if b != nil && len(b) == 0 {
-			return true
+			return i
 		}
 	}
-	return false
+	return -1
 }
 
 // Helper types without Coz's, Pay's, and Key's (un)marshal methods.

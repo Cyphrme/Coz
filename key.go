@@ -153,8 +153,8 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return jsonErr(err)
 	}
-	if emptyB64(czk2.Pub, czk2.Prv, czk2.Tmb) {
-		return errors.New("Key.UnmarshalJSON: pub, prv, and tmb must not be empty")
+	if i := emptyB64(czk2.Pub, czk2.Prv, czk2.Tmb); i >= 0 {
+		return fmt.Errorf("Key.UnmarshalJSON: key.%s must not be empty", []string{"pub", "prv", "tmb"}[i])
 	}
 
 	*c = *(*Key)(czk2)
@@ -305,10 +305,10 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 // generated from p. If b is not nil b is compacted.
 func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	if p.Alg != "" && c.Alg != p.Alg {
-		return nil, fmt.Errorf("SignPay: key alg %q and coz alg %q do not match", c.Alg, p.Alg)
+		return nil, fmt.Errorf("SignPay: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
 	if len(p.Tmb) != 0 && !bytes.Equal(c.Tmb, p.Tmb) {
-		return nil, fmt.Errorf("SignPay: key tmb %q and coz tmb %q do not match", c.Tmb, p.Tmb)
+		return nil, fmt.Errorf("SignPay: key tmb %q and pay.tmb %q do not match", c.Tmb, p.Tmb)
 	}
 
 	if b == nil {
@@ -430,7 +430,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 		return false, err
 	}
 	if p.Alg != "" && c.Alg != p.Alg {
-		return false, fmt.Errorf("VerifyCoz: key.alg %q and coz.alg %q do not match", c.Alg, p.Alg)
+		return false, fmt.Errorf("VerifyCoz: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
 	// Compute tmb from pub so a hand-built key can't claim another key's tmb.
 	tmb, err := Thumbprint(c)
@@ -441,7 +441,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 		return false, fmt.Errorf("VerifyCoz: key tmb %q does not match its pub", c.Tmb)
 	}
 	if len(p.Tmb) != 0 && !bytes.Equal(tmb, p.Tmb) {
-		return false, fmt.Errorf("VerifyCoz: key tmb %q and coz tmb %q do not match", tmb, p.Tmb)
+		return false, fmt.Errorf("VerifyCoz: key tmb %q and pay.tmb %q do not match", tmb, p.Tmb)
 	}
 
 	b, err := compact(cz.Pay, false)
