@@ -77,7 +77,7 @@ func (cz Coz) String() string {
 // Meta does no cryptographic verification.
 func (cz *Coz) Meta() (err error) {
 	if cz.Pay == nil {
-		return errors.New("Meta: missing pay")
+		return errorf(ErrMissingPay, "Meta: missing pay")
 	}
 	// Reset coz.parsed to zero.
 	cz.Parsed = new(Pay)
@@ -115,10 +115,10 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	}
 	// No alg given, so there is no hash to calculate cad with.
 	if alg == "" {
-		return errors.New("MetaWithAlg: pay.alg or alg parameter must be set")
+		return errorf(ErrUnknownAlg, "MetaWithAlg: pay.alg or alg parameter must be set")
 	}
 	if cz.Parsed.Alg != "" && alg != cz.Parsed.Alg {
-		return fmt.Errorf("MetaWithAlg: pay.alg %q and alg parameter %q do not match", cz.Parsed.Alg, alg)
+		return errorf(ErrAlgMismatch, "MetaWithAlg: pay.alg %q and alg parameter %q do not match", cz.Parsed.Alg, alg)
 	}
 	b, err := compact(cz.Pay, false)
 	if err != nil {
@@ -131,7 +131,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 		return err
 	}
 	if can == nil {
-		return errors.New("Canon: JSON value is not an object")
+		return errorf(ErrNotObject, "Canon: JSON value is not an object")
 	}
 	cz.Can = can
 	cz.Czd = nil // Zero `czd` in case Coz.Sig is not set.
@@ -153,10 +153,10 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 		return jsonErr(err)
 	}
 	if string(cz2.Pay) == "null" {
-		return errors.New("Coz: pay must not be null")
+		return errorf(ErrType, "Coz: pay must not be null")
 	}
 	if i := emptyB64(cz2.Cad, cz2.Sig, cz2.Czd); i >= 0 {
-		return fmt.Errorf("Coz: %s must not be empty", []string{"cad", "sig", "czd"}[i])
+		return errorf(ErrEmpty, "Coz: %s must not be empty", []string{"cad", "sig", "czd"}[i])
 	}
 	*cz = *(*Coz)(cz2)
 	return nil
@@ -248,7 +248,7 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if s[0] != '{' {
-		return nil, fmt.Errorf("Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
 	}
 	// Concatenate the two, without a comma if either object is empty:
 	bytes := pay[:len(pay)-1] // Remove "}"
@@ -275,7 +275,7 @@ func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 // kept, which is for callers that only need the standard Coz fields.
 func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	if len(b) == 0 { // Clearer than jsontext's "unexpected EOF".
-		return nil, errors.New("Coz: missing pay")
+		return nil, errorf(ErrMissingPay, "Coz: missing pay")
 	}
 	p2 := new(pay2) // Break infinite unmarshal loop
 
@@ -311,20 +311,20 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			names = append(names, name)
 			// Standard fields, if present, must have the type Coz specifies.
 			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
-				return nil, fmt.Errorf("Pay.UnmarshalJSON: pay.%s must be a string", name)
+				return nil, errorf(ErrType, "Pay.UnmarshalJSON: pay.%s must be a string", name)
 			}
 			switch name {
 			case "alg":
 				err = decodeString(d, &p2.Alg)
 				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
-					err = errors.New("Pay.UnmarshalJSON: pay.alg must not be empty")
+					err = errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.alg must not be empty")
 				}
 			case "now":
 				err = json.UnmarshalDecode(d, &p2.Now)
 			case "tmb":
 				err = json.UnmarshalDecode(d, &p2.Tmb)
 				if err == nil && len(p2.Tmb) == 0 { // Present, so it can't be absent.
-					err = errors.New("Pay.UnmarshalJSON: pay.tmb must not be empty")
+					err = errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.tmb must not be empty")
 				}
 			case "typ":
 				err = decodeString(d, &p2.Typ)
@@ -352,7 +352,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		if _, err = d.ReadToken(); err != io.EOF {
 			if err == nil {
-				err = errors.New("Coz: invalid data after top-level value")
+				err = errorf(ErrJSON, "Coz: invalid data after top-level value")
 			}
 			return nil, jsonErr(err)
 		}
@@ -374,7 +374,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 
 	// Enforce revoke message max size to prevent DoS attacks.
 	if p2.Rvk > 0 && RVK_MAX_SIZE > 0 && len(b) > RVK_MAX_SIZE {
-		return nil, fmt.Errorf("Pay.UnmarshalJSON: revoke message size %d exceeds RVK_MAX_SIZE %d", len(b), RVK_MAX_SIZE)
+		return nil, errorf(ErrRevokeSize, "Pay.UnmarshalJSON: revoke message size %d exceeds RVK_MAX_SIZE %d", len(b), RVK_MAX_SIZE)
 	}
 
 	*p = *(*Pay)(p2)
@@ -386,14 +386,14 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 func checkMsgDig(name string, v jsontext.Value) error {
 	switch {
 	case name == "msg" && v.Kind() != '"':
-		return errors.New("Pay.UnmarshalJSON: pay.msg must be a string")
+		return errorf(ErrType, "Pay.UnmarshalJSON: pay.msg must be a string")
 	case name == "dig":
 		var dig B64
 		if err := dig.UnmarshalJSON(v); err != nil {
 			return fmt.Errorf("Pay.UnmarshalJSON: pay.dig: %w", err)
 		}
 		if len(dig) == 0 {
-			return errors.New("Pay.UnmarshalJSON: pay.dig must not be empty")
+			return errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.dig must not be empty")
 		}
 	}
 	return nil
@@ -507,7 +507,7 @@ func Hash(h HshAlg, msg []byte) (digest B64, err error) {
 	default:
 		hash := h.goHash()
 		if hash == nil {
-			return nil, fmt.Errorf("Hash: invalid HshAlg %q", h)
+			return nil, errorf(ErrUnknownAlg, "Hash: invalid HshAlg %q", h)
 		}
 		_, err = hash.Write(msg)
 		if err != nil {
@@ -530,7 +530,7 @@ func Hash(h HshAlg, msg []byte) (digest B64, err error) {
 // to "SHA-256". Use [Alg.Hash] for the hash that label implies.
 func ParseDigest(s string) (alg Alg, digest B64, err error) {
 	if s == "" {
-		return "", nil, fmt.Errorf("ParseDigest: empty digest")
+		return "", nil, errorf(ErrEmpty, "ParseDigest: empty digest")
 	}
 
 	label, b64, labeled := strings.Cut(s, ":")
@@ -540,21 +540,21 @@ func ParseDigest(s string) (alg Alg, digest B64, err error) {
 	if !labeled {
 		digest, err = Decode(s)
 		if err != nil || len(digest) == 0 {
-			return "", nil, fmt.Errorf("ParseDigest: invalid digest %q", s)
+			return "", nil, errorf(ErrType, "ParseDigest: invalid digest %q", s)
 		}
 		return "", digest, nil
 	}
 	if label == "" || b64 == "" {
-		return "", nil, fmt.Errorf("ParseDigest: invalid labeled digest %q", s)
+		return "", nil, errorf(ErrType, "ParseDigest: invalid labeled digest %q", s)
 	}
 
 	alg = Parse(label)
 	if alg == UnknownAlg {
-		return "", nil, fmt.Errorf("ParseDigest: unknown alg %q", label)
+		return "", nil, errorf(ErrUnknownAlg, "ParseDigest: unknown alg %q", label)
 	}
 	digest, err = Decode(b64)
 	if err != nil || len(digest) == 0 {
-		return "", nil, fmt.Errorf("ParseDigest: invalid digest %q", b64)
+		return "", nil, errorf(ErrType, "ParseDigest: invalid digest %q", b64)
 	}
 	return alg, digest, nil
 }
@@ -574,9 +574,6 @@ func isRevoke(rvk Timestamp) bool {
 	}
 	return rvk > 0
 }
-
-// ErrJSONDuplicate allows applications to check for JSON duplicate error.
-type ErrJSONDuplicate error
 
 // checkJSON checks that b is a single JSON value with valid UTF-8 and no
 // duplicate names at any depth. If b is an object, checkJSON returns its top
@@ -605,20 +602,23 @@ func checkJSON(b []byte) (topLevelNames []string, err error) {
 	}
 	if _, err = d.ReadToken(); err != io.EOF {
 		if err == nil {
-			err = errors.New("Coz: invalid data after top-level value")
+			err = errorf(ErrJSON, "Coz: invalid data after top-level value")
 		}
 		return nil, jsonErr(err)
 	}
 	return topLevelNames, nil
 }
 
-// jsonErr converts a JSON duplicate name error into [ErrJSONDuplicate]. As
-// with encoding/json (v1), errors from UnmarshalJSON methods are not wrapped.
-// It also reports the public type instead of the unexported helper type.
+// jsonErr adds [ErrDuplicate] or [ErrJSON] to a JSON syntax error. As with
+// encoding/json (v1), errors from UnmarshalJSON methods are not wrapped. It also
+// reports the public type instead of the unexported helper type.
 func jsonErr(err error) error {
 	var se *jsontext.SyntacticError
 	if errors.As(err, &se) && errors.Is(se.Err, jsontext.ErrDuplicateName) {
-		return ErrJSONDuplicate(fmt.Errorf("Coz: JSON duplicate field %q", se.JSONPointer.LastToken()))
+		return errorf(ErrDuplicate, "Coz: JSON duplicate field %q", se.JSONPointer.LastToken())
+	}
+	if se != nil {
+		return withCode(ErrJSON, err)
 	}
 	var me *json.SemanticError
 	if errors.As(err, &me) && me.Err != nil && me.GoType != nil &&
@@ -653,7 +653,7 @@ var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 // as nil, like missing.
 func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 	if d.PeekKind() == 'n' {
-		return errors.New("Coz: key must not be null")
+		return errorf(ErrType, "Coz: key must not be null")
 	}
 	v, err := d.ReadValue()
 	if err != nil {
@@ -667,7 +667,7 @@ func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 // as nil, like missing.
 func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	if d.PeekKind() == 'n' {
-		return errors.New("Coz: can must not be null")
+		return errorf(ErrType, "Coz: can must not be null")
 	}
 	v, err := d.ReadValue()
 	if err != nil {
@@ -679,7 +679,7 @@ func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 // stringFunc unmarshals a string, erroring on null or a non-string.
 var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) error {
 	if d.PeekKind() != '"' {
-		return errors.New("must be a string")
+		return errorf(ErrType, "must be a string")
 	}
 	t, err := d.ReadToken()
 	*s = t.String()
@@ -690,11 +690,11 @@ var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) err
 // `alg`, since an alg that is present must name an algorithm.
 var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.UnmarshalFromFunc(func(d *jsontext.Decoder, a *SEAlg) error {
 	if d.PeekKind() != '"' {
-		return errors.New("must be a string")
+		return errorf(ErrType, "must be a string")
 	}
 	t, err := d.ReadToken()
 	if err == nil && t.String() == "" {
-		err = errors.New("alg must not be empty")
+		err = errorf(ErrEmpty, "alg must not be empty")
 	}
 	*a = SEAlg(t.String())
 	return err
@@ -743,7 +743,7 @@ const MaxSafeTimestamp Timestamp = 9007199254740991
 // (e.g. manual construction, tests, or custom serialization).
 func (t Timestamp) Valid() error {
 	if t < 0 || t > MaxSafeTimestamp {
-		return fmt.Errorf("coz.Timestamp: value given %d is invalid. Must be between 0 and %d inclusive", t, MaxSafeTimestamp)
+		return errorf(ErrTimestamp, "coz.Timestamp: value given %d is invalid. Must be between 0 and %d inclusive", t, MaxSafeTimestamp)
 	}
 	return nil
 }
@@ -760,12 +760,12 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	// JSON null decodes into int64 as a no-op, leaving 0.
 	if string(bytes.TrimSpace(data)) == "null" {
-		return errors.New("coz.Timestamp: null is invalid")
+		return errorf(ErrTimestamp, "coz.Timestamp: null is invalid")
 	}
 
 	var i int64
 	if err := jsonv1.Unmarshal(data, &i); err != nil { // v1 for stable error text
-		return fmt.Errorf("coz.Timestamp.UnmarshalJSON: %w", err)
+		return errorf(ErrTimestamp, "coz.Timestamp.UnmarshalJSON: %w", err)
 	}
 
 	// "-0" decodes to 0, so it was silently accepted. It is a non-canonical
@@ -774,7 +774,7 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	// a malleable alternate form. Reject any negative token on the raw bytes,
 	// since Valid sees only the decoded value.
 	if b := bytes.TrimSpace(data); i == 0 && len(b) > 0 && b[0] == '-' {
-		return fmt.Errorf("coz.Timestamp: value given %s is invalid. Must be between 0 and %d inclusive", b, MaxSafeTimestamp)
+		return errorf(ErrTimestamp, "coz.Timestamp: value given %s is invalid. Must be between 0 and %d inclusive", b, MaxSafeTimestamp)
 	}
 
 	tmp := Timestamp(i)

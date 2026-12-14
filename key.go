@@ -63,7 +63,7 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 
 	switch c.Alg.SigAlg() {
 	default:
-		return nil, fmt.Errorf("NewKey: unsupported alg %q", alg)
+		return nil, errorf(ErrUnknownAlg, "NewKey: unsupported alg %q", alg)
 	case ES224, ES256, ES384, ES512:
 		eck, err := ecdsa.GenerateKey(c.Alg.Curve().EllipticCurve(), rand.Reader)
 		if err != nil {
@@ -117,14 +117,14 @@ func (c *Key) Thumbprint() (err error) {
 // be a valid length. On error, tmb is nil.
 func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
-		return nil, fmt.Errorf("Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
+		return nil, errorf(ErrKey, "Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
 	// ECDSA and Ed448 pub must be a valid point.
 	if err := c.checkPubEcdsa(); err != nil {
-		return nil, fmt.Errorf("Thumbprint: %w", err)
+		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
 	if err := c.checkPubEd448(); err != nil {
-		return nil, fmt.Errorf("Thumbprint: %w", err)
+		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
 	return thumbprint(c)
 }
@@ -154,7 +154,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 		return jsonErr(err)
 	}
 	if i := emptyB64(czk2.Pub, czk2.Prv, czk2.Tmb); i >= 0 {
-		return fmt.Errorf("Key.UnmarshalJSON: key.%s must not be empty", []string{"pub", "prv", "tmb"}[i])
+		return errorf(ErrEmpty, "Key.UnmarshalJSON: key.%s must not be empty", []string{"pub", "prv", "tmb"}[i])
 	}
 
 	*c = *(*Key)(czk2)
@@ -172,12 +172,12 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 // and/or VerifyCoz if needing Coz validation.
 func (c *Key) Sign(digest B64) (sig B64, err error) {
 	if len(c.Prv) != c.Alg.PrvSize() {
-		return nil, fmt.Errorf("Sign: incorrect prv length for alg %q; expected %d, given %d", c.Alg, c.Alg.PrvSize(), len(c.Prv))
+		return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected %d, given %d", c.Alg, c.Alg.PrvSize(), len(c.Prv))
 	}
 
 	switch c.Alg.SigAlg().Genus() {
 	default:
-		return nil, fmt.Errorf("Sign: unsupported alg %q", c.Alg)
+		return nil, errorf(ErrUnknownAlg, "Sign: unsupported alg %q", c.Alg)
 	case ECDSA:
 		// `cad` is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
 		digest, err = Hash(c.Alg.Hash(), digest)
@@ -253,7 +253,7 @@ var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 // uses key as a source of truth.
 func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
 	if p == nil {
-		return nil, errors.New("Coz: missing pay")
+		return nil, errorf(ErrMissingPay, "Coz: missing pay")
 	}
 	// Auto-update now if present (non-zero).
 	if p.Now != 0 {
@@ -267,7 +267,7 @@ func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
 // the payload being signed.
 func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 	if p == nil {
-		return nil, errors.New("Coz: missing pay")
+		return nil, errorf(ErrMissingPay, "Coz: missing pay")
 	}
 	return c.signPayJSON(p, nil)
 }
@@ -282,7 +282,7 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 		return nil, err
 	}
 	if names == nil { // A null pay unmarshals without error.
-		return nil, errors.New("Coz: pay must not be null")
+		return nil, errorf(ErrType, "Coz: pay must not be null")
 	}
 	// Auto-update now if present (non-zero).
 	if p.Now != 0 {
@@ -299,13 +299,13 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	// A revoked key must not sign, as in CozJS. Revoke clears key.rvk while it
 	// signs, so revoking still works.
 	if c.IsRevoked() {
-		return nil, ErrRevoked
+		return nil, errorf(ErrRevoked, "Coz: key is revoked")
 	}
 	if p.Alg != "" && c.Alg != p.Alg {
-		return nil, fmt.Errorf("SignPay: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
+		return nil, errorf(ErrAlgMismatch, "SignPay: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
 	if len(p.Tmb) != 0 && !bytes.Equal(c.Tmb, p.Tmb) {
-		return nil, fmt.Errorf("SignPay: key tmb %q and pay.tmb %q do not match", c.Tmb, p.Tmb)
+		return nil, errorf(ErrTmbMismatch, "SignPay: key tmb %q and pay.tmb %q do not match", c.Tmb, p.Tmb)
 	}
 
 	if b == nil {
@@ -425,7 +425,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 		return false, err
 	}
 	if p.Alg != "" && c.Alg != p.Alg {
-		return false, fmt.Errorf("VerifyCoz: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
+		return false, errorf(ErrAlgMismatch, "VerifyCoz: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
 	// Compute tmb from pub so a hand-built key can't claim another key's tmb.
 	tmb, err := Thumbprint(c)
@@ -433,10 +433,10 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 		return false, fmt.Errorf("VerifyCoz: %w", err)
 	}
 	if len(c.Tmb) != 0 && !bytes.Equal(c.Tmb, tmb) {
-		return false, fmt.Errorf("VerifyCoz: key tmb %q does not match its pub", c.Tmb)
+		return false, errorf(ErrTmbMismatch, "VerifyCoz: key tmb %q does not match its pub", c.Tmb)
 	}
 	if len(p.Tmb) != 0 && !bytes.Equal(tmb, p.Tmb) {
-		return false, fmt.Errorf("VerifyCoz: key tmb %q and pay.tmb %q do not match", tmb, p.Tmb)
+		return false, errorf(ErrTmbMismatch, "VerifyCoz: key tmb %q and pay.tmb %q do not match", tmb, p.Tmb)
 	}
 
 	b, err := compact(cz.Pay, false)
@@ -449,7 +449,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 		return false, err
 	}
 	if len(cz.Cad) != 0 && !bytes.Equal(cz.Cad, d) {
-		return false, fmt.Errorf("VerifyCoz: coz cad %q does not match pay", cz.Cad)
+		return false, errorf(ErrCadMismatch, "VerifyCoz: coz cad %q does not match pay", cz.Cad)
 	}
 	// Check czd when given.
 	if len(cz.Czd) != 0 {
@@ -458,7 +458,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 			return false, err
 		}
 		if !bytes.Equal(cz.Czd, czd) {
-			return false, fmt.Errorf("VerifyCoz: coz czd %q does not match cad and sig", cz.Czd)
+			return false, errorf(ErrCzdMismatch, "VerifyCoz: coz czd %q does not match cad and sig", cz.Czd)
 		}
 	}
 
@@ -501,10 +501,10 @@ func (c *Key) Valid() (valid bool) {
 //  4. If possible, sets tmb and/or pub.
 func (c *Key) Consistent() (err error) {
 	if c.Alg == "" {
-		return errors.New("Consistent: alg must be set")
+		return errorf(ErrKey, "Consistent: alg must be set")
 	}
 	if len(c.Tmb) == 0 && len(c.Pub) == 0 && len(c.Prv) == 0 {
-		return errors.New("Consistent: at least one of [pub, tmb, prv] must be set")
+		return errorf(ErrKey, "Consistent: at least one of [pub, tmb, prv] must be set")
 	}
 
 	// prv is set.
@@ -513,10 +513,10 @@ func (c *Key) Consistent() (err error) {
 		givenPub := c.Pub
 		c.Pub = c.calcPub()
 		if len(givenPub) != 0 && !bytes.Equal(c.Pub, givenPub) {
-			return fmt.Errorf("Consistent: incorrect Pub; expected %q, given %q", c.Pub, givenPub)
+			return errorf(ErrKeyInconsistent, "Consistent: incorrect Pub; expected %q, given %q", c.Pub, givenPub)
 		}
 		if !c.Valid() {
-			return fmt.Errorf("Consistent: key is invalid")
+			return errorf(ErrKeyInconsistent, "Consistent: key is invalid")
 		}
 	}
 
@@ -524,13 +524,13 @@ func (c *Key) Consistent() (err error) {
 	// Calculate tmb from pub and compare with given value.
 	if len(c.Pub) != 0 {
 		if len(c.Pub) != c.Alg.PubSize() {
-			return fmt.Errorf("Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
+			return errorf(ErrKey, "Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 		}
 		if err := c.checkPubEcdsa(); err != nil {
-			return fmt.Errorf("Consistent: %w", err)
+			return errorf(ErrKey, "Consistent: %w", err)
 		}
 		if err := c.checkPubEd448(); err != nil {
-			return fmt.Errorf("Consistent: %w", err)
+			return errorf(ErrKey, "Consistent: %w", err)
 		}
 		givenTmb := c.Tmb
 		c.Tmb, err = thumbprint(c) // Thumbprint's checks of pub were just done.
@@ -538,26 +538,23 @@ func (c *Key) Consistent() (err error) {
 			return err
 		}
 		if len(givenTmb) != 0 && !bytes.Equal(c.Tmb, givenTmb) {
-			return fmt.Errorf("Consistent: incorrect tmb; expected %q, given %q", c.Tmb, givenTmb)
+			return errorf(ErrTmbMismatch, "Consistent: incorrect tmb; expected %q, given %q", c.Tmb, givenTmb)
 		}
 	}
 
 	// tmb only key.  (Coz assumes `pub` is calculable from `prv`, so at this point
 	// `tmb` should always be set. See `checksum_and_seed.md` for exposition.
 	if len(c.Tmb) != c.Alg.Hash().Size() {
-		return fmt.Errorf("Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
+		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
 	}
 	return nil
 }
-
-// ErrRevoked is returned when signing with a revoked key.
-var ErrRevoked = errors.New("Coz: key is revoked")
 
 // Revoke returns a signed revoke coz and sets `rvk` on the key itself.
 func (c *Key) Revoke() (coz *Coz, err error) {
 	err = c.Consistent()
 	if err != nil {
-		return nil, fmt.Errorf("Revoke: Coz key is not consistent; %s", err)
+		return nil, fmt.Errorf("Revoke: Coz key is not consistent; %w", err)
 	}
 
 	r := new(Pay)

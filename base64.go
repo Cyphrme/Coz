@@ -3,7 +3,6 @@ package coz
 import (
 	"bytes"
 	"encoding/base64"
-	"fmt"
 )
 
 // b64ut is the canonical b64ut encoding: base64 URL, strict, no padding.
@@ -21,14 +20,14 @@ type B64 []byte
 func (t *B64) UnmarshalJSON(b []byte) error {
 	// Only a JSON string is b64ut; e.g. true or null would otherwise decode as base64.
 	if len(b) == 0 || b[0] != '"' {
-		return fmt.Errorf("B64: JSON value must be a string; given %s", b)
+		return errorf(ErrType, "B64: JSON value must be a string; given %s", b)
 	}
 	// JSON.Unmarshal returns b encapsulated in quotes which is invalid base64 characters.
 	b = bytes.Trim(b, "\"")
 	out := make([]byte, b64ut.DecodedLen(len(b)))
 	n, err := b64ut.Decode(out, b)
 	if err != nil {
-		return err
+		return withCode(ErrType, err)
 	}
 	*t = B64(out[:n])
 	return nil
