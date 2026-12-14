@@ -10,6 +10,10 @@ import (
 // Test_ed25519Malleability checks rejection of S >= L and demonstrates that the
 // implementation is not malleable. The malleable form was generated using
 // https://slowli.github.io/ed25519-quirks/malleability.
+//
+// The Ed25519 and Ed25519ph ZIP-215 edge cases are in test/vectors.json:
+// low-order A and R, S=0 and non-canonical A and R verify, while S=L, which
+// only the S < L check rejects, does not.
 func Test_ed25519Malleability(t *testing.T) {
 	msg := []byte("Hello, world!")
 	// Public key b64ut: 6ySOZK7GdGzY-AJvpRwNyWOD4RtWGB4rDJCD0MLCG-M
@@ -66,43 +70,6 @@ func Test_ed25519LowOrder(t *testing.T) {
 	k := &Key{Alg: SEAlg(Ed25519), Pub: B64(identity)}
 	if !k.Verify(msg, B64(sig)) {
 		t.Error("Ed25519 rejected a low-order signature")
-	}
-}
-
-// TestEd25519phZIP215 tests that Ed25519ph follows the same cofactored ZIP-215
-// rules as Ed25519. A and R are the identity or the order-2 point, so
-// [8]R = [8]([S]B - [k]A) holds. Only "low-order" fails cofactorless
-// crypto/ed25519; "S=L" is rejected only by the S < L check.
-func TestEd25519phZIP215(t *testing.T) {
-	id := mustHex("0100000000000000000000000000000000000000000000000000000000000000")
-	// y = p + 1 is a non-canonical encoding of the identity.
-	idNC := mustHex("eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
-	order2 := mustHex("ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
-	zero := make(B64, 32)
-	// L is the group order, so S = L is the smallest S that is out of range.
-	l := mustHex("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")
-
-	tests := []struct {
-		name string
-		pub  B64
-		r    B64
-		s    B64
-		want bool
-	}{
-		{"low-order", id, order2, zero, true},
-		{"S=0", id, id, zero, true},
-		{"non-canonical A", idNC, id, zero, true},
-		{"non-canonical R", id, idNC, zero, true},
-		{"S=L", id, id, l, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			k := &Key{Alg: SEAlg(Ed25519ph), Pub: tt.pub}
-			sig := append(append(B64{}, tt.r...), tt.s...)
-			if got := k.Verify([]byte("coze"), sig); got != tt.want {
-				t.Errorf("Verify = %v, want %v", got, tt.want)
-			}
-		})
 	}
 }
 

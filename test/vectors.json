@@ -3,6 +3,10 @@
  "keys": {
   "badtmb": {"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"V5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"},
   "ed25519": {"alg":"Ed25519","pub":"snSQwF-LIx4WR6CQE04_buClPUt-CzPl24zI6CKDgYY"},
+  "ed25519id": {"alg":"Ed25519","pub":"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+  "ed25519idnc": {"alg":"Ed25519","pub":"7v_______________________________________38"},
+  "ed25519phid": {"alg":"Ed25519ph","pub":"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+  "ed25519phidnc": {"alg":"Ed25519ph","pub":"7v_______________________________________38"},
   "golden": {"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}
  },
  "cases": [
@@ -81,6 +85,16 @@
   {"name":"sig v0.8","op":"verify","key":"golden","coz":"{\"pay\":{\"msg\":\"Coz is a cryptographic JSON messaging specification.\",\"alg\":\"ES256\",\"now\":1623132000,\"tmb\":\"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg\",\"typ\":\"cyphr.me/msg/create\"},\"sig\":\"OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg\"}","want":"invalid"},
   {"name":"ed25519","op":"verify","key":"ed25519","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"i2k9YvEdunWHPeGTEmKGH62JpDsViacHpCqFLHhkGzNoIpywxxr6Qhj-xsKFsEU1e-sAdfK8k7lbIreFgd1LAw\"}","want":"valid"},
   {"name":"ed25519 S+L","op":"verify","key":"ed25519","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"i2k9YvEdunWHPeGTEmKGH62JpDsViacHpCqFLHhkGzNV9pEN4n0Mm-6avmVkqiRKe-sAdfK8k7lbIreFgd1LEw\"}","want":"invalid"},
+  {"name":"ed25519 low-order","op":"verify","key":"ed25519id","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"7P_______________________________________38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519 S=0","op":"verify","key":"ed25519id","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519 non-canonical A","op":"verify","key":"ed25519idnc","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519 non-canonical R","op":"verify","key":"ed25519id","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"7v_______________________________________38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519 S=L","op":"verify","key":"ed25519id","coz":"{\"pay\":{\"alg\":\"Ed25519\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt0_VcGmMSWNac96Le-d4UAAAAAAAAAAAAAAAAAAAAEA\"}","want":"invalid"},
+  {"name":"ed25519ph low-order","op":"verify","key":"ed25519phid","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"7P_______________________________________38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519ph S=0","op":"verify","key":"ed25519phid","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519ph non-canonical A","op":"verify","key":"ed25519phidnc","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519ph non-canonical R","op":"verify","key":"ed25519phid","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"7v_______________________________________38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed25519ph S=L","op":"verify","key":"ed25519phid","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt0_VcGmMSWNac96Le-d4UAAAAAAAAAAAAAAAAAAAAEA\"}","want":"invalid"},
   {"name":"key tmb not pub","op":"verify","key":"badtmb","coz":"{\"pay\":{\"alg\":\"ES256\"},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TMB_MISMATCH"},
   {"name":"golden","op":"meta","coz":"{\"pay\":{\"msg\":\"Coz is a cryptographic JSON messaging specification.\",\"alg\":\"ES256\",\"now\":1623132000,\"tmb\":\"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg\",\"typ\":\"cyphr.me/msg/create\"},\"sig\":\"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA\"}","want":"ok","absent":["key"]},
   {"name":"sig missing","op":"meta","coz":"{\"pay\":{\"alg\":\"ES256\"}}","want":"ok","absent":["czd","key","sig"]},
