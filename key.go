@@ -398,8 +398,7 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	case ES256k:
 		return c.verifyES256k(digest, sig)
 	case Ed25519ph:
-		sum := sha512.Sum512(digest)
-		return ed25519.VerifyWithOptions(ed25519.PublicKey(c.Pub), sum[:], sig, ed25519phOpts) == nil
+		return verifyEd25519ph(c.Pub, digest, sig)
 	case Ed25519:
 		// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
 		// reject S >= L, and accept non-canonical and low-order points.
