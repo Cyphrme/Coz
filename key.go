@@ -133,7 +133,8 @@ func Thumbprint(c *Key) (tmb B64, err error) {
 // whole key and reordering it. The caller must have checked pub.
 func thumbprint(c *Key) (tmb B64, err error) {
 	// The order is KeyCanon.
-	b, err := jsontext.AppendQuote([]byte(`{"alg":`), string(c.Alg))
+	b := make([]byte, 0, 20+len(c.Alg)+base64.RawURLEncoding.EncodedLen(len(c.Pub)))
+	b, err = jsontext.AppendQuote(append(b, `{"alg":`...), string(c.Alg))
 	if err != nil {
 		return nil, err
 	}
