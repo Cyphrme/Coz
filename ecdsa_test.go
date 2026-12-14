@@ -259,6 +259,10 @@ func TestECDSAInvalidPub(t *testing.T) {
 				if pub(b.pub).Verify(d, sig) {
 					t.Errorf("%s: Verify should be false", b.name)
 				}
+				j := fmt.Sprintf(`{"alg":%q,"pub":%q}`, alg, b.pub.String())
+				if json.Unmarshal([]byte(j), new(Key)) == nil {
+					t.Errorf("%s: Unmarshal should error", b.name)
+				}
 			}
 		})
 	}

@@ -197,7 +197,7 @@ func TestES256kRoundTrip(t *testing.T) {
 		t.Fatal("new key should be valid and correct")
 	}
 
-	// Key marshal round trip.
+	// Key marshal round trip, through key unmarshal's Consistent.
 	b, err := Marshal(k)
 	if err != nil {
 		t.Fatal(err)
@@ -314,6 +314,13 @@ func TestES256kRejectPub(t *testing.T) {
 		}
 		if k.Consistent() == nil {
 			t.Errorf("%s: Consistent should error", name)
+		}
+		if len(pub) == 0 {
+			continue
+		}
+		j := fmt.Sprintf(`{"alg":"ES256k","pub":%q}`, pub.String())
+		if json.Unmarshal([]byte(j), new(Key)) == nil {
+			t.Errorf("%s: key Unmarshal should error", name)
 		}
 	}
 }

@@ -430,6 +430,15 @@ func TestEd448BadLengths(t *testing.T) {
 	if pub.Verify(d, sig[:113]) {
 		t.Error("Verify accepted a truncated sig")
 	}
+
+	// Key unmarshal calls Consistent.
+	b, err := Marshal(&Key{Alg: SEAlg(Ed448), Prv: make(B64, 32)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := new(Key).UnmarshalJSON(b); err == nil {
+		t.Error("Key unmarshal accepted a 32 byte prv")
+	}
 }
 
 // TestEd448InvalidPub tests that pub keys that do not decode to a point on the

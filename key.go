@@ -145,8 +145,9 @@ func thumbprint(c *Key) (tmb B64, err error) {
 
 // UnmarshalJSON unmarshals `key`, replacing any previously set fields. Errors
 // on duplicates, invalid UTF-8, and standard fields that are null, incorrectly
-// typed, or empty where Coz requires a value. A key is data, so UnmarshalJSON
-// does not set `tmb` or check that the fields agree. See [Key.Consistent].
+// typed, or empty where Coz requires a value. If `alg` is present, it then
+// runs [Key.Consistent], which checks that the fields agree and sets `tmb`. A key
+// without `alg` is only type checked, so it can be data from elsewhere.
 func (c *Key) UnmarshalJSON(b []byte) error {
 	czk2 := new(key2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, czk2, keyOptions)
@@ -158,7 +159,10 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 	}
 
 	*c = *(*Key)(czk2)
-	return nil
+	if c.Alg == "" {
+		return nil
+	}
+	return c.Consistent() // Consistent sets tmb.
 }
 
 // Sign uses a private Coz key to sign digest. Alg takes digest, typically
@@ -304,16 +308,8 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return nil, fmt.Errorf("SignPay: key alg %q and coz alg %q do not match", c.Alg, p.Alg)
 	}
-	if len(p.Tmb) != 0 {
-		k := *c // A copy, since Consistent sets tmb, which unmarshal does not.
-		if len(k.Tmb) == 0 {
-			if err = k.Consistent(); err != nil {
-				return nil, fmt.Errorf("SignPay: %w", err)
-			}
-		}
-		if !bytes.Equal(k.Tmb, p.Tmb) {
-			return nil, fmt.Errorf("SignPay: key tmb %q and coz tmb %q do not match", k.Tmb, p.Tmb)
-		}
+	if len(p.Tmb) != 0 && !bytes.Equal(c.Tmb, p.Tmb) {
+		return nil, fmt.Errorf("SignPay: key tmb %q and coz tmb %q do not match", c.Tmb, p.Tmb)
 	}
 
 	if b == nil {

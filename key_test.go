@@ -209,25 +209,6 @@ func ExampleKey_SignPay() {
 	// Output: true <nil>
 }
 
-// TestSignPayKeyNoTmb checks that SignPay still checks `pay.tmb` for a key
-// without `tmb`, as unmarshal does not set it.
-func TestSignPayKeyNoTmb(t *testing.T) {
-	k := GoldenKey
-	k.Tmb = nil
-	for _, tt := range []struct {
-		tmb     string
-		wantErr bool
-	}{
-		{"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg", false},
-		{"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", true},
-	} {
-		_, err := k.SignPay(&Pay{Tmb: MustDecode(tt.tmb)})
-		if (err != nil) != tt.wantErr {
-			t.Errorf("tmb %s: err = %v", tt.tmb, err)
-		}
-	}
-}
-
 // ExampleKey_SignPayJSON demonstrates signing a JSON payload with Key.SignPayJSON.
 func ExampleKey_SignPayJSON() {
 	coz, err := GoldenKey.SignPayJSON(json.RawMessage(GoldenPay))
@@ -303,8 +284,7 @@ func ExampleKey_Verify_empty() {
 	// Output: true <nil>
 }
 
-// ExampleKey_unmarshal demonstrates that Consistent generates `tmb` from pub,
-// which unmarshal does not.
+// ExampleKey_unmarshal demonstrates that unmarshal generates `tmb` from pub.
 func ExampleKey_unmarshal() {
 	var GoldenPukNoTmb = json.RawMessage(`{
 		"alg":"ES256",
@@ -315,9 +295,6 @@ func ExampleKey_unmarshal() {
 	czk := new(Key)
 	err := json.Unmarshal(GoldenPukNoTmb, czk)
 	if err != nil {
-		panic(err)
-	}
-	if err := czk.Consistent(); err != nil {
 		panic(err)
 	}
 	fmt.Println(czk)
