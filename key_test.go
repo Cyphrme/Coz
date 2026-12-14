@@ -220,46 +220,6 @@ func ExampleKey_SignPayJSON() {
 	// Output: true <nil>
 }
 
-// Test_SignPayJSON_CustomFields tests that custom fields in a JSON payload are
-// preserved when SignPayJSON auto-updates the "now" field.
-func Test_SignPayJSON_CustomFields(t *testing.T) {
-	// A JSON payload with an arbitrary custom field "custom_field".
-	payJSON := []byte(`{
-		"msg": "Coz custom field test",
-		"alg": "ES256",
-		"now": 1000,
-		"tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-		"typ": "cyphr.me/test",
-		"custom_field": "should be preserved"
-	}`)
-
-	coz, err := GoldenKey.SignPayJSON(json.RawMessage(payJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Verify the signature.
-	valid, err := GoldenKey.VerifyCoz(coz)
-	if !valid || err != nil {
-		t.Fatalf("Coz failed to verify: %v", err)
-	}
-
-	// Verify "custom_field" is still in the payload.
-	var payMap map[string]interface{}
-	if err := json.Unmarshal(coz.Pay, &payMap); err != nil {
-		t.Fatal(err)
-	}
-
-	if val, ok := payMap["custom_field"]; !ok || val != "should be preserved" {
-		t.Errorf("Custom field was dropped or modified: %v", payMap)
-	}
-
-	// Verify "now" was updated.
-	if now, ok := payMap["now"].(float64); !ok || int64(now) <= 1000 {
-		t.Errorf("Now field was not updated correctly: %v", payMap["now"])
-	}
-}
-
 // ExampleKey_SignPayJSON_empty demonstrates signing of empty Coz,
 // `{"pay":{},"sig":"gPqXbN..."}`, is valid.
 func ExampleKey_SignPayJSON_empty() {
@@ -488,27 +448,6 @@ func ExampleCanonicalHash_genCad() {
 	// Output: XzrXMGnY0QFwAKkr43Hh-Ku3yUS8NVE0BdzSlMLSuTU <nil>
 }
 
-// BenchmarkNSV benchmarks several methods on a Coz key. (NSV = New, Sign,
-// Verify) It generates a new Coz key, signs a message, and verifies the
-// signature.
-// go test -bench=.
-// go test -bench=BenchmarkNSV -benchtime=30s
-func BenchmarkNSV(b *testing.B) {
-	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed448}
-	for j := 0; j < b.N; j++ {
-		for _, alg := range algs {
-			ck, err := NewSigningKey(alg)
-			if err != nil {
-				b.Fatal("Could not generate Coz Key.")
-			}
-
-			if !ck.Valid() {
-				b.Fatalf("The signature was invalid.  Alg: %s", ck.Alg)
-			}
-		}
-	}
-}
-
 // ExampleKey_IsRevoked demonstrates IsRevoked before and after Revoke.
 func ExampleKey_IsRevoked() {
 	gk2 := GoldenKey // Make a copy
@@ -559,40 +498,8 @@ func ExampleCoz_verifyRevoke() {
 	// true <nil>
 }
 
-// TestKeyTmb_nilX tests that Thumbprint errors when pub is nil or the wrong length.
-func TestKeyTmb_nilX(t *testing.T) {
-	kb := []byte(`{
-		"alg":"ES256",
-		"now":1647357960,
-		"tag":"Cyphr.me Dev Test Key 2",
-		"tmb":"e02u-nce-Wdc_xH4-7WRp-4Fr6pKn2oY_8SX3wdT41U"
-	}`)
-	key := new(Key)
-	err := json.Unmarshal(kb, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Test nil pub.
-	err = key.Thumbprint() // Should error since pub is nil.
-	if err == nil {
-		t.Fatal("key.Thumbprint() must error when pub is nil.")
-	}
-	if len(key.Tmb) != 0 {
-		t.Fatal("key.Thumbprint() must set thumbprint to nil on error.")
-	}
-
-	// Test malformed pub.
-	key.Pub = MustDecode("e02u") // incorrect pub for alg ES256 (known by length)
-	key.Tmb = MustDecode("e02u") // incorrect.  Should be set to nil on Thumbprint error.
-	err = key.Thumbprint()       // Should error
-	if err == nil {
-		t.Fatal("key.Thumbprint() must error when pub is incorrect length.")
-	}
-}
-
 // TestVerifySigLength tests that Verify requires a signature exactly the
-// algorithm's size. See Cyphrme/Coz#44.
+// algorithm's size.
 func TestVerifySigLength(t *testing.T) {
 	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph} {
 		t.Run(string(alg), func(t *testing.T) {

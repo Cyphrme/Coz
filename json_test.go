@@ -279,8 +279,9 @@ func TestCanonicalRaw(t *testing.T) {
 	}
 }
 
-// TestIssue44: cad is the hash of the compact pay as given.
-func TestIssue44(t *testing.T) {
+// TestCompactPay checks that cad is the hash of the compact pay as given, and
+// that SignPayJSON signs the compact pay.
+func TestCompactPay(t *testing.T) {
 	for _, pay := range []string{
 		`{"alg":"ES256","n":1e2}`,
 		`{"alg":"ES256","n":12345678901234567890}`,

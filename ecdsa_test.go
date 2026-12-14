@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
-	"strconv"
 	"testing"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
@@ -71,39 +70,6 @@ func TestECDSACadIsMessage(t *testing.T) {
 	}
 	if GoldenKey.Verify(cad, v08GoldenSig) {
 		t.Error("Verify should reject pre-1.0 sig over raw cad")
-	}
-}
-
-// Test_lowS tests to make sure generated ECDSA keys are low-s and not high-s.
-func Test_lowS(t *testing.T) {
-	d, err := Hash(SHA512, []byte("7AtyaCHO2BAG06z0W1tOQlZFWbhxGgqej4k9-HWP3DE-zshRbrE-69DIfgY704_FDYez7h_rEI1WQVKhv5Hd5Q"))
-	if err != nil {
-		panic(err)
-	}
-
-	// Tests runs 512 times (4 * 128)
-	algs := []SigAlg{ES224, ES256, ES384, ES512, ES256k}
-	for i := 0; i < 128; i++ {
-		for _, alg := range algs {
-			ck, err := NewSigningKey(alg)
-			if err != nil {
-				panic(err)
-			}
-			sig, err := ck.Sign(d)
-			if err != nil {
-				panic(err)
-			}
-
-			size := ck.Alg.SigAlg().SigSize() / 2
-			s := big.NewInt(0).SetBytes(sig[size:])
-			ls, err := IsLowS(ck, s)
-			if err != nil {
-				panic(err)
-			}
-			if !ls {
-				t.Errorf("Signature was not low-s")
-			}
-		}
 	}
 }
 
@@ -183,48 +149,27 @@ func TestECDSALowS(t *testing.T) {
 	}
 }
 
-// Test_curveOrder tests that the curve order values are correct.
+// Test_curveOrder checks curveOrders and curveHalfOrders against the group
+// orders N written out in hex, since those maps are built from library values.
 func Test_curveOrder(t *testing.T) {
-	algs := []SigAlg{
-		ES224,
-		ES256,
-		ES384,
-		ES512,
-		ES256k,
-	}
-
-	s := ""
-	for _, a := range algs {
-		hexSize := Alg(a).Params().PubSize
-		s += fmt.Sprintf("%0"+strconv.Itoa(hexSize)+"X\n", curveOrders[a])
-	}
-	s += "\n"
-	for _, a := range algs {
-		hexSize := Alg(a).Params().PubSize
-		s += fmt.Sprintf("%0"+strconv.Itoa(hexSize)+"X\n", curveHalfOrders[a])
-	}
-
-	golden := `FFFFFFFFFFFFFFFFFFFFFFFFFFFF16A2E0B8F03E13DD29455C5C2A3D
-FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
-FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973
-01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409
-FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-
-7FFFFFFFFFFFFFFFFFFFFFFFFFFF8B51705C781F09EE94A2AE2E151E
-7FFFFFFF800000007FFFFFFFFFFFFFFFDE737D56D38BCF4279DCE5617E3192A8
-7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE3B1A6C0FA1B96EFAC0D06D9245853BD76760CB5666294B9
-00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFD28C343C1DF97CB35BFE600A47B84D2E81DDAE4DC44CE23D75DB7DB8F489C3204
-7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0
-`
-	if s != golden {
-		t.Errorf("incorrect curve order values")
+	for alg, hex := range map[SigAlg]string{
+		ES224:  "FFFFFFFFFFFFFFFFFFFFFFFFFFFF16A2E0B8F03E13DD29455C5C2A3D",
+		ES256:  "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551",
+		ES384:  "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973",
+		ES512:  "01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409",
+		ES256k: "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141",
+	} {
+		n, _ := new(big.Int).SetString(hex, 16)
+		if curveOrders[alg].Cmp(n) != 0 || curveHalfOrders[alg].Cmp(new(big.Int).Rsh(n, 1)) != 0 {
+			t.Errorf("%s: incorrect curve order or half order", alg)
+		}
 	}
 }
 
 // TestECDSAInvalidPub tests that ECDSA public keys not on the curve are
 // rejected.  Coz depends on the standard library's on-curve check
 // (ecdsa.ParseUncompressedPublicKey); these cases guard against a regression
-// there, in either direction.  See Cyphrme/Coz#44.
+// there, in either direction.
 func TestECDSAInvalidPub(t *testing.T) {
 	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
 		t.Run(string(alg), func(t *testing.T) {

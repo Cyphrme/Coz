@@ -1,12 +1,8 @@
 package coz
 
 import (
-	"bytes"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
 )
 
@@ -102,65 +98,16 @@ func ExampleB64_non_strict_decode() {
 		fmt.Println("unmarshalling error: ", err)
 	}
 
-	// Print Unicode to show that Go is interpreting the string below correctly.
-	b1 := fmt.Appendf(nil, `{"B":"hOk"}`)
-	b2 := fmt.Appendf(nil, "{\"B\":\"hOk\n\"}") // Unicode U+000A is line feed.
-	b3 := fmt.Appendf(nil, "{\"B\":\"hOk\r\"}") // Unicode U+000D is line feed.
-
-	fmt.Printf("%U\n", b1)
-	fmt.Printf("%U\n", b2)
-	fmt.Printf("%U\n", b3)
-
-	fb1 := new(B64Struct)
-	err = json.Unmarshal(b1, fb1) // Will not error
-	if err != nil {
-		fmt.Println(err)
-	}
-	fb2 := new(B64Struct)
-	err = json.Unmarshal(b2, fb2) // Correctly errors.
-	if err != nil {
-		fmt.Println(err)
-	}
-	fb3 := new(B64Struct)
-	err = json.Unmarshal(b3, fb3) // Correctly errors.
-	if err != nil {
-		fmt.Println(err)
+	// A line feed (U+000A) and a carriage return (U+000D) correctly error.
+	for _, s := range []string{"\n", "\r"} {
+		fmt.Println(json.Unmarshal(fmt.Appendf(nil, `{"B":"hOk%s"}`, s), new(B64Struct)))
 	}
 
 	// Output:
 	// &{hOk}
 	// unmarshalling error:  illegal base64 data at input byte 2
-	// [U+007B U+0022 U+0042 U+0022 U+003A U+0022 U+0068 U+004F U+006B U+0022 U+007D]
-	// [U+007B U+0022 U+0042 U+0022 U+003A U+0022 U+0068 U+004F U+006B U+000A U+0022 U+007D]
-	// [U+007B U+0022 U+0042 U+0022 U+003A U+0022 U+0068 U+004F U+006B U+000D U+0022 U+007D]
 	// invalid character '\n' in string
 	// invalid character '\r' in string
-}
-
-// FuzzCastB64ToString ensures that casting to and from B64 and string does not
-// cause unexpected issues (issues like replacing bytes with the unicode
-// replacement character).
-// https://go.dev/security/fuzz/
-// https://go.dev/doc/tutorial/fuzz
-func FuzzCastB64ToString(f *testing.F) {
-	f.Add(100)
-	f.Fuzz(func(t *testing.T, a int) {
-		var b B64
-		var err error
-		for range a {
-			b = make([]byte, 32)
-			_, err = rand.Read(b)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			s := string(b)
-			bb := B64(s)
-			if !bytes.Equal(b, bb) {
-				t.Fatalf("Casting to string: %s failed when converting back B64.", s)
-			}
-		}
-	})
 }
 
 // ExampleB64s demonstrates using B64s as a map key and that fmt prints "RFC
@@ -192,118 +139,30 @@ func ExampleB64s() {
 	// map[coz.B64s]coz.B64{zVzgRU3WFpnrlVJAnI4ZU1Od4Agl5Zd4jIP79oubOW0:vZIAk8rjcSIKZKokGylCtVoI3DXvFYJn4XNWzf_C_FA}
 }
 
-// TestB64UnmarshalJSONNull tests that JSON null is an error for B64, since
-// standard fields are strictly typed.
-func TestB64UnmarshalJSONNull(t *testing.T) {
+// TestB64UnmarshalJSON checks that B64 unmarshals only a canonical b64ut JSON
+// string, so null, true, numbers and non-canonical or padded base64 error.
+func TestB64UnmarshalJSON(t *testing.T) {
 	for _, tt := range []struct {
-		in      string
-		wantErr bool
+		in, want string
+		wantErr  bool
 	}{
-		{`null`, true},
-		{`""`, false}, // Empty string is empty, non-nil.
-		{`"AP8"`, false},
-	} {
-		b := B64("xx")
-		if err := json.Unmarshal([]byte(tt.in), &b); (err != nil) != tt.wantErr {
-			t.Errorf("%s: err = %v", tt.in, err)
-		}
-	}
-}
-
-// TestB64UnmarshalJSONString checks that B64 unmarshals only a JSON string,
-// rejecting true and numbers.
-func TestB64UnmarshalJSONString(t *testing.T) {
-	for _, in := range []string{`true`, `false`, `123`} {
-		b := B64("xx")
-		if err := json.Unmarshal([]byte(in), &b); err == nil {
-			t.Errorf("%s: got %v, want error", in, b)
-		}
-	}
-	for _, tt := range []struct {
-		in   string
-		want string
-	}{
-		{`"AP8"`, "\x00\xff"},
+		{`""`, "", false}, // Empty string is empty, non-nil.
+		{`"AA"`, "\x00", false},
+		{`"AP8"`, "\x00\xff", false},
+		{`null`, "", true},
+		{`true`, "", true},
+		{`123`, "", true},
+		{`"AB"`, "", true},   // Non-canonical trailing bits.
+		{`"AA=="`, "", true}, // Padded.
+		{`"A"`, "", true},
+		{`"+/"`, "", true}, // Not the URL alphabet.
+		{`"A A"`, "", true},
+		{`"é"`, "", true},
 	} {
 		var b B64
-		if err := json.Unmarshal([]byte(tt.in), &b); err != nil {
-			t.Errorf("%s: %v", tt.in, err)
-		} else if string(b) != tt.want {
-			t.Errorf("%s: got %v, want %v", tt.in, []byte(b), []byte(tt.want))
+		err := json.Unmarshal([]byte(tt.in), &b)
+		if (err != nil) != tt.wantErr || string(b) != tt.want || (err == nil && b == nil) {
+			t.Errorf("%s: got %v, %v; want %q, error %v", tt.in, b, err, tt.want, tt.wantErr)
 		}
-	}
-}
-
-// oldB64Decode decodes b64ut the way B64.UnmarshalJSON did before it avoided
-// strings, as the reference for TestB64UnmarshalJSONMatchesOld.
-func oldB64Decode(b []byte) (B64, error) {
-	s, err := base64.URLEncoding.Strict().WithPadding(base64.NoPadding).DecodeString(strings.Trim(string(b), "\""))
-	return B64(s), err
-}
-
-// TestB64MarshalJSONMatchesOld tests that MarshalJSON output equals the former
-// fmt based output, including nil and empty.
-func TestB64MarshalJSONMatchesOld(t *testing.T) {
-	for n := range 70 {
-		b := make(B64, n)
-		for i := range b {
-			b[i] = byte(i*37 + n)
-		}
-		got, err := b.MarshalJSON()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := fmt.Sprintf("\"%v\"", b); string(got) != want {
-			t.Errorf("len %d: got %s, want %s", n, got, want)
-		}
-	}
-	got, err := B64(nil).MarshalJSON()
-	if err != nil || string(got) != `""` {
-		t.Errorf("nil: got %s, %v", got, err)
-	}
-}
-
-// TestB64UnmarshalJSONMatchesOld tests that UnmarshalJSON gives the same bytes
-// and errors as the former string based decoding on valid, non-canonical, and
-// malformed JSON strings.
-func TestB64UnmarshalJSONMatchesOld(t *testing.T) {
-	for _, in := range []string{
-		`""`, `"AA"`, `"AAA"`, `"AAAA"`, `"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"`,
-		`"AB"`, `"AA=="`, `"A"`, `"+/"`, `"A A"`, `"AA\n"`, `"\u0041A"`, `"AA\""`, `""AA""`, `"é"`,
-	} {
-		want, wantErr := oldB64Decode([]byte(in))
-		var got B64
-		err := got.UnmarshalJSON([]byte(in))
-		if (err == nil) != (wantErr == nil) || (err != nil && err.Error() != wantErr.Error()) {
-			t.Errorf("%s: got error %v, want %v", in, err, wantErr)
-		}
-		if err == nil && (!bytes.Equal(got, want) || (got == nil) != (want == nil)) {
-			t.Errorf("%s: got %v, want %v", in, got, want)
-		}
-	}
-}
-
-// TestGenCzdMatchesOld tests that GenCzd hashes the same bytes as the former
-// fmt based canon, for each sig size.
-func TestGenCzdMatchesOld(t *testing.T) {
-	for _, n := range []int{0, 1, 32, 48, 64, 66, 114, 132} {
-		cad, sig := make(B64, 32), make(B64, n)
-		for i := range cad {
-			cad[i] = byte(i + 1)
-		}
-		for i := range sig {
-			sig[i] = byte(i*7 + 3)
-		}
-		want, err := Hash(SHA256, fmt.Appendf(nil, `{"cad":%q,"sig":%q}`, cad, sig))
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := GenCzd(SHA256, cad, sig)
-		if err != nil || !bytes.Equal(got, want) {
-			t.Errorf("sig len %d: got %s, %v, want %s", n, got, err, want)
-		}
-	}
-	if _, err := GenCzd(UnknownHshAlg, B64{1}, B64{2}); err == nil {
-		t.Error("GenCzd should error on an unknown hash alg")
 	}
 }

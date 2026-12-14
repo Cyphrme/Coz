@@ -36,17 +36,6 @@ func benchEdKey(b *testing.B) *Key {
 	return k
 }
 
-// BenchmarkCozUnmarshal benchmarks unmarshaling a Coz.
-func BenchmarkCozUnmarshal(b *testing.B) {
-	in := []byte(GoldenCoz)
-	b.ReportAllocs()
-	for b.Loop() {
-		if err := json.Unmarshal(in, new(Coz)); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
 // BenchmarkPayUnmarshal benchmarks unmarshaling a Pay.
 func BenchmarkPayUnmarshal(b *testing.B) {
 	for _, p := range benchPays {
@@ -58,110 +47,6 @@ func BenchmarkPayUnmarshal(b *testing.B) {
 				}
 			}
 		})
-	}
-}
-
-// BenchmarkKeyUnmarshal benchmarks unmarshaling a public Key.
-func BenchmarkKeyUnmarshal(b *testing.B) {
-	// Public key only, so that Consistent does not sign and verify.
-	in := []byte(`{"alg":"ES256","tag":"Zami's Majuscule Key.","now":1623132000,"pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`)
-	b.ReportAllocs()
-	for b.Loop() {
-		if err := json.Unmarshal(in, new(Key)); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-// BenchmarkMeta benchmarks Coz.Meta.
-func BenchmarkMeta(b *testing.B) {
-	sig := MustDecode(GoldenSig)
-	for _, p := range benchPays {
-		b.Run(p.name, func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				cz := &Coz{Pay: p.in, Sig: sig}
-				if err := cz.Meta(); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}
-
-// BenchmarkCanonical benchmarks Canonical.
-func BenchmarkCanonical(b *testing.B) {
-	canon := []string{"alg", "now", "tmb", "typ", "msg"}
-	for _, p := range benchPays {
-		b.Run(p.name+"/compact", func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				if _, err := Canonical(p.in, nil); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-		b.Run(p.name+"/canon", func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				if _, err := Canonical(p.in, canon); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}
-
-// BenchmarkCanon benchmarks Canon.
-func BenchmarkCanon(b *testing.B) {
-	for _, p := range benchPays {
-		b.Run(p.name, func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				if _, err := Canon(p.in); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}
-
-// BenchmarkThumbprint benchmarks Thumbprint.
-func BenchmarkThumbprint(b *testing.B) {
-	k := GoldenKey
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := Thumbprint(&k); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-// BenchmarkMarshalPay benchmarks marshaling a Pay.
-func BenchmarkMarshalPay(b *testing.B) {
-	p := new(Pay)
-	if err := json.Unmarshal([]byte(GoldenPay), p); err != nil {
-		b.Fatal(err)
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := Marshal(p); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-// BenchmarkMarshalCoz benchmarks marshaling a Coz.
-func BenchmarkMarshalCoz(b *testing.B) {
-	cz := new(Coz)
-	if err := json.Unmarshal([]byte(GoldenCoz), cz); err != nil {
-		b.Fatal(err)
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := Marshal(cz); err != nil {
-			b.Fatal(err)
-		}
 	}
 }
 
@@ -214,36 +99,20 @@ func BenchmarkVerifyCoz(b *testing.B) {
 	})
 }
 
-// BenchmarkB64 benchmarks B64 JSON marshaling and unmarshaling of a signature.
-func BenchmarkB64(b *testing.B) {
-	sig := MustDecode(GoldenSig)
-	in := []byte(`"` + sig.String() + `"`)
-	b.Run("marshal", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if _, err := sig.MarshalJSON(); err != nil {
-				b.Fatal(err)
+// BenchmarkNSV benchmarks generating a new key (New), signing (Sign) and
+// verifying (Verify) for each signing alg.
+func BenchmarkNSV(b *testing.B) {
+	for _, alg := range SigAlgs[1:] { // Skip UnknownSigAlg.
+		b.Run(string(alg), func(b *testing.B) {
+			for b.Loop() {
+				k, err := NewSigningKey(alg)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if !k.Valid() {
+					b.Fatal("key is not valid")
+				}
 			}
-		}
-	})
-	b.Run("unmarshal", func(b *testing.B) {
-		b.ReportAllocs()
-		var t B64
-		for b.Loop() {
-			if err := t.UnmarshalJSON(in); err != nil {
-				b.Fatal(err)
-			}
-		}
-	})
-}
-
-// BenchmarkGenCzd benchmarks GenCzd.
-func BenchmarkGenCzd(b *testing.B) {
-	cad, sig := MustDecode(GoldenCad), MustDecode(GoldenSig)
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := GenCzd(SHA256, cad, sig); err != nil {
-			b.Fatal(err)
-		}
+		})
 	}
 }

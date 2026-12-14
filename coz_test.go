@@ -692,20 +692,6 @@ func ExampleMarshal_jsonRawMessage() {
 	// {"obj":null}
 }
 
-// Example_checkJSON demonstrates that checkJSON returns the top-level names.
-func Example_checkJSON() {
-
-	data := `{"a": "x", "b":"y", "c": {"z": 1, "zz": 2}}`
-	keys, err := checkJSON([]byte(data))
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(keys)
-
-	// Output:
-	// [a b c]
-}
-
 // Test_checkJSON tests checkJSON on valid JSON and on duplicate names.
 func Test_checkJSON(t *testing.T) {
 	// Happy path; no duplicate.  Should not error.
@@ -766,115 +752,8 @@ func Example_rvk_max_size() {
 	// <nil>
 }
 
-// Example_now_rvk_correct_incorrect demonstrates expectations for values that are non-integer, negative, too
-// large, and normal values for `rvk` and `now`.  Because this is so critical,
-// tests are exhaustive for every condition for both `now` and `rvk`.
-func Example_now_rvk_correct_incorrect() {
-	p := &Pay{}
-
-	// Try 2^53 - 1 as type string which must error since `rvk`/`now` is of type integer. (Errors.)
-	err := json.Unmarshal([]byte(`{"rvk":"9007199254740991"}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	err = json.Unmarshal([]byte(`{"now":"9007199254740991"}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	// 2^53 which is too big.
-	err = json.Unmarshal([]byte(`{"rvk":9007199254740992}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	err = json.Unmarshal([]byte(`{"now":9007199254740992}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	//  Negative 2^53 + 1 must error as rvk must be positive. (Errors.)
-	err = json.Unmarshal([]byte(`{"rvk":-9007199254740991}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	err = json.Unmarshal([]byte(`{"now":-9007199254740991}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	//  Negative 1 must error as rvk must be positive. (Errors.)
-	err = json.Unmarshal([]byte(`{"rvk":-1}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	err = json.Unmarshal([]byte(`{"now":-1}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-
-	// Finally, 2^53 - 1 as an integer, the largest valid rvk value, which is
-	// okay. (Passes)
-	err = json.Unmarshal([]byte(`{"rvk":9007199254740991}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(p)
-
-	err = json.Unmarshal([]byte(`{"now":9007199254740991}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(p)
-
-	// 0 is okay.  Not revoked. Go omits zero value for JSON. (Passes)
-	err = json.Unmarshal([]byte(`{"rvk":0}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(p)
-
-	err = json.Unmarshal([]byte(`{"now":0}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(p)
-
-	// 1 is okay. Revoked. (Passes)
-	err = json.Unmarshal([]byte(`{"rvk":1}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(p)
-
-	err = json.Unmarshal([]byte(`{"now":1}`), p)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(p)
-
-	// Output:
-	// coz.Timestamp.UnmarshalJSON: json: cannot unmarshal string into Go value of type int64
-	// coz.Timestamp.UnmarshalJSON: json: cannot unmarshal string into Go value of type int64
-	// coz.Timestamp: value given 9007199254740992 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// coz.Timestamp: value given 9007199254740992 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// coz.Timestamp: value given -9007199254740991 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// coz.Timestamp: value given -9007199254740991 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// coz.Timestamp: value given -1 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// coz.Timestamp: value given -1 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// {"rvk":9007199254740991}
-	// {"now":9007199254740991}
-	// {}
-	// {}
-	// {"rvk":1}
-	// {"now":1}
-}
-
 // ExampleTimestamp_marshal tests JSON.Marshaler.  This is not exhaustive as
-// Example_now_rvk_correct_incorrect is assumed to be exhaustive.
+// TestTimestampJSON is assumed to be exhaustive.
 func ExampleTimestamp_marshal() {
 	// Max safe value (passes)
 	p := Pay{
@@ -910,42 +789,25 @@ func ExampleTimestamp_marshal() {
 	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given -1 is invalid. Must be between 0 and 9007199254740991 inclusive
 }
 
-// TestTimestampNegative checks that negative JSON numbers, including "-0", are
-// rejected for `now` and `rvk`, while "0" stays valid.
-func TestTimestampNegative(t *testing.T) {
+// TestTimestampJSON checks that `now` and `rvk` accept only integers from 0
+// to 2^53 - 1: not null, a string, a negative number (including "-0") or a
+// number above the max. It is exhaustive for Timestamp unmarshal.
+func TestTimestampJSON(t *testing.T) {
 	for _, c := range []struct {
 		in      string
 		wantErr bool
 	}{
+		{"0", false},
+		{"1", false},
+		{"9007199254740991", false},
 		{"-0", true},
 		{" -0 ", true},
-		{"0", false},
 		{"-1", true},
 		{"-9007199254740991", true},
-	} {
-		var ts Timestamp
-		if err := ts.UnmarshalJSON([]byte(c.in)); (err != nil) != c.wantErr {
-			t.Errorf("Timestamp %q: err = %v", c.in, err)
-		}
-		for _, in := range []string{`{"alg":"ES256","now":` + c.in + `}`, `{"alg":"ES256","rvk":` + c.in + `}`} {
-			var p Pay
-			if err := p.UnmarshalJSON([]byte(in)); (err != nil) != c.wantErr {
-				t.Errorf("Pay %s: err = %v", in, err)
-			}
-		}
-	}
-}
-
-// TestTimestampNull checks that JSON null is rejected for `now` and `rvk`,
-// while "0" stays valid.
-func TestTimestampNull(t *testing.T) {
-	for _, c := range []struct {
-		in      string
-		wantErr bool
-	}{
+		{"9007199254740992", true},
+		{`"9007199254740991"`, true},
 		{"null", true},
 		{" null ", true},
-		{"0", false},
 		{`"null"`, true},
 	} {
 		var ts Timestamp
