@@ -41,7 +41,9 @@ encoded as [RFC 4648 base 64 URI canonical with padding truncated][RFC4648]
 (b64ut). JSON components are serialized into UTF-8 for signing, verification,
 and hashing. All JSON fields must be unique, and unmarshalling JSON with
 duplicate fields must result in an error. All timestamp values should be UTC
-Unix time. Standard fields are typed and wrong types error.
+Unix time. Standard fields are typed and wrong types error. `alg` and every
+entropic value (`sig`, `cad`, `czd`, `tmb`, `dig`, `pub`, `prv`) must not be
+empty, and any other field may be.
 
 #### Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)
@@ -724,34 +726,35 @@ the example key "U5XUZots".
 
 #### Standard Field Values
 What each standard field does when it is empty (`""`, `{}`, or `[]`),
-missing, the wrong JSON type, or `null`. "ok" means accepted, "absent" means
-read as if missing, and "invalid" means Verify returns false.
+missing, the wrong JSON type, or `null`. "ok" means accepted and "invalid" means
+Verify returns false.
 
 | Field     | empty   | missing | wrong type | null   |
 | --------- | ------- | ------- | ---------- | ------ |
+| `coz`     | ok      | n/a     | error      | error  |
 | `pay`     | ok      | error   | error      | error  |
-| `key`     | error   | ok      | error      | absent |
-| `can`     | ok      | ok      | error      | absent |
+| `key`     | ok      | ok      | error      | error  |
+| `can`     | ok      | ok      | error      | error  |
 | `cad`     | error   | ok      | error      | error  |
-| `sig`     | invalid | invalid | error      | error  |
+| `sig`     | error   | invalid | error      | error  |
 | `czd`     | error   | ok      | error      | error  |
 | `pay.alg` | error   | ok      | error      | error  |
-| `pay.now` | n/a     | ok      | error      | error  |
+| `pay.now` | error   | ok      | error      | error  |
 | `pay.tmb` | error   | ok      | error      | error  |
 | `pay.typ` | ok      | ok      | error      | error  |
-| `pay.rvk` | n/a     | ok      | error      | error  |
+| `pay.rvk` | error   | ok      | error      | error  |
 | `pay.msg` | ok      | ok      | error      | error  |
 | `pay.dig` | error   | ok      | error      | error  |
-| `key.alg` | error   | error   | error      | error  |
+| `key.alg` | error   | ok      | error      | error  |
 | `key.pub` | error   | ok      | error      | error  |
-| `key.prv` | absent  | ok      | error      | error  |
-| `key.tmb` | absent  | ok      | error      | error  |
+| `key.prv` | error   | ok      | error      | error  |
+| `key.tmb` | error   | ok      | error      | error  |
 | `key.tag` | ok      | ok      | error      | error  |
+| `key.rvk` | error   | ok      | error      | error  |
 
-A `null` `key` or `can` reads as absent, unlike other standard fields, but a
-`null` element of `can` errors. `pay.now` and `pay.rvk` are integers from 0 to
-2^53 - 1. A missing or empty `sig` makes Verify false, while Meta succeeds. A
-`cad` or `czd` that does not match makes Verify error.
+`pay.now` and `pay.rvk` are integers from 0 to
+2^53 - 1. A missing `sig` makes Verify false, while Meta succeeds. A `cad` or
+`czd` that does not match makes Verify error.
 [test/vectors.json](test/vectors.json) has the exact cases.
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding

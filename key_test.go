@@ -403,10 +403,10 @@ func ExampleNewSigningKey_bad() {
 	// Output: <nil> NewKey: unsupported alg "SHA-256"
 }
 
-// ExampleKey_Correct demonstrates the expectations from Correct() when
-// different key fields appear.  Note that some calls to Correct() pass on
+// ExampleKey_Consistent demonstrates the expectations from Consistent() when
+// different key fields appear.  Note that some calls to Consistent() pass on
 // _invalid_ keys depending on given fields.
-func ExampleKey_Correct() {
+func ExampleKey_Consistent() {
 	// helper print function
 	tf := func(err ...error) {
 		for i, e := range err {
@@ -436,34 +436,34 @@ func ExampleKey_Correct() {
 		gk2 := k // Make a copy
 
 		// Key with with [alg,d,tmb,x]
-		p1 := gk2.Correct()
+		p1 := gk2.Consistent()
 
 		// A key with [alg,tmb,d]
 		gk2 = k
 		gk2.Pub = []byte{}
-		p2 := gk2.Correct()
+		p2 := gk2.Consistent()
 
 		// Key with [alg,d].
 		gk2 = k
 		gk2.Pub = []byte{}
 		gk2.Tmb = []byte{}
-		p3 := gk2.Correct()
+		p3 := gk2.Consistent()
 
 		// A key with [alg,pub,prv].
 		gk2 = k
 		gk2.Tmb = []byte{}
-		p4 := gk2.Correct()
+		p4 := gk2.Consistent()
 
 		// A key with [alg,pub,tmb]
 		gk2 = k
 		gk2.Prv = []byte{}
-		p5 := gk2.Correct()
+		p5 := gk2.Consistent()
 
 		// Key with [alg,tmb]
 		gk2 = k
 		gk2.Prv = []byte{}
 		gk2.Pub = []byte{}
-		p6 := gk2.Correct()
+		p6 := gk2.Consistent()
 
 		tf(p1, p2, p3, p4, p5, p6)
 		fmt.Printf("\n")
@@ -736,7 +736,7 @@ func TestThumbprintErrors(t *testing.T) {
 }
 
 // TestVerifyCozHandBuiltKeyTmb tests VerifyCoz on keys built by hand, which skip
-// Correct, for every alg.  A is the signer and V is another key.
+// Consistent, for every alg.  A is the signer and V is another key.
 func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 	for _, alg := range SigAlgs[1:] { // Skip UnknownSigAlg.
 		t.Run(string(alg), func(t *testing.T) {
