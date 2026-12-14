@@ -62,7 +62,8 @@ Coz.
   \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
   \([4]R = [4]([s]B - [k]A)\).
 - `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the message. It is verified per
-  RFC 8032 (cofactorless).
+  RFC 8032 (cofactorless). Go's `crypto/ed25519` verifies Ed25519ph this
+  way, and ZIP-215 libraries cover only pure `Ed25519`.
 - `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message.
 - `Ed448ph` is RFC 8032 Ed448ph with an empty context; `cad` is the message.
   It is verified like `Ed448`.
