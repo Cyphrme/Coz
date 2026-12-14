@@ -179,6 +179,15 @@ func TestECDSALowS(t *testing.T) {
 			if ok, err := k.VerifyCoz(cz); !ok || err != nil {
 				t.Fatalf("repaired coz: %t, %v", ok, err)
 			}
+
+			// Bad signatures error instead of panicking or passing.
+			bad := bytes.Clone(lowSig)
+			bad[0] ^= 1
+			for name, sig := range map[string]B64{"nil": nil, "short": lowSig[:size], "long": append(bytes.Clone(lowSig), 0), "invalid": bad} {
+				if err := ECDSAToLowSSig(k, &Coz{Pay: cz.Pay, Sig: sig}); err == nil {
+					t.Errorf("%s: ECDSAToLowSSig should error", name)
+				}
+			}
 		})
 	}
 }

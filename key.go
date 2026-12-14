@@ -688,12 +688,16 @@ func ToLowS(c *Key, s *big.Int) error {
 
 // ECDSAToLowSSig generates low-S signature from existing ecdsa signatures (high
 // or low-S).  This is useful for migrating signatures from non-Coz systems
-// that may have high S signatures. See Coz docs on low-S.
+// that may have high S signatures. It errors if the signature has the wrong
+// length or does not verify. See Coz docs on low-S.
 func ECDSAToLowSSig(c *Key, coz *Coz) (err error) {
 	if c.Alg.Genus() != ECDSA {
 		return nil
 	}
 	size := c.Alg.SigAlg().SigSize() / 2
+	if len(coz.Sig) != 2*size {
+		return fmt.Errorf("ECDSAToLowSSig: incorrect sig length for alg %q; expected %d, given %d", c.Alg, 2*size, len(coz.Sig))
+	}
 	r := big.NewInt(0).SetBytes(coz.Sig[:size])
 	s := big.NewInt(0).SetBytes(coz.Sig[size:])
 
@@ -706,9 +710,11 @@ func ECDSAToLowSSig(c *Key, coz *Coz) (err error) {
 
 	// Make sure the possible mutation of the signature is valid.
 	valid, err := c.VerifyCoz(coz)
-	if !valid {
+	if err != nil {
 		return err
 	}
-
+	if !valid {
+		return errors.New("ECDSAToLowSSig: signature does not verify")
+	}
 	return nil
 }
