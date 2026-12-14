@@ -149,37 +149,17 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 // "cad":"" errors, while no cad is fine. See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
-	err := json.Unmarshal(b, cz2, stringOnly)
+	err := json.Unmarshal(b, cz2, cozOptions)
 	if err != nil {
 		return jsonErr(err)
 	}
 	if string(cz2.Pay) == "null" {
 		return errors.New("Coz.UnmarshalJSON: pay must not be null")
 	}
-	// key and can are raw, since json/v2 reads their null as nil, like missing.
-	if string(cz2.Key) == "null" {
-		return errors.New("Coz.UnmarshalJSON: key must not be null")
-	}
-	if string(cz2.Can) == "null" {
-		return errors.New("Coz.UnmarshalJSON: can must not be null")
-	}
-	var key *Key
-	if cz2.Key != nil {
-		key = new(Key)
-		if err := json.Unmarshal(cz2.Key, key); err != nil {
-			return jsonErr(err)
-		}
-	}
-	var can []string
-	if cz2.Can != nil {
-		if err := json.Unmarshal(cz2.Can, &can, stringOnly); err != nil {
-			return jsonErr(err)
-		}
-	}
 	if emptyB64(cz2.Cad, cz2.Sig, cz2.Czd) {
 		return errors.New("Coz.UnmarshalJSON: cad, sig, and czd must not be empty")
 	}
-	*cz = Coz{Pay: cz2.Pay, Key: key, Can: can, Cad: cz2.Cad, Sig: cz2.Sig, Czd: cz2.Czd}
+	*cz = *(*Coz)(cz2)
 	return nil
 }
 
@@ -669,6 +649,39 @@ func jsonErr(err error) error {
 // are typed.
 var stringOnly = json.WithUnmarshalers(stringFunc)
 
+// cozOptions is stringOnly plus unmarshalers that error on a null key or can,
+// which json/v2 otherwise reads as nil, like missing.
+var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
+	json.UnmarshalFromFunc(unmarshalKey),
+	json.UnmarshalFromFunc(unmarshalCan)))
+
+// unmarshalKey unmarshals key, erroring on null, which json/v2 otherwise reads
+// as nil, like missing.
+func unmarshalKey(d *jsontext.Decoder, key **Key) error {
+	if d.PeekKind() == 'n' {
+		return errors.New("Coz.UnmarshalJSON: key must not be null")
+	}
+	v, err := d.ReadValue()
+	if err != nil {
+		return err
+	}
+	*key = new(Key) // Key.UnmarshalJSON runs Consistent when alg is present.
+	return (*key).UnmarshalJSON(v)
+}
+
+// unmarshalCan unmarshals can, erroring on null, which json/v2 otherwise reads
+// as nil, like missing.
+func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
+	if d.PeekKind() == 'n' {
+		return errors.New("Coz.UnmarshalJSON: can must not be null")
+	}
+	v, err := d.ReadValue()
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(v, can, stringOnly) // stringOnly rejects null elements.
+}
+
 // stringFunc unmarshals a string, erroring on null or a non-string.
 var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) error {
 	if d.PeekKind() != '"' {
@@ -704,18 +717,9 @@ func emptyB64(bs ...B64) bool {
 	return false
 }
 
-// coz2 keeps key and can raw so UnmarshalJSON can tell null from missing.
-type coz2 struct {
-	Pay jsontext.Value `json:"pay,omitempty"`
-	Key jsontext.Value `json:"key"`
-	Can jsontext.Value `json:"can"`
-	Cad B64            `json:"cad,omitempty"`
-	Sig B64            `json:"sig,omitempty"`
-	Czd B64            `json:"czd,omitempty"`
-}
-
-// Helper types without Pay's and Key's (un)marshal methods.
+// Helper types without Coz's, Pay's, and Key's (un)marshal methods.
 type (
+	coz2 Coz // Break infinite unmarshal loop
 	pay2 Pay // Break infinite (un)marshal loop
 	key2 Key // Break infinite unmarshal loop
 )
