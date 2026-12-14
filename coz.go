@@ -763,7 +763,7 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 	if err := t.Valid(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(int64(t))
+	return strconv.AppendInt(nil, int64(t), 10), nil
 }
 
 // UnmarshalJSON implements [json.Unmarshaler] with range validation.
@@ -773,9 +773,13 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 		return errorf(ErrTimestamp, "coz.Timestamp: null is invalid")
 	}
 
-	var i int64
-	if err := jsonv1.Unmarshal(data, &i); err != nil { // v1 for stable error text
-		return errorf(ErrTimestamp, "coz.Timestamp.UnmarshalJSON: %w", err)
+	i, ok := parseInt(data)
+	if !ok { // Not a plain integer, so v1 gives the error text.
+		var v int64 // Declared here so only this slow path allocates.
+		if err := jsonv1.Unmarshal(data, &v); err != nil {
+			return errorf(ErrTimestamp, "coz.Timestamp.UnmarshalJSON: %w", err)
+		}
+		i = v
 	}
 
 	// "-0" decodes to 0, so it was silently accepted. It is a non-canonical
@@ -793,6 +797,22 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	}
 	*t = tmp
 	return nil
+}
+
+// parseInt parses data if it is an int64 in canonical JSON spelling, which is
+// the common case and much faster than [jsonv1.Unmarshal]. Anything else, such
+// as "-0" or "1e2", is for the caller to handle.
+func parseInt(data []byte) (i int64, ok bool) {
+	i, err := strconv.ParseInt(string(data), 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	// Reject spellings that ParseInt accepts but JSON does not, like "+1".
+	var buf [20]byte // Longest int64 is 20 bytes.
+	if string(strconv.AppendInt(buf[:0], i, 10)) != string(data) {
+		return 0, false
+	}
+	return i, true
 }
 
 // String implements [fmt.Stringer] so it prints the number cleanly, without needing casts.
