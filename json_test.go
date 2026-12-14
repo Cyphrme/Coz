@@ -356,4 +356,10 @@ func TestMissingPay(t *testing.T) {
 	if _, err := GoldenKey.VerifyCoz(cz); err == nil || err.Error() != "Coz: missing pay" {
 		t.Errorf("VerifyCoz: want %q, got %v", "Coz: missing pay", err)
 	}
+	// A nil Pay errors instead of panicking.
+	for name, sign := range map[string]func(*Pay) (*Coz, error){"SignPay": GoldenKey.SignPay, "SignPayRaw": GoldenKey.SignPayRaw} {
+		if _, err := sign(nil); err == nil || err.Error() != "Coz: missing pay" {
+			t.Errorf("%s(nil): want %q, got %v", name, "Coz: missing pay", err)
+		}
+	}
 }
