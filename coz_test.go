@@ -1143,9 +1143,6 @@ func TestErrorsJSON(t *testing.T) {
 
 // TestVectors checks Go against test/vectors.json, the cases shared by every
 // Coz implementation. With -update, it rewrites the outcomes from Go's results.
-// The Ed25519 and Ed25519ph cases are the ZIP-215 edges: low-order A and R, S=0
-// and non-canonical A and R verify, while S=L, which only the S < L check
-// rejects, does not.
 func TestVectors(t *testing.T) {
 	b, err := os.ReadFile("test/vectors.json")
 	if err != nil {
