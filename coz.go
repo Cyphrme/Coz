@@ -71,9 +71,8 @@ func (cz Coz) String() string {
 
 // Meta calculates [can, cad, czd] and sets Coz.Parsed
 // ["alg","now","tmb","typ"] from Pay. Coz.Pay and Coz.Pay.Alg must be set.
-// If Coz.Sig is not set, czd is not calculated.  Meta resets Parsed ("alg","now","tmb","typ") to zero before
-// populating Parsed from Pay. If needing to use for contextual cozies, use
-// "MetaWithAlg".
+// If Coz.Sig is not set, czd is not calculated. Meta resets Parsed to zero
+// before populating it from Pay. For contextual cozies, use "MetaWithAlg".
 //
 // Meta does no cryptographic verification.
 func (cz *Coz) Meta() (err error) {
@@ -424,11 +423,6 @@ func decodeString[T ~string](d *jsontext.Decoder, s *T) error {
 //
 // For ECDSA, Coz's `x` and `sig` is left padded concatenation of X || Y and R
 // || S respectively.
-//
-// Note: ES512's signature size is 132 bytes (and not 128, 131, or 130.25),
-// because R and S are each respectively rounded up and padded to 528 and for a
-// total signature size of 1056 bits.
-// See https://datatracker.ietf.org/doc/html/rfc4754#section-7
 func PadInts(r, s *big.Int, size int) (out B64) {
 	if !(size%2 == 0) {
 		panic("size must be even.")
@@ -724,23 +718,14 @@ type (
 	key2 Key // Break infinite unmarshal loop
 )
 
-// Timestamp is positive UTC Unix time in seconds with a max value of 2^53 - 1.
-// This ensures safe round-trip representation in environments like JavaScript
-// that use IEEE 754 double-precision floats for numbers couldn't just be like
-// Unix and use int64.
+// Timestamp is positive UTC Unix time in seconds with a max value of 2^53 - 1,
+// so it round trips in environments like JavaScript, whose numbers are IEEE 754
+// doubles.
 //
-// Timestamp is exported for external libraries. Go's [time.Time] is overqualified
-// for Coz's use, and type int64 isn't specific to "positive UTC Unix Timestamp
-// with max value 2^53 -1".  (Also note that int64 is signed, not just positive.)
-//
-// This library assumes that the [json.Unmarshaler] interface is extended by this
-// library, for Timestamp and Pay, and will error on timestamps that do not meet
-// the specification requirements, so no error is needed specifically on this
-// type.
-//
-// To keep the ability to detect negative inputs early, instead of wrapping
-// around to huge positive numbers, for validation purposes, signed int64 +
-// explicit t < 0 check is safer and clearer than uint64.
+// Timestamp is exported for external libraries. Go's [time.Time] is more than
+// Coz needs, and int64 does not say "positive, max 2^53 - 1". Timestamp is
+// signed so that a negative input errors instead of wrapping to a huge
+// positive number, as uint64 would.
 type Timestamp int64
 
 // Now returns the current Unix time as a Timestamp.

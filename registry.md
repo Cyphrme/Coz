@@ -40,6 +40,10 @@ This registry defines the normative parameters for each `alg` in Coz.
   both permit arbitrary output length.
 - `SigSize` is exact for canonicalization. ECDSA `sig` is `r || s`, with each
   integer left-padded to the curve's byte size. Other lengths are invalid.
+- ECDSA `pub` is `X || Y` (uncompressed, without the 0x04 prefix) and `prv` is
+  the scalar d, each left-padded to the curve's byte size.
+- ES512's curve size rounds P-521's 521 bits up to 66 bytes, so `sig` is 132
+  bytes. See [RFC 4754](https://datatracker.ietf.org/doc/html/rfc4754#section-7).
 
 ## Verification Requirements
 External algorithm specifications sometimes leave verification criteria

@@ -147,12 +147,12 @@ var SigAlgs = []SigAlg{
 	Ed448ph,
 }
 
-// Encryption algs.
+// EncAlgs lists the encryption algs.
 var EncAlgs = []EncAlg{
 	UnknownEncAlg,
 }
 
-// Hash algs.
+// HshAlgs lists the hash algs.
 var HshAlgs = []HshAlg{
 	UnknownHshAlg,
 	SHA224,
@@ -442,7 +442,8 @@ func (s SigAlg) SigSize() int {
 		return 114
 	case ES512:
 		// Curve P-521 uses 521 bits. This is then padded up the the nearest
-		// byte (528) for R and S. 132 = (528*2)/8
+		// byte (528) for R and S. 132 = (528*2)/8, not 128, 131, or 130.25.
+		// See https://datatracker.ietf.org/doc/html/rfc4754#section-7
 		return 132
 	}
 }
@@ -492,13 +493,8 @@ func (h *HshAlg) goHash() hash.Hash {
 	}
 }
 
-// Size returns the digest size in bytes of HshAlg.
-//
-// For SHAKE128 and SHAKE256, this function returns the static sizes, 32 and 64
-// respectively, although the algorithm permits any larger arbitrary output
-// size. SHAKE128 has 128 bits of pre-collision resistance and a capacity of
-// 256, although it has arbitrary output size. SHAKE256 has 256 bits of
-// pre-collision resistance and a capacity of 512, although it has arbitrary
+// Size returns the digest size in bytes of HshAlg. SHAKE128 and SHAKE256 return
+// the static sizes 32 and 64, which [Hash] produces, although SHAKE permits any
 // output size.
 func (h HshAlg) Size() int {
 	switch h {
