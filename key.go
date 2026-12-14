@@ -144,10 +144,10 @@ func thumbprint(c *Key) (tmb B64, err error) {
 }
 
 // UnmarshalJSON unmarshals `key`, replacing any previously set fields. Errors
-// on duplicates, invalid UTF-8, and standard fields that are null, incorrectly
-// typed, or empty where Coz requires a value. If `alg` is present, it then
-// runs [Key.Consistent], which checks that the fields agree and sets `tmb`. A key
-// without `alg` is only type checked, so it can be data from elsewhere.
+// on duplicates, invalid UTF-8, and standard fields that are incorrectly typed,
+// or empty where Coz requires a value. If `alg` is present, it then runs
+// [Key.Consistent], which checks that the fields agree and sets `tmb`. A key
+// without `alg` is only type checked.
 func (c *Key) UnmarshalJSON(b []byte) error {
 	czk2 := new(key2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, czk2, keyOptions)
