@@ -195,17 +195,30 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		if c.Alg.SigAlg() == ES256k {
 			return c.signES256k(digest)
 		}
+		// Performance: the hand-built key reuses the stored pub, since
+		// ecdsa.ParseRawPrivateKey recomputes it (ES256 Sign about 37%
+		// slower). See https://github.com/golang/go/issues/70468 (Go 1.24
+		// panics without X and Y) and
+		// https://github.com/Cyphrme/Coz/pull/128
 		curve := c.Alg.Curve().EllipticCurve()
+		var prk *ecdsa.PrivateKey
 		if len(c.Pub) == c.Alg.PubSize() {
-			// ecdsa.Sign rejects a pub that is not on the curve.
-			if _, err := c.parsePubEcdsa(); err != nil {
+			// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
+			// Extract X and Y from existing c.Pub (stored as X||Y concatenation).
+			half := c.Alg.PubSize() / 2
+			prk = &ecdsa.PrivateKey{
+				PublicKey: ecdsa.PublicKey{
+					Curve: curve,
+					X:     new(big.Int).SetBytes(c.Pub[:half]),
+					Y:     new(big.Int).SetBytes(c.Pub[half:]),
+				},
+				D: new(big.Int).SetBytes(c.Prv),
+			}
+		} else {
+			// No pub, so ParseRawPrivateKey computes it from prv.
+			if prk, err = ecdsa.ParseRawPrivateKey(curve, c.Prv); err != nil {
 				return nil, withCode(ErrKey, err)
 			}
-		}
-		// ParseRawPrivateKey computes pub from prv.
-		prk, err := ecdsa.ParseRawPrivateKey(curve, c.Prv)
-		if err != nil {
-			return nil, withCode(ErrKey, err)
 		}
 		r, s, err := ecdsa.Sign(rand.Reader, prk, digest)
 		if err != nil {
