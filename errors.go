@@ -10,31 +10,52 @@ type Code string
 func (c Code) Error() string { return string(c) }
 
 // Error codes. A signature that fails to verify is not an error, so no code
-// covers it.
+// covers it. [CodeMessages] describes each code.
 const (
-	ErrJSON            Code = "JSON"             // Invalid JSON or UTF-8, or trailing data.
-	ErrDuplicate       Code = "DUPLICATE"        // Duplicate JSON name at any depth.
-	ErrNotObject       Code = "NOT_OBJECT"       // A value that must be a JSON object.
-	ErrMissingPay      Code = "MISSING_PAY"      // No pay.
-	ErrType            Code = "TYPE"             // Incorrectly typed field, or invalid b64ut.
-	ErrEmpty           Code = "EMPTY"            // Empty field that must not be empty.
-	ErrTimestamp       Code = "TIMESTAMP"        // now or rvk out of range or not an integer.
-	ErrUnknownAlg      Code = "UNKNOWN_ALG"      // Unknown, unsupported, or absent alg.
-	ErrAlgMismatch     Code = "ALG_MISMATCH"     // Key, pay, or parameter algs differ.
-	ErrTmbMismatch     Code = "TMB_MISMATCH"     // tmb is not the thumbprint of pub.
-	ErrCadMismatch     Code = "CAD_MISMATCH"     // cad is not the digest of pay.
-	ErrCzdMismatch     Code = "CZD_MISMATCH"     // czd is not the digest of cad and sig.
-	ErrKeyInconsistent Code = "KEY_INCONSISTENT" // Key fields disagree, e.g. pub is not prv's.
-	ErrKey             Code = "KEY"              // Missing or malformed key material.
-	ErrRevokeSize      Code = "REVOKE_SIZE"      // Revoke pay larger than RVK_MAX_SIZE.
-	ErrRevoked         Code = "REVOKED"          // ErrRevoked is returned when signing with a revoked key.
+	ErrJSON            Code = "JSON"
+	ErrDuplicate       Code = "DUPLICATE"
+	ErrNotObject       Code = "NOT_OBJECT"
+	ErrMissingPay      Code = "MISSING_PAY"
+	ErrType            Code = "TYPE"
+	ErrEmpty           Code = "EMPTY"
+	ErrTimestamp       Code = "TIMESTAMP"
+	ErrUnknownAlg      Code = "UNKNOWN_ALG"
+	ErrAlgMismatch     Code = "ALG_MISMATCH"
+	ErrTmbMismatch     Code = "TMB_MISMATCH"
+	ErrCadMismatch     Code = "CAD_MISMATCH"
+	ErrCzdMismatch     Code = "CZD_MISMATCH"
+	ErrKeyInconsistent Code = "KEY_INCONSISTENT"
+	ErrKey             Code = "KEY"
+	ErrRevokeSize      Code = "REVOKE_SIZE"
+	ErrRevoked         Code = "REVOKED"
 )
 
-// Codes lists every Code, so other implementations can be checked against it.
+// Codes lists every Code in order. test/errors.json is generated from Codes and
+// [CodeMessages], so other implementations can check their codes.
 var Codes = []Code{
 	ErrJSON, ErrDuplicate, ErrNotObject, ErrMissingPay, ErrType, ErrEmpty,
 	ErrTimestamp, ErrUnknownAlg, ErrAlgMismatch, ErrTmbMismatch, ErrCadMismatch,
 	ErrCzdMismatch, ErrKeyInconsistent, ErrKey, ErrRevokeSize, ErrRevoked,
+}
+
+// CodeMessages describes each Code.
+var CodeMessages = map[Code]string{
+	ErrJSON:            "Invalid JSON or UTF-8, or trailing data.",
+	ErrDuplicate:       "Duplicate JSON name at any depth.",
+	ErrNotObject:       "A value that must be a JSON object.",
+	ErrMissingPay:      "No pay.",
+	ErrType:            "Incorrectly typed field, or invalid b64ut.",
+	ErrEmpty:           "Empty field that must not be empty.",
+	ErrTimestamp:       "now or rvk out of range or not an integer.",
+	ErrUnknownAlg:      "Unknown, unsupported, or absent alg.",
+	ErrAlgMismatch:     "Key, pay, or parameter algs differ.",
+	ErrTmbMismatch:     "tmb is not the thumbprint of pub.",
+	ErrCadMismatch:     "cad is not the digest of pay.",
+	ErrCzdMismatch:     "czd is not the digest of cad and sig.",
+	ErrKeyInconsistent: "Key fields disagree, e.g. pub is not prv's.",
+	ErrKey:             "Missing or malformed key material.",
+	ErrRevokeSize:      "Revoke pay larger than RVK_MAX_SIZE.",
+	ErrRevoked:         "Signing with a revoked key.",
 }
 
 // codeError keeps an error's message and also matches its Code with errors.Is.

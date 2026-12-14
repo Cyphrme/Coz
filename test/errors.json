@@ -1,0 +1,21 @@
+{
+ "comment": "Coz error codes for every implementation. Generated from errors.go by go test -update.",
+ "codes": [
+  {"code":"JSON","message":"Invalid JSON or UTF-8, or trailing data."},
+  {"code":"DUPLICATE","message":"Duplicate JSON name at any depth."},
+  {"code":"NOT_OBJECT","message":"A value that must be a JSON object."},
+  {"code":"MISSING_PAY","message":"No pay."},
+  {"code":"TYPE","message":"Incorrectly typed field, or invalid b64ut."},
+  {"code":"EMPTY","message":"Empty field that must not be empty."},
+  {"code":"TIMESTAMP","message":"now or rvk out of range or not an integer."},
+  {"code":"UNKNOWN_ALG","message":"Unknown, unsupported, or absent alg."},
+  {"code":"ALG_MISMATCH","message":"Key, pay, or parameter algs differ."},
+  {"code":"TMB_MISMATCH","message":"tmb is not the thumbprint of pub."},
+  {"code":"CAD_MISMATCH","message":"cad is not the digest of pay."},
+  {"code":"CZD_MISMATCH","message":"czd is not the digest of cad and sig."},
+  {"code":"KEY_INCONSISTENT","message":"Key fields disagree, e.g. pub is not prv's."},
+  {"code":"KEY","message":"Missing or malformed key material."},
+  {"code":"REVOKE_SIZE","message":"Revoke pay larger than RVK_MAX_SIZE."},
+  {"code":"REVOKED","message":"Signing with a revoked key."}
+ ]
+}

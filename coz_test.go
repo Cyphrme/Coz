@@ -1046,7 +1046,7 @@ func TestMetaParsedCustomFields(t *testing.T) {
 	}
 }
 
-var update = flag.Bool("update", false, "rewrite test/vectors.json from Go's results")
+var update = flag.Bool("update", false, "rewrite test/vectors.json and test/errors.json from Go")
 
 // vecCase is one case in test/vectors.json.
 type vecCase struct {
@@ -1107,6 +1107,33 @@ func errCode(err error) string {
 		}
 	}
 	return ""
+}
+
+// TestErrorsJSON checks test/errors.json, the error codes shared by every Coz
+// implementation, against errors.go. With -update, it rewrites the file.
+func TestErrorsJSON(t *testing.T) {
+	lines := []string{}
+	for _, c := range Codes {
+		if CodeMessages[c] == "" {
+			t.Errorf("%s has no message", c)
+		}
+		line, _ := Marshal(struct {
+			Code    Code   `json:"code"`
+			Message string `json:"message"`
+		}{c, CodeMessages[c]})
+		lines = append(lines, string(line))
+	}
+	out := "{\n \"comment\": \"Coz error codes for every implementation. Generated from errors.go by go test -update.\",\n \"codes\": [\n  " +
+		strings.Join(lines, ",\n  ") + "\n ]\n}\n"
+	if *update {
+		if err := os.WriteFile("test/errors.json", []byte(out), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if b, err := os.ReadFile("test/errors.json"); err != nil || string(b) != out {
+		t.Errorf("test/errors.json is stale; run go test -update: %v", err)
+	}
 }
 
 // TestVectors checks Go against test/vectors.json, the cases shared by every
