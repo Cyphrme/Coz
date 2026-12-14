@@ -301,7 +301,8 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		if _, err = d.ReadToken(); err != nil { // {
 			return nil, jsonErr(err)
 		}
-		names = []string{} // Not nil for objects.
+		// Performance: capacity 8 avoids regrowth for typical pays.
+		names = make([]string, 0, 8) // Not nil for objects.
 		for d.PeekKind() == '"' {
 			t, err := d.ReadToken()
 			if err != nil {
