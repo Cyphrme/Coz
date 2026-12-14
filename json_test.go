@@ -241,6 +241,12 @@ func TestCanonNotObject(t *testing.T) {
 			t.Errorf("Meta with pay %s should error", in)
 		}
 	}
+	// Empty or whitespace input is invalid JSON.
+	for _, in := range []string{``, ` `} {
+		if _, err := Canon([]byte(in)); !errors.Is(err, ErrJSON) {
+			t.Errorf("Canon(%q): want %s, got %v", in, ErrJSON, err)
+		}
+	}
 }
 
 // TestPayMarshalStruct tests Pay with an empty Pay or an empty Struct.
