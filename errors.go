@@ -1,9 +1,16 @@
 package coz
 
-import "fmt"
+import (
+	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"io"
+)
 
 // Code is a Coz error code. Each Code is a sentinel, so callers check errors
-// with errors.Is, e.g. errors.Is(err, coz.ErrMissingPay).
+// with errors.Is, e.g. errors.Is(err, coz.ErrMissingPay). For errors from
+// json.Unmarshal, use [CodeOf].
 type Code string
 
 // Error returns the code, e.g. "MISSING_PAY".
@@ -77,3 +84,24 @@ func errorf(code Code, format string, a ...any) error {
 
 // withCode adds code to err, keeping err's message.
 func withCode(code Code, err error) error { return codeError{code, err} }
+
+// CodeOf returns the Coz [Code] of err, or "" if err is nil or has none.
+// json.Unmarshal checks syntax before calling Coz's UnmarshalJSON, so its
+// syntax errors carry no code; CodeOf maps them, including encoding/json
+// (v1) syntax errors, to [ErrJSON], or to [ErrDuplicate] for duplicate names.
+func CodeOf(err error) Code {
+	var c Code
+	if errors.As(err, &c) {
+		return c
+	}
+	var se *jsontext.SyntacticError
+	if errors.As(err, &se) && errors.Is(se.Err, jsontext.ErrDuplicateName) {
+		return ErrDuplicate
+	}
+	var sy *json.SyntaxError // encoding/json (v1) syntax error.
+	if se != nil || errors.As(err, &sy) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return ErrJSON
+	}
+	return ""
+}
