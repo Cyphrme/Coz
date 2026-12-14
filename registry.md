@@ -62,6 +62,11 @@ Coz.
   [ZIP-215](https://zips.z.cash/zip-0215): use
   \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
   \([4]R = [4]([s]B - [k]A)\).
+- Coz deliberately verifies `Ed25519` and `Ed25519ph` per ZIP-215, not RFC 8032,
+  which rejects non-canonical encodings and leaves the equation open. So
+  conforming verifiers, or single versus batch verification, can disagree.
+  ZIP-215 makes every verifier agree, as in Zebra, Monocypher, and noble;
+  signing is unchanged.
 - `Ed25519ph` is RFC 8032 Ed25519ph with an empty context; `cad` is the
   message. It is verified like `Ed25519`.
 - `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message.
