@@ -437,13 +437,13 @@ The Coz verifier is an in-browser tool for signing and verifying.
 There is also the [Simple Coz
 Verifier][Verifier_simple] that has the minimal
 amount of code needed for a basic Coz application.
-Its [codebase is in the CozJS repo][CozeJSVerifier] and may be locally hosted.
+Its [codebase is in the CozJS repo][CozJSVerifier] and may be locally hosted.
 
 
 ## Current Coz Implementations
 - [Coz Go][Coz] (this repo)
 - [Coz Rust][CozRust] Official Rust implementation.
-- [Coz JS (Javascript)][CozeJS] Official Javascript implementation.
+- [Coz JS (Javascript)][CozJS] Official Javascript implementation.
 - [CozCLI][CozCLI]: command line `coz` using Go Coz. Install with `go install github.com/cyphrme/cozcli/cmd/coz@latest`.
 
 See [`docs/development.md`](docs/development.md) for the development guide.
@@ -468,11 +468,11 @@ Repository structure:
 - [Coz][Coz] Main specification, Go reference implementation, and Go Coz core
   implementation.
 - [CozRust][CozRust] Rust core implementation.
-- [CozJS][CozeJS] Javascript core implementation.
+- [CozJS][CozJS] Javascript core implementation.
 - [CozX][CozX] Coz extended. Additional documents, discussion, and new
   algorithms (Not a code repository).
-- [CozGoX][CozeGoX] Go implementation of extended features.
-- [CozJSX][CozeJSX] Javascript implementation of extended.
+- [CozGoX][CozGoX] Go implementation of extended features.
+- [CozJSX][CozJSX] Javascript implementation of extended.
 - etc...
 
 
@@ -769,7 +769,7 @@ and we're thankful they exist. Coz is influenced by ideas from many others.
 However existing solutions were not meeting our particular needs so we created
 Coz.
 
-See [coz_vs.md][coze_vs] and the [introduction
+See [coz_vs.md][coz_vs] and the [introduction
 presentation](https://docs.google.com/presentation/d/1bVojfkDs7K9hRwjr8zMW-AoHv5yAZjKL9Z3Bicz5Too/edit#slide=id.g1367bc4eb0f_0_6)
 for more.
 
@@ -1061,20 +1061,20 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [GoDoc]: https://pkg.go.dev/github.com/cyphrme/coz
 [CozLogo]: docs/img/coz_logo_zami_white_450x273.png
 [Presentation]: https://docs.google.com/presentation/d/1bVojfkDs7K9hRwjr8zMW-AoHv5yAZjKL9Z3Bicz5Too
-[Verifier]: https://cyphr.me/coze
-[Verifier_simple]: https://cyphr.me/coze_verifier_simple/coze.html
-[CozeJSVerifier]: https://github.com/Cyphrme/Cozejs/tree/master/verifier
-[GithubCozeVerifier]: https://cyphrme.github.io/Cozejs/verifier/coze.html
+[Verifier]: https://cyphr.me/coz
+[Verifier_simple]: https://cyphr.me/coz_verifier_simple/coz.html
+[CozJSVerifier]: https://github.com/Cyphrme/CozJS/tree/master/verifier
+[GithubCozVerifier]: https://cyphrme.github.io/CozJS/verifier/coz.html
 [Coz]: https://github.com/Cyphrme/Coz
 [CozRust]: https://github.com/Cyphrme/coz-rust
 [CozCLI]: https://github.com/Cyphrme/CozCLI
 [CozX]: https://github.com/Cyphrme/CozX
-[CozeGoX]: https://github.com/Cyphrme/CozGoX
-[CozeJS]: https://github.com/Cyphrme/CozeJS
-[CozeJSX]: https://github.com/Cyphrme/CozeJS
+[CozGoX]: https://github.com/Cyphrme/CozGoX
+[CozJS]: https://github.com/Cyphrme/CozJS
+[CozJSX]: https://github.com/Cyphrme/CozJS
 [Normal]: https://github.com/Cyphrme/CozGoX/tree/master/normal
 [checksums]: https://github.com/Cyphrme/CozX/blob/master/proposal/serialization_truncation_checksum_seed_self_describing.md
-[coze_vs]: https://github.com/Cyphrme/CozX/blob/master/coze_vs.md
+[coz_vs]: https://github.com/Cyphrme/CozX/blob/master/coze_vs.md
 [http_headers]: https://github.com/Cyphrme/CozX/blob/master/http_headers.md
 [low_s]: https://github.com/Cyphrme/CozX/blob/master/implemented/malleability_low_s.md
 [base64.md]: https://github.com/Cyphrme/CozX/blob/master/implemented/base64.md
