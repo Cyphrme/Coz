@@ -32,21 +32,43 @@ func ExampleAlg_jsonMarshal() {
 	// {"alg":"ES256"}
 }
 
-// ExampleAlg_Parse demonstrates parsing alg names, including unknown names.
-func ExampleAlg_Parse() {
-	var a Alg
-	for _, alg := range []string{"", "foo", "ES256", "Ed25519ph", "SHA-256", "SHAKE256"} {
-		a.Parse(alg) // Call as method
-		fmt.Println(a)
+// TestAlgParse checks that Alg.Parse returns the alg named by s, ignoring
+// surrounding quotes, and UnknownAlg for a name that is not a known alg.
+func TestAlgParse(t *testing.T) {
+	for _, tt := range []struct{ in, want string }{
+		{"ES224", "ES224"},
+		{"ES256", "ES256"},
+		{`"ES256"`, "ES256"}, // Surrounding quotes are ignored.
+		{"ES384", "ES384"},
+		{"ES512", "ES512"},
+		{"ES256k", "ES256k"},
+		{"Ed25519", "Ed25519"},
+		{"Ed25519ph", "Ed25519ph"},
+		{"Ed448", "Ed448"},
+		{"Ed448ph", "Ed448ph"},
+		{"SHA-224", "SHA-224"},
+		{"SHA-256", "SHA-256"},
+		{"SHA-384", "SHA-384"},
+		{"SHA-512", "SHA-512"},
+		{"SHA3-224", "SHA3-224"},
+		{"SHA3-256", "SHA3-256"},
+		{"SHA3-384", "SHA3-384"},
+		{"SHA3-512", "SHA3-512"},
+		{"SHAKE128", "SHAKE128"},
+		{"SHAKE256", "SHAKE256"},
+		{"UnknownAlg", "UnknownAlg"},
+		{"UnknownSigAlg", "UnknownSigAlg"},
+		{"UnknownEncAlg", "UnknownEncAlg"},
+		{"UnknownHshAlg", "UnknownHshAlg"},
+		{"", "UnknownAlg"},
+		{"foo", "UnknownAlg"},
+	} {
+		var got Alg
+		got.Parse(tt.in)
+		if string(got) != tt.want || string(Parse(tt.in)) != tt.want {
+			t.Errorf("Parse(%q) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
-
-	// Output:
-	// UnknownAlg
-	// UnknownAlg
-	// ES256
-	// Ed25519ph
-	// SHA-256
-	// SHAKE256
 }
 
 // ExampleHshAlg_print demonstrates printing a HshAlg.

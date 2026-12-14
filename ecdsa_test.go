@@ -103,8 +103,12 @@ func TestECDSALowS(t *testing.T) {
 			size := alg.SigSize() / 2
 			r := new(big.Int).SetBytes(sig[:size])
 			s := new(big.Int).SetBytes(sig[size:])
-			if low, err := IsLowS(k, s); err != nil || !low {
-				t.Fatalf("Sign produced high-S: %v", err)
+			// Sign repeatedly, since a raw signature is high-S about half the time.
+			for range 64 {
+				sig, _ := k.Sign(d)
+				if low, err := IsLowS(k, new(big.Int).SetBytes(sig[size:])); err != nil || !low {
+					t.Fatalf("Sign produced high-S: %v", err)
+				}
 			}
 			if !k.Verify(d, sig) {
 				t.Fatal("low-S signature rejected")
