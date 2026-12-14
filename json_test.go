@@ -223,6 +223,9 @@ func TestCanonNotObject(t *testing.T) {
 		if _, err := Canon([]byte(in)); err == nil {
 			t.Errorf("Canon(%s) should error", in)
 		}
+		if _, err := GoldenKey.SignPayJSON([]byte(in)); err == nil {
+			t.Errorf("SignPayJSON(%s) should error", in)
+		}
 		cz := new(Coz)
 		if err := json.Unmarshal([]byte(`{"pay":`+in+`,"sig":"AA"}`), cz); err != nil {
 			continue

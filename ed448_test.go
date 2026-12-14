@@ -379,6 +379,10 @@ func TestEd448NewKey(t *testing.T) {
 	if !k.IsRevoked() {
 		t.Error("key is not revoked")
 	}
+	p := new(Pay)
+	if err := p.UnmarshalJSON(rv.Pay); err != nil || p.Now != p.Rvk || p.Rvk != k.Rvk {
+		t.Errorf("revoke now %d and rvk %d, key rvk %d: %v", p.Now, p.Rvk, k.Rvk, err)
+	}
 }
 
 // TestEd448BadLengths tests that wrong key lengths error or fail instead of
