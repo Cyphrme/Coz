@@ -105,7 +105,7 @@ func ExampleB64_non_strict_decode() {
 
 	// Output:
 	// &{hOk}
-	// unmarshalling error:  illegal base64 data at input byte 2
+	// unmarshalling error:  B64: invalid b64ut: illegal base64 data at input byte 2
 	// invalid character '\n' in string
 	// invalid character '\r' in string
 }
@@ -140,7 +140,8 @@ func ExampleB64s() {
 }
 
 // TestB64UnmarshalJSON checks that B64 unmarshals only a canonical b64ut JSON
-// string, so null, true, numbers and non-canonical or padded base64 error.
+// string, so null, true, numbers and non-canonical or padded base64 error with
+// TYPE.
 func TestB64UnmarshalJSON(t *testing.T) {
 	for _, tt := range []struct {
 		in, want string
@@ -164,5 +165,11 @@ func TestB64UnmarshalJSON(t *testing.T) {
 		if (err != nil) != tt.wantErr || string(b) != tt.want || (err == nil && b == nil) {
 			t.Errorf("%s: got %v, %v; want %q, error %v", tt.in, b, err, tt.want, tt.wantErr)
 		}
+		if tt.wantErr && CodeOf(err) != ErrType { // Every error is a TYPE.
+			t.Errorf("%s: code %q, want %q", tt.in, CodeOf(err), ErrType)
+		}
+	}
+	if _, err := Decode("!!"); CodeOf(err) != ErrType {
+		t.Errorf("Decode(%q): code %q, want %q", "!!", CodeOf(err), ErrType)
 	}
 }

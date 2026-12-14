@@ -32,8 +32,8 @@ func ExampleAlg_jsonMarshal() {
 	// {"alg":"ES256"}
 }
 
-// TestAlgParse checks that Alg.Parse returns the alg named by s, ignoring
-// surrounding quotes, and UnknownAlg for a name that is not a known alg.
+// TestAlgParse checks that Alg.Parse returns the named alg, ignoring quotes.
+// An unknown name gives UnknownAlg, with unknown genus and family.
 func TestAlgParse(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
 		{"ES224", "ES224"},
@@ -67,6 +67,12 @@ func TestAlgParse(t *testing.T) {
 		got.Parse(tt.in)
 		if string(got) != tt.want || string(Parse(tt.in)) != tt.want {
 			t.Errorf("Parse(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+		if tt.want == "UnknownAlg" || tt.want == "UnknownSigAlg" {
+			if got.Genus() != UnknownGenAlg || got.Family() != UnknownFamAlg ||
+				SigAlg(got).Genus() != UnknownGenAlg || SigAlg(got).FamAlg() != UnknownFamAlg {
+				t.Errorf("Parse(%q): genus or family not unknown", tt.in)
+			}
 		}
 	}
 }

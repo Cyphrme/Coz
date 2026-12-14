@@ -350,9 +350,10 @@ func TestUnmarshalErrorTypes(t *testing.T) {
 		{"Pay", func() error { return new(Pay).UnmarshalJSON([]byte(`[]`)) }, "coz.Pay"},
 		{"Key", func() error { return new(Key).UnmarshalJSON([]byte(`[]`)) }, "coz.Key"},
 		{"*Coz field", func() error { return json.Unmarshal([]byte(`{"c":"x"}`), new(outerPtr)) }, "coz.Coz"},
+		{"key now", func() error { return json.Unmarshal([]byte(`{"pay":{},"key":{"now":"x"}}`), new(Coz)) }, "coz.Timestamp"},
 	} {
-		if err := c.f(); err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: want error containing %q, got: %v", c.name, c.want, err)
+		if err := c.f(); err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "**") {
+			t.Errorf("%s: want error containing %q and no pointer type, got: %v", c.name, c.want, err)
 		}
 	}
 }
