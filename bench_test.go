@@ -36,6 +36,17 @@ func benchEdKey(b *testing.B) *Key {
 	return k
 }
 
+// BenchmarkCozUnmarshal benchmarks unmarshaling a Coz.
+func BenchmarkCozUnmarshal(b *testing.B) {
+	in := []byte(GoldenCoz)
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := json.Unmarshal(in, new(Coz)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 // BenchmarkPayUnmarshal benchmarks unmarshaling a Pay.
 func BenchmarkPayUnmarshal(b *testing.B) {
 	for _, p := range benchPays {
@@ -47,6 +58,68 @@ func BenchmarkPayUnmarshal(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// BenchmarkKeyUnmarshal benchmarks unmarshaling a public Key.
+func BenchmarkKeyUnmarshal(b *testing.B) {
+	// Public key only, so that Consistent does not sign and verify.
+	in := []byte(`{"alg":"ES256","tag":"Zami's Majuscule Key.","now":1623132000,"pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`)
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := json.Unmarshal(in, new(Key)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkMeta benchmarks Coz.Meta.
+func BenchmarkMeta(b *testing.B) {
+	sig := MustDecode(GoldenSig)
+	for _, p := range benchPays {
+		b.Run(p.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				cz := &Coz{Pay: p.in, Sig: sig}
+				if err := cz.Meta(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// BenchmarkCanonical benchmarks Canonical.
+func BenchmarkCanonical(b *testing.B) {
+	canon := []string{"alg", "now", "tmb", "typ", "msg"}
+	for _, p := range benchPays {
+		b.Run(p.name+"/compact", func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := Canonical(p.in, nil); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+		b.Run(p.name+"/canon", func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := Canonical(p.in, canon); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// BenchmarkThumbprint benchmarks Thumbprint.
+func BenchmarkThumbprint(b *testing.B) {
+	k := GoldenKey
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := Thumbprint(&k); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
