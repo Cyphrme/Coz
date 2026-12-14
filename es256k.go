@@ -9,16 +9,8 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 )
 
-// ES256k is ECDSA over secp256k1 with SHA-256. Go's standard library has no
-// secp256k1, so this file implements ES256k with dcrd's secp256k1 package.
-//
-// Coz's encodings are the same as the other ECDSA algs: `pub` is X || Y, `prv`
-// is the scalar d, and `sig` is R || S, each left padded to 32 bytes. Like all
-// Coz ECDSA, only low-S signatures are valid.
-//
-// Signing is deterministic (RFC 6979) and always yields a low-S signature.
-
-// secp256k1Order is the order N of secp256k1.
+// secp256k1Order is the order N of secp256k1. Go's standard library has no
+// secp256k1, so ES256k (ECDSA over secp256k1 with SHA-256) uses dcrd's package.
 var secp256k1Order = new(big.Int).Set(secp256k1.S256().Params().N)
 
 // parsePrvES256k parses `prv` as a scalar d, which must be in [1, N-1].
@@ -42,7 +34,9 @@ func parsePubES256k(pub []byte) (*secp256k1.PublicKey, error) {
 	return secp256k1.ParsePubKey(append([]byte{4}, pub...))
 }
 
-// signES256k signs the digest with `prv`. The digest should be SHA-256.
+// signES256k signs the digest with `prv` and returns R || S, each 32 bytes. The
+// digest should be SHA-256. Signing is deterministic (RFC 6979) and always
+// yields a low-S signature.
 func (c *Key) signES256k(digest []byte) (B64, error) {
 	if len(digest) == 0 {
 		return nil, errors.New("ecdsa: hash cannot be empty") // Same as crypto/ecdsa.

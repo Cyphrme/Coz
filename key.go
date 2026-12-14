@@ -106,15 +106,15 @@ func NewSigningKey(alg SigAlg) (c *Key, err error) {
 	return NewKey(SEAlg(alg))
 }
 
-// Thumbprint generates `tmb` which is the digest of canon [alg, pub].  Pub must be
-// set and be a valid length.  On error, tmb is set to nil.
+// Thumbprint sets `tmb` on the key with [Thumbprint]. On error, tmb is set to
+// nil.
 func (c *Key) Thumbprint() (err error) {
 	c.Tmb, err = Thumbprint(c)
 	return err
 }
 
-// Thumbprint generates `tmb` which is the digest of canon [alg, pub].  Pub must be
-// set and be a valid length.  On error, tmb is set to nil.
+// Thumbprint returns `tmb`, the digest of canon [alg, pub]. Pub must be set and
+// be a valid length. On error, tmb is nil.
 func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return nil, fmt.Errorf("Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
@@ -358,9 +358,7 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 // signatures are r || s with each integer left-padded to a fixed width.
 // Other lengths are rejected for canonicalization.
 //
-// Sign() and Verify() do not check if the coz is correct, such as checking
-// pay.alg and pay.tmb matches with Key.  Use SignPay, SignCoz, SignPayJSON,
-// and/or VerifyCoz if needing Coz validation.
+// Like [Key.Sign], Verify does not check the coz. Use [Key.VerifyCoz] for that.
 func (c *Key) Verify(digest, sig B64) (valid bool) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return false
