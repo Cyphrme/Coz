@@ -145,7 +145,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 
 // UnmarshalJSON unmarshals `coz`, replacing any previously set fields.
 // Errors on duplicates, invalid UTF-8, and standard fields that are incorrectly
-// typed, or empty where Coz requires a value. Empty is not omitted:
+// typed. Empty is not omitted:
 // "cad":"" errors, while no cad is fine. See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
@@ -285,8 +285,7 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
-// duplicates, invalid UTF-8, and standard fields that are incorrectly typed, or
-// empty where Coz requires a value.
+// duplicates, invalid UTF-8, and standard fields that are incorrectly typed.
 func (p *Pay) UnmarshalJSON(b []byte) (err error) {
 	_, err = p.unmarshal(b, true)
 	return err
