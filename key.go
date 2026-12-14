@@ -70,9 +70,14 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 			return nil, err
 		}
 
-		prvBytes := make([]byte, alg.PrvSize())
-		c.Prv = eck.D.FillBytes(prvBytes) // Left pads bytes
-		c.Pub = PadInts(eck.X, eck.Y, alg.PubSize())
+		if c.Prv, err = eck.Bytes(); err != nil {
+			return nil, err
+		}
+		pub, err := eck.PublicKey.Bytes() // 0x04 || X || Y
+		if err != nil {
+			return nil, err
+		}
+		c.Pub = pub[1:]
 	case ES256k:
 		c.Prv, c.Pub, err = newKeyES256k()
 		if err != nil {
@@ -191,27 +196,18 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 			return c.signES256k(digest)
 		}
 		curve := c.Alg.Curve().EllipticCurve()
-		d := new(big.Int).SetBytes(c.Prv)
-		// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
-		var pubX, pubY *big.Int
 		if len(c.Pub) == c.Alg.PubSize() {
-			// Extract X and Y from existing c.Pub (stored as X||Y concatenation).
-			half := c.Alg.PubSize() / 2
-			pubX = new(big.Int).SetBytes(c.Pub[:half])
-			pubY = new(big.Int).SetBytes(c.Pub[half:])
-		} else {
-			// Compute public key from private key using scalar base multiplication.
-			pubX, pubY = curve.ScalarBaseMult(c.Prv)
+			// ecdsa.Sign rejects a pub that is not on the curve.
+			if _, err := c.parsePubEcdsa(); err != nil {
+				return nil, withCode(ErrKey, err)
+			}
 		}
-		prk := ecdsa.PrivateKey{
-			PublicKey: ecdsa.PublicKey{
-				Curve: curve,
-				X:     pubX,
-				Y:     pubY,
-			},
-			D: d,
+		// ParseRawPrivateKey computes pub from prv.
+		prk, err := ecdsa.ParseRawPrivateKey(curve, c.Prv)
+		if err != nil {
+			return nil, withCode(ErrKey, err)
 		}
-		r, s, err := ecdsa.Sign(rand.Reader, &prk, digest)
+		r, s, err := ecdsa.Sign(rand.Reader, prk, digest)
 		if err != nil {
 			return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
 		}
@@ -592,8 +588,32 @@ func (c *Key) calcPub() B64 {
 	default:
 		return nil
 	case ES224, ES256, ES384, ES512:
-		pukx, puky := c.Alg.Curve().EllipticCurve().ScalarBaseMult(c.Prv)
-		return PadInts(pukx, puky, c.Alg.PubSize())
+		curve := c.Alg.Curve().EllipticCurve()
+		prv := c.Prv
+		// elliptic.ScalarBaseMult reduces prv to the curve size and modulo N,
+		// so keep that for keys that Sign later rejects as invalid.
+		if size := c.Alg.PrvSize(); len(prv) != size {
+			k := new(big.Int).SetBytes(prv)
+			if len(prv) > size {
+				k.Mod(k, curve.Params().N)
+			}
+			prv = k.FillBytes(make([]byte, size))
+		}
+		if k := new(big.Int).SetBytes(prv); k.Cmp(curve.Params().N) >= 0 {
+			prv = k.Mod(k, curve.Params().N).FillBytes(make([]byte, len(prv)))
+		}
+		if new(big.Int).SetBytes(prv).Sign() == 0 {
+			return make(B64, c.Alg.PubSize()) // [0]G is infinity, encoded as 0 || 0.
+		}
+		prk, err := ecdsa.ParseRawPrivateKey(curve, prv)
+		if err != nil {
+			return nil
+		}
+		pub, err := prk.PublicKey.Bytes()
+		if err != nil {
+			return nil
+		}
+		return pub[1:]
 	case ES256k:
 		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
@@ -631,6 +651,10 @@ func (c *Key) ToPubEcdsa() (key *ecdsa.PublicKey) {
 	if c.Alg.SigAlg() == ES256k {
 		return nil
 	}
+	if pub, err := c.parsePubEcdsa(); err == nil {
+		return pub
+	}
+	// Not a valid point, so build the key as before, which panics on a short pub.
 	size := c.Alg.PubSize() / 2
 	return &ecdsa.PublicKey{
 		Curve: c.Alg.Curve().EllipticCurve(),
