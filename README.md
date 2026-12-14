@@ -730,8 +730,8 @@ read as if missing, and "invalid" means Verify returns false.
 | Field     | empty   | missing | wrong type | null   |
 | --------- | ------- | ------- | ---------- | ------ |
 | `pay`     | ok      | error   | error      | error  |
-| `key`     | error   | ok      | error      | absent |
-| `can`     | ok      | ok      | error      | absent |
+| `key`     | error   | ok      | error      | error  |
+| `can`     | error   | ok      | error      | error  |
 | `cad`     | error   | ok      | error      | error  |
 | `sig`     | invalid | invalid | error      | error  |
 | `czd`     | error   | ok      | error      | error  |
@@ -748,8 +748,7 @@ read as if missing, and "invalid" means Verify returns false.
 | `key.tmb` | absent  | ok      | error      | error  |
 | `key.tag` | ok      | ok      | error      | error  |
 
-A `null` `key` or `can` reads as absent, unlike other standard fields, but a
-`null` element of `can` errors. `pay.now` and `pay.rvk` are integers from 0 to
+A `null` element of `can` errors. `pay.now` and `pay.rvk` are integers from 0 to
 2^53 - 1. A missing or empty `sig` makes Verify false, while Meta succeeds. A
 `cad` or `czd` that does not match makes Verify error.
 [test/vectors.json](test/vectors.json) has the exact cases.
