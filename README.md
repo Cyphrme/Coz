@@ -444,6 +444,7 @@ Its [codebase is in the CozJS repo][CozJSVerifier] and may be locally hosted.
 - [Coz Go][Coz] (this repo)
 - [Coz Rust][CozRust] Official Rust implementation.
 - [Coz JS (Javascript)][CozJS] Official Javascript implementation.
+- [CozPy][CozPy] Python implementation.
 - [CozCLI][CozCLI]: command line `coz` using Go Coz. Install with `go install github.com/cyphrme/cozcli/cmd/coz@latest`.
 
 See [`docs/development.md`](docs/development.md) for the development guide.
@@ -469,6 +470,7 @@ Repository structure:
   implementation.
 - [CozRust][CozRust] Rust core implementation.
 - [CozJS][CozJS] Javascript core implementation.
+- [CozPy][CozPy] Python core implementation.
 - [CozX][CozX] Coz extended. Additional documents, discussion, and new
   algorithms (Not a code repository).
 - [CozGoX][CozGoX] Go implementation of extended features.
@@ -1067,10 +1069,11 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [GithubCozVerifier]: https://cyphrme.github.io/CozJS/verifier/coz.html
 [Coz]: https://github.com/Cyphrme/Coz
 [CozRust]: https://github.com/Cyphrme/coz-rust
+[CozPy]: https://github.com/Cyphrme/Cozpy]
+[CozJS]: https://github.com/Cyphrme/CozJS
 [CozCLI]: https://github.com/Cyphrme/CozCLI
 [CozX]: https://github.com/Cyphrme/CozX
 [CozGoX]: https://github.com/Cyphrme/CozGoX
-[CozJS]: https://github.com/Cyphrme/CozJS
 [CozJSX]: https://github.com/Cyphrme/CozJS
 [Normal]: https://github.com/Cyphrme/CozGoX/tree/master/normal
 [checksums]: https://github.com/Cyphrme/CozX/blob/master/proposal/serialization_truncation_checksum_seed_self_describing.md
