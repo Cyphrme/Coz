@@ -598,6 +598,9 @@ func checkJSON(b []byte) (topLevelNames []string, err error) {
 			return nil, jsonErr(err)
 		}
 	} else if err = d.SkipValue(); err != nil {
+		if errors.Is(err, io.EOF) { // Empty input; jsontext reports a bare EOF.
+			err = withCode(ErrJSON, err)
+		}
 		return nil, jsonErr(err)
 	}
 	if _, err = d.ReadToken(); err != io.EOF {

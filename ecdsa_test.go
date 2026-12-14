@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"slices"
@@ -223,5 +224,18 @@ func TestECDSAInvalidPub(t *testing.T) {
 				}
 			}
 		})
+	}
+
+	// Sign errors with KEY on a zero or out-of-range ECDSA prv.
+	for _, alg := range []SigAlg{ES256, ES384, ES512} {
+		for name, prv := range map[string]B64{
+			"zero":     make(B64, SEAlg(alg).PrvSize()),
+			"all 0xff": slices.Repeat([]byte{0xff}, SEAlg(alg).PrvSize()),
+		} {
+			k := &Key{Alg: SEAlg(alg), Prv: prv}
+			if _, err := k.Sign(B64("cad")); !errors.Is(err, ErrKey) {
+				t.Errorf("%s %s: want %s, got %v", alg, name, ErrKey, err)
+			}
+		}
 	}
 }

@@ -210,7 +210,7 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		}
 		r, s, err := ecdsa.Sign(rand.Reader, &prk, digest)
 		if err != nil {
-			return nil, err
+			return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
 		}
 
 		// S canonicalization generates signature with low-S.
