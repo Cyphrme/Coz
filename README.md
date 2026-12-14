@@ -1074,7 +1074,7 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [CozJSX]: https://github.com/Cyphrme/CozJS
 [Normal]: https://github.com/Cyphrme/CozGoX/tree/master/normal
 [checksums]: https://github.com/Cyphrme/CozX/blob/master/proposal/serialization_truncation_checksum_seed_self_describing.md
-[coz_vs]: https://github.com/Cyphrme/CozX/blob/master/coze_vs.md
+[coz_vs]: https://github.com/Cyphrme/CozX/blob/master/coz_vs.md
 [http_headers]: https://github.com/Cyphrme/CozX/blob/master/http_headers.md
 [low_s]: https://github.com/Cyphrme/CozX/blob/master/implemented/malleability_low_s.md
 [base64.md]: https://github.com/Cyphrme/CozX/blob/master/implemented/base64.md
