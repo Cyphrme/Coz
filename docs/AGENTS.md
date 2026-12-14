@@ -1,0 +1,36 @@
+# AGENTS.md
+
+Coz is the Go reference implementation of the
+[Coz](https://github.com/Cyphrme/Coz) cryptographic JSON messaging
+specification. The spec is in `README.md`, and Go is its canonical
+implementation. [CozJS](https://github.com/Cyphrme/CozJS) and
+[CozCLI](https://github.com/Cyphrme/CozCLI) follow it. This is a security
+sensitive library: keep changes small and explain them.
+
+## Branch
+Work happens on `Coz_1.0.0`. Open pull requests against it, from a fork.
+
+## Build and test
+- Test: `go test ./...`
+- Vet and format: `go vet ./...` and `gofmt -l .`
+- Benchmarks: `go test -bench=.`
+- Local use from another module: see `docs/development.md`.
+
+## Test vectors
+`test/vectors.json` holds conformance cases shared with other implementations.
+`go test -run TestVectors -update` rewrites the outcomes from Go's results, so
+review the diff. CozJS keeps an identical copy of this file, so a change here
+must be copied there. Do not edit it by hand to make a test pass.
+
+## Conventions
+- Commit messages start with a label: `fix:`, `feat:`, `refactor:`, `test:`,
+  `doc:`, `perf:`, `build:`. Use `spec:` for normative spec changes.
+- Every function, including tests and helpers, has a doc comment of the form
+  `// Name verbs ...`. Keep it short, and say why when that isn't obvious.
+- Keep short line comments for non-obvious idioms.
+- Keep tests compact: table driven, short case names, nothing that repeats an
+  unchanged path. Don't add a file for a single test.
+- New files only when they follow an existing pattern in the repo.
+- Wrap Markdown at 80 columns, tables included.
+- Error messages read `Name: what is wrong`.
+- A spec change updates `README.md`, the Go code, the vectors, and CozJS.
