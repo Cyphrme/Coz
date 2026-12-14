@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -373,6 +374,31 @@ func TestMissingPay(t *testing.T) {
 	for name, sign := range map[string]func(*Pay) (*Coz, error){"SignPay": GoldenKey.SignPay, "SignPayRaw": GoldenKey.SignPayRaw} {
 		if _, err := sign(nil); err == nil || err.Error() != "Coz: missing pay" {
 			t.Errorf("%s(nil): want %q, got %v", name, "Coz: missing pay", err)
+		}
+	}
+}
+
+// TestCodeOf checks that CodeOf finds the code of errors from json.Unmarshal
+// (v1 and v2), whose syntax errors bypass Coz's UnmarshalJSON.
+func TestCodeOf(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+		want Code
+	}{
+		{"malformed", jsonv2.Unmarshal([]byte(`{a}`), new(Coz)), ErrJSON},
+		{"trailing data", jsonv2.Unmarshal([]byte(`{"pay":{}} {}`), new(Coz)), ErrJSON},
+		{"empty", jsonv2.Unmarshal([]byte(``), new(Coz)), ErrJSON},
+		{"duplicate", jsonv2.Unmarshal([]byte(`{"pay":{},"pay":{}}`), new(Coz)), ErrDuplicate},
+		{"v1 malformed", json.Unmarshal([]byte(`{a}`), new(Coz)), ErrJSON},
+		{"v1 empty", json.Unmarshal([]byte(``), new(Coz)), ErrJSON},
+		{"bad alg type", jsonv2.Unmarshal([]byte(`{"sig":1}`), new(Coz)), ErrType},
+		{"direct code", ErrMissingPay, ErrMissingPay},
+		{"nil", nil, ""},
+		{"unrelated", errors.New("other"), ""},
+	} {
+		if got := CodeOf(c.err); got != c.want {
+			t.Errorf("%s: want %q, got %q (%v)", c.name, c.want, got, c.err)
 		}
 	}
 }
