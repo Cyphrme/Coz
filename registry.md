@@ -58,7 +58,8 @@ Coz.
 - Reject public keys that are not on the curve (this includes (0, 0)).
 
 ### EdDSA
-- For `Ed25519`, use \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
+- For `Ed25519`, verify per [ZIP-215](https://zips.z.cash/zip-0215): use
+  \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
   \([4]R = [4]([s]B - [k]A)\).
 - `Ed25519ph` is RFC 8032 Ed25519ph; `cad` is the message. It is verified per
   RFC 8032 (cofactorless).
