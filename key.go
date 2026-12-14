@@ -290,6 +290,11 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 // SignPayJSON. Parameter p must be given and b is optional.  If b is nil, b is
 // generated from p. If b is not nil b is compacted.
 func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
+	// A revoked key must not sign, as in CozJS. Revoke clears key.rvk while it
+	// signs, so revoking still works.
+	if c.IsRevoked() {
+		return nil, ErrRevoked
+	}
 	if p.Alg != "" && c.Alg != p.Alg {
 		return nil, fmt.Errorf("SignPay: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
@@ -539,6 +544,9 @@ func (c *Key) Consistent() (err error) {
 	return nil
 }
 
+// ErrRevoked is returned when signing with a revoked key.
+var ErrRevoked = errors.New("Coz: key is revoked")
+
 // Revoke returns a signed revoke coz and sets `rvk` on the key itself.
 func (c *Key) Revoke() (coz *Coz, err error) {
 	err = c.Consistent()
@@ -554,7 +562,11 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	// If needing "typ" populated, use Sign.
 
 	// SignPayRaw, since SignCoz would set now again and now could differ from rvk.
+	// Signing refuses a revoked key, so clear `rvk` while signing, as CozJS does.
+	rvk := c.Rvk
+	c.Rvk = 0
 	coz, err = c.SignPayRaw(r)
+	c.Rvk = rvk
 	if err != nil {
 		return nil, err
 	}
