@@ -195,11 +195,8 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		if c.Alg.SigAlg() == ES256k {
 			return c.signES256k(digest)
 		}
-		// Performance: the hand-built key reuses the stored pub, since
-		// ecdsa.ParseRawPrivateKey recomputes it (ES256 Sign about 37%
-		// slower). See https://github.com/golang/go/issues/70468 (Go 1.24
-		// panics without X and Y) and
-		// https://github.com/Cyphrme/Coz/pull/128
+		// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
+		// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
 		curve := c.Alg.Curve().EllipticCurve()
 		var prk *ecdsa.PrivateKey
 		if len(c.Pub) == c.Alg.PubSize() {
@@ -601,31 +598,11 @@ func (c *Key) calcPub() B64 {
 	default:
 		return nil
 	case ES224, ES256, ES384, ES512:
-		curve := c.Alg.Curve().EllipticCurve()
-		prv := c.Prv
-		// elliptic.ScalarBaseMult reduces prv to the curve size and modulo N,
-		// so keep that for keys that Sign later rejects as invalid.
-		if size := c.Alg.PrvSize(); len(prv) != size {
-			k := new(big.Int).SetBytes(prv)
-			if len(prv) > size {
-				k.Mod(k, curve.Params().N)
-			}
-			prv = k.FillBytes(make([]byte, size))
-		}
-		if k := new(big.Int).SetBytes(prv); k.Cmp(curve.Params().N) >= 0 {
-			prv = k.Mod(k, curve.Params().N).FillBytes(make([]byte, len(prv)))
-		}
-		if new(big.Int).SetBytes(prv).Sign() == 0 {
-			return make(B64, c.Alg.PubSize()) // [0]G is infinity, encoded as 0 || 0.
-		}
-		prk, err := ecdsa.ParseRawPrivateKey(curve, prv)
+		prk, err := ecdsa.ParseRawPrivateKey(c.Alg.Curve().EllipticCurve(), c.Prv)
 		if err != nil {
 			return nil
 		}
-		pub, err := prk.PublicKey.Bytes()
-		if err != nil {
-			return nil
-		}
+		pub, _ := prk.PublicKey.Bytes() // 0x04 || X || Y
 		return pub[1:]
 	case ES256k:
 		return calcPubES256k(c.Prv)
@@ -664,10 +641,6 @@ func (c *Key) ToPubEcdsa() (key *ecdsa.PublicKey) {
 	if c.Alg.SigAlg() == ES256k {
 		return nil
 	}
-	if pub, err := c.parsePubEcdsa(); err == nil {
-		return pub
-	}
-	// Not a valid point, so build the key as before, which panics on a short pub.
 	size := c.Alg.PubSize() / 2
 	return &ecdsa.PublicKey{
 		Curve: c.Alg.Curve().EllipticCurve(),
