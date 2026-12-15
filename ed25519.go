@@ -1,7 +1,12 @@
 package coz
 
 import (
+	"crypto"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha512"
+
+	"github.com/hdevalence/ed25519consensus"
 
 	"filippo.io/edwards25519"
 )
@@ -55,4 +60,42 @@ func verifyEd25519ph(pub, msg, sig B64) bool {
 	lhs.Subtract(lhs, R)
 	lhs.MultByCofactor(lhs)
 	return lhs.Equal(edwards25519.NewIdentityPoint()) == 1
+}
+
+// signEd25519 signs digest with `prv`, using Ed25519ph if ph.
+func signEd25519(prv, digest B64, ph bool) (B64, error) {
+	pk := ed25519.NewKeyFromSeed(prv)
+	if ph {
+		sum := sha512.Sum512(digest)
+		return pk.Sign(nil, sum[:], ed25519phOpts)
+	}
+	return ed25519.Sign(pk, digest), nil
+}
+
+// ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
+// SHA-512 prehash PH(M), so callers pass the SHA-512 of `cad`, the message.
+var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
+
+// verifyEd25519 verifies the Ed25519 `sig` of `msg` under `pub`.
+// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
+// reject S >= L, and accept non-canonical and low-order points.
+// crypto/ed25519.Verify checks the cofactorless equation instead.
+func verifyEd25519(pub, msg, sig B64) bool {
+	return ed25519consensus.Verify(ed25519.PublicKey(pub), msg, sig)
+}
+
+// newKeyEd25519 generates an Ed25519 `prv` (seed) and `pub`.
+func newKeyEd25519() (prv, pub B64, err error) {
+	p, pri, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, nil, err
+	}
+	// ed25519.GenerateKey returns "private key" that is the seed || publicKey.
+	// Remove public key for 32 byte "seed", which is used as the private key.
+	return []byte(pri[:32]), B64(p), nil
+}
+
+// calcPubEd25519 returns `pub` for the Ed25519 seed `prv`.
+func calcPubEd25519(prv B64) B64 {
+	return []byte(ed25519.NewKeyFromSeed(prv)[32:])
 }

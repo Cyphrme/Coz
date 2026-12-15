@@ -2,21 +2,10 @@ package coz
 
 import (
 	"bytes"
-	"crypto"
-	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
-	"math/big"
-
-	"github.com/cloudflare/circl/sign/ed448"
-	"github.com/hdevalence/ed25519consensus"
 )
 
 // KeyCanon is the canonical form of a Coz key.
@@ -65,41 +54,25 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 	default:
 		return nil, errorf(ErrUnknownAlg, "NewKey: unsupported alg %q", alg)
 	case ES224, ES256, ES384, ES512:
-		eck, err := ecdsa.GenerateKey(c.Alg.Curve().EllipticCurve(), rand.Reader)
+		c.Prv, c.Pub, err = newKeyECDSA(c.Alg)
 		if err != nil {
 			return nil, err
 		}
-
-		if c.Prv, err = eck.Bytes(); err != nil {
-			return nil, err
-		}
-		pub, err := eck.PublicKey.Bytes() // 0x04 || X || Y
-		if err != nil {
-			return nil, err
-		}
-		c.Pub = pub[1:]
 	case ES256k:
 		c.Prv, c.Pub, err = newKeyES256k()
 		if err != nil {
 			return nil, err
 		}
 	case Ed25519, Ed25519ph:
-		pub, pri, err := ed25519.GenerateKey(rand.Reader)
+		c.Prv, c.Pub, err = newKeyEd25519()
 		if err != nil {
 			return nil, err
 		}
-		// ed25519.GenerateKey returns "private key" that is the seed || publicKey.
-		// Remove public key for 32 byte "seed", which is used as the private key.
-		c.Prv = []byte(pri[:32])
-		c.Pub = B64(pub)
 	case Ed448, Ed448ph:
-		// circl's private key is seed || pub. The 57 byte seed is `prv`.
-		pub, pri, err := ed448.GenerateKey(rand.Reader)
+		c.Prv, c.Pub, err = newKeyEd448()
 		if err != nil {
 			return nil, err
 		}
-		c.Prv = []byte(pri[:ed448.SeedSize])
-		c.Pub = B64(pub)
 	}
 
 	c.Now = Now()
@@ -195,60 +168,14 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		if c.Alg.SigAlg() == ES256k {
 			return c.signES256k(digest)
 		}
-		// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
-		// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
-		curve := c.Alg.Curve().EllipticCurve()
-		var prk *ecdsa.PrivateKey
-		if len(c.Pub) == c.Alg.PubSize() {
-			// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
-			// Extract X and Y from existing c.Pub (stored as X||Y concatenation).
-			half := c.Alg.PubSize() / 2
-			prk = &ecdsa.PrivateKey{
-				PublicKey: ecdsa.PublicKey{
-					Curve: curve,
-					X:     new(big.Int).SetBytes(c.Pub[:half]),
-					Y:     new(big.Int).SetBytes(c.Pub[half:]),
-				},
-				D: new(big.Int).SetBytes(c.Prv),
-			}
-		} else {
-			// No pub, so ParseRawPrivateKey computes it from prv.
-			if prk, err = ecdsa.ParseRawPrivateKey(curve, c.Prv); err != nil {
-				return nil, withCode(ErrKey, err)
-			}
-		}
-		r, s, err := ecdsa.Sign(rand.Reader, prk, digest)
-		if err != nil {
-			return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
-		}
-
-		// S canonicalization generates signature with low-S.
-		err = ToLowS(c, s)
-		if err != nil {
-			return nil, err
-		}
-
-		// ECDSA Sig is R || S rounded up to byte left padded.
-		return PadInts(r, s, c.Alg.SigAlg().SigSize()), nil
+		return c.signECDSA(digest)
 	case EdDSA:
-		if c.Alg.SigAlg() == Ed448 {
-			return ed448.Sign(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
+		if c.Alg.SigAlg() == Ed448 || c.Alg.SigAlg() == Ed448ph {
+			return signEd448(c.Prv, digest, c.Alg.SigAlg() == Ed448ph), nil
 		}
-		if c.Alg.SigAlg() == Ed448ph {
-			return ed448.SignPh(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
-		}
-		pk := ed25519.NewKeyFromSeed(c.Prv)
-		if c.Alg.SigAlg() == Ed25519ph {
-			sum := sha512.Sum512(digest)
-			return pk.Sign(nil, sum[:], ed25519phOpts)
-		}
-		return ed25519.Sign(pk, digest), nil
+		return signEd25519(c.Prv, digest, c.Alg.SigAlg() == Ed25519ph)
 	}
 }
-
-// ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
-// SHA-512 prehash PH(M), so callers pass the SHA-512 of `cad`, the message.
-var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
 // SignPay checks that `pay.alg` and `key.alg` match and that `pay.tmb` is
@@ -386,30 +313,13 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	default:
 		return false
 	case ES224, ES256, ES384, ES512:
-		size := c.Alg.SigAlg().SigSize() / 2
-		r := big.NewInt(0).SetBytes(sig[:size])
-		s := big.NewInt(0).SetBytes(sig[size:])
-
-		// S canonicalization. Only accept low-S.
-		lowS, err := IsLowS(c, s)
-		if !lowS || err != nil {
-			return false
-		}
-
-		pub, err := c.parsePubEcdsa()
-		if err != nil {
-			return false
-		}
-		return ecdsa.Verify(pub, digest, r, s)
+		return c.verifyECDSA(digest, sig)
 	case ES256k:
 		return c.verifyES256k(digest, sig)
 	case Ed25519ph:
 		return verifyEd25519ph(c.Pub, digest, sig)
 	case Ed25519:
-		// ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
-		// reject S >= L, and accept non-canonical and low-order points.
-		// crypto/ed25519.Verify checks the cofactorless equation instead.
-		return ed25519consensus.Verify(ed25519.PublicKey(c.Pub), digest, sig)
+		return verifyEd25519(c.Pub, digest, sig)
 	case Ed448:
 		return verifyEd448(c.Pub, digest, sig, false)
 	case Ed448ph:
@@ -598,128 +508,12 @@ func (c *Key) calcPub() B64 {
 	default:
 		return nil
 	case ES224, ES256, ES384, ES512:
-		prk, err := ecdsa.ParseRawPrivateKey(c.Alg.Curve().EllipticCurve(), c.Prv)
-		if err != nil {
-			return nil
-		}
-		pub, _ := prk.PublicKey.Bytes() // 0x04 || X || Y
-		return pub[1:]
+		return calcPubECDSA(c.Alg, c.Prv)
 	case ES256k:
 		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
-		return []byte(ed25519.NewKeyFromSeed(c.Prv)[32:])
+		return calcPubEd25519(c.Prv)
 	case Ed448, Ed448ph:
-		if len(c.Prv) != ed448.SeedSize {
-			return nil
-		}
-		return []byte(ed448.NewKeyFromSeed(c.Prv)[ed448.SeedSize:])
+		return calcPubEd448(c.Prv)
 	}
-}
-
-// parsePubEcdsa parses `pub` (X || Y) with the standard library, which errors
-// if the point is not on the curve.
-func (c *Key) parsePubEcdsa() (*ecdsa.PublicKey, error) {
-	return ecdsa.ParseUncompressedPublicKey(c.Alg.Curve().EllipticCurve(), append([]byte{4}, c.Pub...))
-}
-
-// checkPubEcdsa errors if alg is ECDSA and `pub` is not on the curve.
-func (c *Key) checkPubEcdsa() error {
-	if c.Alg.SigAlg().Genus() != ECDSA {
-		return nil
-	}
-	if c.Alg.SigAlg() == ES256k {
-		_, err := parsePubES256k(c.Pub)
-		return err
-	}
-	_, err := c.parsePubEcdsa()
-	return err
-}
-
-// ToPubEcdsa converts a Coz Key to [ecdsa.PublicKey]. Returns nil for ES256k,
-// which has no standard library curve.
-func (c *Key) ToPubEcdsa() (key *ecdsa.PublicKey) {
-	if c.Alg.SigAlg() == ES256k {
-		return nil
-	}
-	size := c.Alg.PubSize() / 2
-	return &ecdsa.PublicKey{
-		Curve: c.Alg.Curve().EllipticCurve(),
-		X:     new(big.Int).SetBytes(c.Pub[:size]),
-		Y:     new(big.Int).SetBytes(c.Pub[size:]),
-	}
-}
-
-// curveOrders contains curve group orders.
-var curveOrders = map[SigAlg]*big.Int{
-	ES224:  elliptic.P224().Params().N,
-	ES256:  elliptic.P256().Params().N,
-	ES384:  elliptic.P384().Params().N,
-	ES512:  elliptic.P521().Params().N,
-	ES256k: secp256k1Order,
-}
-
-// curveHalfOrders contains curve group orders halved for ToLowS.  From
-// https://github.com/golang/go/issues/54549
-var curveHalfOrders = map[SigAlg]*big.Int{
-	// Logical right shift divides a number by 2 discreetly.
-	ES224:  new(big.Int).Rsh(elliptic.P224().Params().N, 1),
-	ES256:  new(big.Int).Rsh(elliptic.P256().Params().N, 1),
-	ES384:  new(big.Int).Rsh(elliptic.P384().Params().N, 1),
-	ES512:  new(big.Int).Rsh(elliptic.P521().Params().N, 1),
-	ES256k: new(big.Int).Rsh(secp256k1Order, 1),
-}
-
-// IsLowS checks if S is a low-S for ECDSA.  See Coz docs on low-S.
-func IsLowS(c *Key, s *big.Int) (bool, error) {
-	if c.Alg.Genus() != ECDSA {
-		return false, fmt.Errorf("IsLowS: alg %q is not ECDSA", c.Alg)
-	}
-	return s.Cmp(curveHalfOrders[c.Alg.SigAlg()]) != 1, nil
-}
-
-// ToLowS converts high-S to low-S or if already low-S returns itself.
-// It does this by (N - S) where N is the order.  See Coz docs on low-S.
-func ToLowS(c *Key, s *big.Int) error {
-	lowS, err := IsLowS(c, s)
-	if err != nil {
-		return err
-	}
-	if !lowS {
-		s.Sub(curveOrders[c.Alg.SigAlg()], s)
-		return nil
-	}
-	return nil
-}
-
-// ECDSAToLowSSig generates low-S signature from existing ecdsa signatures (high
-// or low-S).  This is useful for migrating signatures from non-Coz systems
-// that may have high S signatures. It errors if the signature has the wrong
-// length or does not verify. See Coz docs on low-S.
-func ECDSAToLowSSig(c *Key, coz *Coz) (err error) {
-	if c.Alg.Genus() != ECDSA {
-		return nil
-	}
-	size := c.Alg.SigAlg().SigSize() / 2
-	if len(coz.Sig) != 2*size {
-		return fmt.Errorf("ECDSAToLowSSig: incorrect sig length for alg %q; expected %d, given %d", c.Alg, 2*size, len(coz.Sig))
-	}
-	r := big.NewInt(0).SetBytes(coz.Sig[:size])
-	s := big.NewInt(0).SetBytes(coz.Sig[size:])
-
-	// low-S
-	err = ToLowS(c, s)
-	if err != nil {
-		return err
-	}
-	coz.Sig = PadInts(r, s, c.Alg.SigSize())
-
-	// Make sure the possible mutation of the signature is valid.
-	valid, err := c.VerifyCoz(coz)
-	if err != nil {
-		return err
-	}
-	if !valid {
-		return errors.New("ECDSAToLowSSig: signature does not verify")
-	}
-	return nil
 }
