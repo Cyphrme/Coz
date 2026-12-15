@@ -15,6 +15,7 @@ This registry defines the normative parameters for each `alg` in Coz.
 | Ed25519ph | EdDSA | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
 | Ed448     | EdDSA | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
 | Ed448ph   | EdDSA | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
+| BLS12-381 | BLS   | EC     | sig | BLS12-381  | SHA-256  | 32       | 43          | 96      | 128        | 32      | 43         | 48      | 64         |
 
 ## Hashing
 
@@ -38,6 +39,10 @@ This registry defines the normative parameters for each `alg` in Coz.
   brevity.
 - Variable length hashes, like SHAKE128/SHAKE256, have defined fixed defaults;
   both permit arbitrary output length.
+- `BLS12-381` is BLS over the BLS12-381 pairing curve, with small signatures.
+  `pub` is a compressed G2 point (96 bytes) and `sig` is a compressed G1 point
+  (48 bytes), in the ZCash serialization. `prv` is the scalar d, 32 bytes
+  big-endian.
 - `SigSize` is exact for canonicalization. ECDSA `sig` is `r || s`, with each
   integer left-padded to the curve's byte size. Other lengths are invalid.
 - ECDSA `pub` is `X || Y` (uncompressed, without the 0x04 prefix) and `prv` is
@@ -56,6 +61,24 @@ Coz.
 - Reject signatures where \(S > n/2\) (low-S required).
 - Reject \(R = 0\), \(S = 0\), or values \(\ge n\).
 - Reject public keys that are not on the curve (this includes (0, 0)).
+
+### BLS
+- `BLS12-381` is BLS with public keys in G2 and signatures in G1
+  (minimal-signature-size), using the basic ciphersuite
+  `BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_` from
+  [draft-irtf-cfrg-bls-signature][bls]. The draft is not yet an RFC.
+- `cad` is the message. BLS hashes the message to the curve itself, so Coz does
+  not pre-hash it.
+- Ethereum uses the proof of possession ciphersuite, so `BLS12-381` signatures
+  are not compatible with Ethereum's.
+- Signing is deterministic and a valid `sig` is unique, so there is no
+  malleability rule like ECDSA's low-S.
+- Reject `prv` that is 0 or \(\ge r\), where \(r\) is the group order.
+- Reject `pub` or `sig` that is the point at infinity, is uncompressed, has a
+  coordinate \(\ge p\), is not on the curve, or is not in the order \(r\)
+  subgroup. The subgroup check on `sig` is required, since skipping it makes
+  signatures malleable.
+- Aggregate signatures are not defined by Coz.
 
 ### EdDSA
 - For `Ed25519` and `Ed25519ph`, verify per
@@ -77,3 +100,5 @@ Coz.
 - For all four: accept low-order points for both \(A\) and \(R\).
 - For `Ed25519` and `Ed25519ph`: accept non-canonical point encodings.
   `Ed448` and `Ed448ph` reject them.
+
+[bls]: https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/
