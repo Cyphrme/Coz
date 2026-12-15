@@ -336,6 +336,7 @@ func ExampleNewSigningKey() {
 		ES256k,
 		Ed25519,
 		Ed448,
+		BLS12381,
 	}
 
 	for _, alg := range algs {
@@ -354,6 +355,7 @@ func ExampleNewSigningKey() {
 	// ES256k, true
 	// Ed25519, true
 	// Ed448, true
+	// BLS12-381, true
 }
 
 // ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing alg.
@@ -501,7 +503,7 @@ func ExampleCoz_verifyRevoke() {
 // TestVerifySigLength tests that Verify requires a signature exactly the
 // algorithm's size.
 func TestVerifySigLength(t *testing.T) {
-	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph} {
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381} {
 		t.Run(string(alg), func(t *testing.T) {
 			k, err := NewKey(SEAlg(alg))
 			if err != nil {

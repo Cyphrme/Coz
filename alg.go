@@ -41,6 +41,8 @@ type (
 	//      - Ed25519ph
 	//      - Ed448
 	//      - Ed448ph
+	//    - BLS
+	//      - BLS12-381
 	//  - SHA
 	//    - SHA-2
 	//      - SHA-224
@@ -92,6 +94,7 @@ const (
 	Ed25519ph     SigAlg = "Ed25519ph"
 	Ed448         SigAlg = "Ed448"
 	Ed448ph       SigAlg = "Ed448ph"
+	BLS12381      SigAlg = "BLS12-381"
 	UnknownEncAlg EncAlg = "UnknownEncAlg"
 	UnknownHshAlg HshAlg = "UnknownHshAlg"
 	SHA224        HshAlg = "SHA-224"
@@ -120,6 +123,7 @@ var Algs = map[string]Alg{
 	string(Ed25519ph):     Alg(Ed25519ph),
 	string(Ed448):         Alg(Ed448),
 	string(Ed448ph):       Alg(Ed448ph),
+	string(BLS12381):      Alg(BLS12381),
 	string(UnknownEncAlg): Alg(UnknownEncAlg),
 	string(UnknownHshAlg): Alg(UnknownHshAlg),
 	string(SHA224):        Alg(SHA224),
@@ -145,6 +149,7 @@ var SigAlgs = []SigAlg{
 	Ed25519ph,
 	Ed448,
 	Ed448ph,
+	BLS12381,
 }
 
 // EncAlgs lists the encryption algs.
@@ -193,6 +198,8 @@ func (a Alg) Genus() GenAlg {
 		return ECDSA
 	case Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph):
 		return EdDSA
+	case Alg(BLS12381):
+		return BLS
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512):
 		return SHA2
 	case Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
@@ -205,7 +212,7 @@ func (a Alg) Family() FamAlg {
 	switch a {
 	default:
 		return UnknownFamAlg
-	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph):
+	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph), Alg(BLS12381):
 		return EC
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
 		return SHA
@@ -279,6 +286,7 @@ const (
 	UnknownGenAlg GenAlg = "UnknownGenAlg"
 	ECDSA         GenAlg = "ECDSA"
 	EdDSA         GenAlg = "EdDSA"
+	BLS           GenAlg = "BLS"
 	SHA2          GenAlg = "SHA2"
 	SHA3          GenAlg = "SHA3"
 )
@@ -356,6 +364,8 @@ func (se SEAlg) PubSize() int {
 		return 57
 	case ES256, ES256k:
 		return 64
+	case BLS12381:
+		return 96 // Compressed G2 point.
 	case ES384:
 		return 96
 	case ES512:
@@ -370,7 +380,7 @@ func (se SEAlg) PrvSize() int {
 		return 0
 	case ES224:
 		return 28
-	case ES256, ES256k, Ed25519, Ed25519ph:
+	case ES256, ES256k, Ed25519, Ed25519ph, BLS12381:
 		return 32
 	case ES384:
 		return 48
@@ -390,7 +400,7 @@ func (s SigAlg) FamAlg() FamAlg {
 	switch s {
 	default:
 		return UnknownFamAlg
-	case ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph:
+	case ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381:
 		return EC
 	}
 }
@@ -404,6 +414,8 @@ func (s SigAlg) Genus() GenAlg {
 		return ECDSA
 	case Ed25519, Ed25519ph, Ed448, Ed448ph:
 		return EdDSA
+	case BLS12381:
+		return BLS
 	}
 }
 
@@ -414,7 +426,7 @@ func (s SigAlg) Hash() HshAlg {
 		return UnknownHshAlg
 	case ES224:
 		return SHA224
-	case ES256, ES256k:
+	case ES256, ES256k, BLS12381:
 		return SHA256
 	case ES384:
 		return SHA384
@@ -436,6 +448,8 @@ func (s SigAlg) SigSize() int {
 		return 56
 	case ES256, ES256k, Ed25519, Ed25519ph:
 		return 64
+	case BLS12381:
+		return 48 // Compressed G1 point.
 	case ES384:
 		return 96
 	case Ed448, Ed448ph:
@@ -560,14 +574,15 @@ func ParseUse(s string) Use {
 ////////////////
 
 const (
-	UnknownCrv Crv = "UnknownCrv"
-	P224       Crv = "P-224"
-	P256       Crv = "P-256"
-	P384       Crv = "P-384"
-	P521       Crv = "P-521"
-	Secp256k1  Crv = "secp256k1"
-	Curve25519 Crv = "Curve25519"
-	Curve448   Crv = "Curve448"
+	UnknownCrv    Crv = "UnknownCrv"
+	P224          Crv = "P-224"
+	P256          Crv = "P-256"
+	P384          Crv = "P-384"
+	P521          Crv = "P-521"
+	Secp256k1     Crv = "secp256k1"
+	Curve25519    Crv = "Curve25519"
+	Curve448      Crv = "Curve448"
+	CurveBLS12381 Crv = "BLS12-381"
 )
 
 // Curve returns the curve of Alg, or empty if Alg has no curve.
@@ -589,6 +604,8 @@ func (a Alg) Curve() Crv {
 		return Curve25519
 	case Ed448, Ed448ph:
 		return Curve448
+	case BLS12381:
+		return CurveBLS12381
 	}
 }
 
@@ -611,6 +628,8 @@ func (c *Crv) Parse(s string) {
 		*c = Curve25519
 	case Curve448:
 		*c = Curve448
+	case CurveBLS12381:
+		*c = CurveBLS12381
 	}
 }
 

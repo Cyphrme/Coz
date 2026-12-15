@@ -697,6 +697,11 @@ For ECDSA , (X and Y) and (R and S) are concatenated for `pub` and `sig`
 respectively. For ES512, which unlike the other ECDSA algorithms uses the odd
 numbered P-521, X, Y, R, and S are padded before concatenation.
 
+#### BLS12-381 `pub` and `sig` Bytes.
+BLS12-381 uses small signatures: `pub` is a 96 byte compressed G2 point and
+`sig` is a 48 byte compressed G1 point. It follows the basic ciphersuite of the
+IETF BLS draft, which is not yet an RFC. See the [registry](registry.md).
+
 #### Why use `tmb` and not `pub` for references in messages?
 Coz places no limit on public key size, which can be very large. For example,
 GeMSS128 public keys are 352,188 bytes, compared to Ed25519's 32 bytes. Using

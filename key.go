@@ -73,6 +73,11 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 		if err != nil {
 			return nil, err
 		}
+	case BLS12381:
+		c.Prv, c.Pub, err = newKeyBLS()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	c.Now = Now()
@@ -102,6 +107,9 @@ func Thumbprint(c *Key) (tmb B64, err error) {
 		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
 	if err := c.checkPubEd448(); err != nil {
+		return nil, errorf(ErrKey, "Thumbprint: %w", err)
+	}
+	if err := c.checkPubBLS(); err != nil {
 		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
 	return thumbprint(c)
@@ -174,6 +182,8 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 			return signEd448(c.Prv, digest, c.Alg.SigAlg() == Ed448ph), nil
 		}
 		return signEd25519(c.Prv, digest, c.Alg.SigAlg() == Ed25519ph)
+	case BLS:
+		return signBLS(c.Prv, digest)
 	}
 }
 
@@ -324,6 +334,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 		return verifyEd448(c.Pub, digest, sig, false)
 	case Ed448ph:
 		return verifyEd448(c.Pub, digest, sig, true)
+	case BLS12381:
+		return verifyBLS(c.Pub, digest, sig)
 	}
 }
 
@@ -450,6 +462,9 @@ func (c *Key) Consistent() (err error) {
 		if err := c.checkPubEd448(); err != nil {
 			return errorf(ErrKey, "Consistent: %w", err)
 		}
+		if err := c.checkPubBLS(); err != nil {
+			return errorf(ErrKey, "Consistent: %w", err)
+		}
 		givenTmb := c.Tmb
 		c.Tmb, err = thumbprint(c) // Thumbprint's checks of pub were just done.
 		if err != nil {
@@ -515,5 +530,7 @@ func (c *Key) calcPub() B64 {
 		return calcPubEd25519(c.Prv)
 	case Ed448, Ed448ph:
 		return calcPubEd448(c.Prv)
+	case BLS12381:
+		return calcPubBLS(c.Prv)
 	}
 }
