@@ -4,18 +4,19 @@ This registry defines the normative parameters for each `alg` in Coz.
 
 ## Signing
 
-| Name      | Genus | Family | Use | Curve      | Hash     | HashSize | HashSizeB64 | PubSize | PubSizeB64 | PrvSize | PrvSizeB64 | SigSize | SigSizeB64 |
-| --------- | ----- | ------ | --- | ---------- | -------- | -------- | ----------- | ------- | ---------- | ------- | ---------- | ------- | ---------- |
-| ES224     | ECDSA | EC     | sig | P-224      | SHA-224  | 28       | 38          | 56      | 75         | 28      | 38         | 56      | 75         |
-| ES256     | ECDSA | EC     | sig | P-256      | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
-| ES384     | ECDSA | EC     | sig | P-384      | SHA-384  | 48       | 64          | 96      | 128        | 48      | 64         | 96      | 128        |
-| ES512     | ECDSA | EC     | sig | P-521      | SHA-512  | 64       | 86          | 132     | 176        | 66      | 88         | 132     | 176        |
-| ES256k    | ECDSA | EC     | sig | secp256k1  | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
-| Ed25519   | EdDSA | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
-| Ed25519ph | EdDSA | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
-| Ed448     | EdDSA | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
-| Ed448ph   | EdDSA | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
-| BLS12-381 | BLS   | EC     | sig | BLS12-381  | SHA-256  | 32       | 43          | 96      | 128        | 32      | 43         | 48      | 64         |
+| Name            | Genus          | Family | Use | Curve      | Hash     | HashSize | HashSizeB64 | PubSize | PubSizeB64 | PrvSize | PrvSizeB64 | SigSize | SigSizeB64 |
+| --------------- | -------------- | ------ | --- | ---------- | -------- | -------- | ----------- | ------- | ---------- | ------- | ---------- | ------- | ---------- |
+| ES224           | ECDSA          | EC     | sig | P-224      | SHA-224  | 28       | 38          | 56      | 75         | 28      | 38         | 56      | 75         |
+| ES256           | ECDSA          | EC     | sig | P-256      | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
+| ES384           | ECDSA          | EC     | sig | P-384      | SHA-384  | 48       | 64          | 96      | 128        | 48      | 64         | 96      | 128        |
+| ES512           | ECDSA          | EC     | sig | P-521      | SHA-512  | 64       | 86          | 132     | 176        | 66      | 88         | 132     | 176        |
+| ES256k          | ECDSA          | EC     | sig | secp256k1  | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
+| Ed25519         | EdDSA          | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
+| Ed25519ph       | EdDSA          | EC     | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
+| Ed448           | EdDSA          | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
+| Ed448ph         | EdDSA          | EC     | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
+| BLS12-381       | BLS            | EC     | sig | BLS12-381  | SHA-256  | 32       | 43          | 96      | 128        | 32      | 43         | 48      | 64         |
+| MLDSA65-Ed25519 | CompositeMLDSA | Hybrid | sig |            | SHA-512  | 64       | 86          | 1984    | 2646       | 64      | 86         | 3373    | 4498       |
 
 ## Hashing
 
@@ -43,6 +44,11 @@ This registry defines the normative parameters for each `alg` in Coz.
   `pub` is a compressed G2 point (96 bytes) and `sig` is a compressed G1 point
   (48 bytes), in the ZCash serialization. `prv` is the scalar d, 32 bytes
   big-endian.
+- `MLDSA65-Ed25519` is a post-quantum and classical hybrid: ML-DSA-65 and
+  Ed25519 together. `pub` is the ML-DSA-65 pub (1952 bytes) followed by the
+  Ed25519 pub (32), `prv` is the ML-DSA-65 seed (32) followed by the Ed25519
+  seed (32), and `sig` is the ML-DSA-65 sig (3309) followed by the Ed25519 sig
+  (64). It has no curve.
 - `SigSize` is exact for canonicalization. ECDSA `sig` is `r || s`, with each
   integer left-padded to the curve's byte size. Other lengths are invalid.
 - ECDSA `pub` is `X || Y` (uncompressed, without the 0x04 prefix) and `prv` is
@@ -101,4 +107,23 @@ Coz.
 - For `Ed25519` and `Ed25519ph`: accept non-canonical point encodings.
   `Ed448` and `Ed448ph` reject them.
 
+### Hybrid
+- `MLDSA65-Ed25519` is `id-MLDSA65-Ed25519-SHA512` from [RFC 10073][composite]
+  with `cad` as the message and an empty context.
+- Both halves sign the message representative
+  M' = Prefix || Label || 0x00 || SHA-512(`cad`), where Prefix is
+  `CompositeAlgorithmSignatures2025` and Label is
+  `COMPSIG-MLDSA65-Ed25519-SHA512`. The label binds each half to this alg, so
+  neither half verifies as a plain signature of `cad`.
+- The ML-DSA-65 half is pure FIPS 204 ML-DSA with Label as its context. Signing
+  is deterministic (FIPS 204's deterministic variant), so a key gives one `sig`
+  per `cad`.
+- The Ed25519 half is pure Ed25519 over M' and follows the EdDSA rules above.
+- Each half verifies on its own, and `sig` is valid only if both do.
+- Component keys must be freshly generated and never reused on their own or in
+  another hybrid.
+- `pub` is too large to fit in a revoke `pay` under 2048 bytes, so a revoke
+  refers to the key by `tmb` and carries it in the coz's `key`.
+
 [bls]: https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/
+[composite]: https://www.rfc-editor.org/info/rfc10073
