@@ -195,41 +195,7 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		if c.Alg.SigAlg() == ES256k {
 			return c.signES256k(digest)
 		}
-		// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
-		// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
-		curve := c.Alg.Curve().EllipticCurve()
-		var prk *ecdsa.PrivateKey
-		if len(c.Pub) == c.Alg.PubSize() {
-			// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
-			// Extract X and Y from existing c.Pub (stored as X||Y concatenation).
-			half := c.Alg.PubSize() / 2
-			prk = &ecdsa.PrivateKey{
-				PublicKey: ecdsa.PublicKey{
-					Curve: curve,
-					X:     new(big.Int).SetBytes(c.Pub[:half]),
-					Y:     new(big.Int).SetBytes(c.Pub[half:]),
-				},
-				D: new(big.Int).SetBytes(c.Prv),
-			}
-		} else {
-			// No pub, so ParseRawPrivateKey computes it from prv.
-			if prk, err = ecdsa.ParseRawPrivateKey(curve, c.Prv); err != nil {
-				return nil, withCode(ErrKey, err)
-			}
-		}
-		r, s, err := ecdsa.Sign(rand.Reader, prk, digest)
-		if err != nil {
-			return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
-		}
-
-		// S canonicalization generates signature with low-S.
-		err = ToLowS(c, s)
-		if err != nil {
-			return nil, err
-		}
-
-		// ECDSA Sig is R || S rounded up to byte left padded.
-		return PadInts(r, s, c.Alg.SigAlg().SigSize()), nil
+		return c.signECDSA(digest)
 	case EdDSA:
 		if c.Alg.SigAlg() == Ed448 {
 			return ed448.Sign(ed448.NewKeyFromSeed(c.Prv), digest, ed448Ctx), nil
@@ -244,6 +210,46 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		}
 		return ed25519.Sign(pk, digest), nil
 	}
+}
+
+// signECDSA signs the digest with a stdlib ECDSA curve and returns a low-S
+// R || S. The digest is already hashed.
+func (c *Key) signECDSA(digest B64) (sig B64, err error) {
+	// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
+	// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
+	curve := c.Alg.Curve().EllipticCurve()
+	var prk *ecdsa.PrivateKey
+	if len(c.Pub) == c.Alg.PubSize() {
+		// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
+		// Extract X and Y from existing c.Pub (stored as X||Y concatenation).
+		half := c.Alg.PubSize() / 2
+		prk = &ecdsa.PrivateKey{
+			PublicKey: ecdsa.PublicKey{
+				Curve: curve,
+				X:     new(big.Int).SetBytes(c.Pub[:half]),
+				Y:     new(big.Int).SetBytes(c.Pub[half:]),
+			},
+			D: new(big.Int).SetBytes(c.Prv),
+		}
+	} else {
+		// No pub, so ParseRawPrivateKey computes it from prv.
+		if prk, err = ecdsa.ParseRawPrivateKey(curve, c.Prv); err != nil {
+			return nil, withCode(ErrKey, err)
+		}
+	}
+	r, s, err := ecdsa.Sign(rand.Reader, prk, digest)
+	if err != nil {
+		return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
+	}
+
+	// S canonicalization generates signature with low-S.
+	err = ToLowS(c, s)
+	if err != nil {
+		return nil, err
+	}
+
+	// ECDSA Sig is R || S rounded up to byte left padded.
+	return PadInts(r, s, c.Alg.SigAlg().SigSize()), nil
 }
 
 // ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
