@@ -70,9 +70,14 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 			return nil, err
 		}
 
-		prvBytes := make([]byte, alg.PrvSize())
-		c.Prv = eck.D.FillBytes(prvBytes) // Left pads bytes
-		c.Pub = PadInts(eck.X, eck.Y, alg.PubSize())
+		if c.Prv, err = eck.Bytes(); err != nil {
+			return nil, err
+		}
+		pub, err := eck.PublicKey.Bytes() // 0x04 || X || Y
+		if err != nil {
+			return nil, err
+		}
+		c.Pub = pub[1:]
 	case ES256k:
 		c.Prv, c.Pub, err = newKeyES256k()
 		if err != nil {
@@ -190,28 +195,29 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		if c.Alg.SigAlg() == ES256k {
 			return c.signES256k(digest)
 		}
+		// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
+		// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
 		curve := c.Alg.Curve().EllipticCurve()
-		d := new(big.Int).SetBytes(c.Prv)
-		// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
-		var pubX, pubY *big.Int
+		var prk *ecdsa.PrivateKey
 		if len(c.Pub) == c.Alg.PubSize() {
+			// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
 			// Extract X and Y from existing c.Pub (stored as X||Y concatenation).
 			half := c.Alg.PubSize() / 2
-			pubX = new(big.Int).SetBytes(c.Pub[:half])
-			pubY = new(big.Int).SetBytes(c.Pub[half:])
+			prk = &ecdsa.PrivateKey{
+				PublicKey: ecdsa.PublicKey{
+					Curve: curve,
+					X:     new(big.Int).SetBytes(c.Pub[:half]),
+					Y:     new(big.Int).SetBytes(c.Pub[half:]),
+				},
+				D: new(big.Int).SetBytes(c.Prv),
+			}
 		} else {
-			// Compute public key from private key using scalar base multiplication.
-			pubX, pubY = curve.ScalarBaseMult(c.Prv)
+			// No pub, so ParseRawPrivateKey computes it from prv.
+			if prk, err = ecdsa.ParseRawPrivateKey(curve, c.Prv); err != nil {
+				return nil, withCode(ErrKey, err)
+			}
 		}
-		prk := ecdsa.PrivateKey{
-			PublicKey: ecdsa.PublicKey{
-				Curve: curve,
-				X:     pubX,
-				Y:     pubY,
-			},
-			D: d,
-		}
-		r, s, err := ecdsa.Sign(rand.Reader, &prk, digest)
+		r, s, err := ecdsa.Sign(rand.Reader, prk, digest)
 		if err != nil {
 			return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
 		}
@@ -592,8 +598,12 @@ func (c *Key) calcPub() B64 {
 	default:
 		return nil
 	case ES224, ES256, ES384, ES512:
-		pukx, puky := c.Alg.Curve().EllipticCurve().ScalarBaseMult(c.Prv)
-		return PadInts(pukx, puky, c.Alg.PubSize())
+		prk, err := ecdsa.ParseRawPrivateKey(c.Alg.Curve().EllipticCurve(), c.Prv)
+		if err != nil {
+			return nil
+		}
+		pub, _ := prk.PublicKey.Bytes() // 0x04 || X || Y
+		return pub[1:]
 	case ES256k:
 		return calcPubES256k(c.Prv)
 	case Ed25519, Ed25519ph:
