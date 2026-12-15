@@ -78,6 +78,11 @@ func NewKey(alg SEAlg) (c *Key, err error) {
 		if err != nil {
 			return nil, err
 		}
+	case MLDSA65Ed25519:
+		c.Prv, c.Pub, err = newKeyMLDSA()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	c.Now = Now()
@@ -184,6 +189,8 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 		return signEd25519(c.Prv, digest, c.Alg.SigAlg() == Ed25519ph)
 	case BLS:
 		return signBLS(c.Prv, digest)
+	case CompositeMLDSA:
+		return signMLDSA(c.Prv, digest)
 	}
 }
 
@@ -336,6 +343,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 		return verifyEd448(c.Pub, digest, sig, true)
 	case BLS12381:
 		return verifyBLS(c.Pub, digest, sig)
+	case MLDSA65Ed25519:
+		return verifyMLDSA(c.Pub, digest, sig)
 	}
 }
 
@@ -532,5 +541,7 @@ func (c *Key) calcPub() B64 {
 		return calcPubEd448(c.Prv)
 	case BLS12381:
 		return calcPubBLS(c.Prv)
+	case MLDSA65Ed25519:
+		return calcPubMLDSA(c.Prv)
 	}
 }

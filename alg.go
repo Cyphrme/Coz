@@ -43,6 +43,9 @@ type (
 	//      - Ed448ph
 	//    - BLS
 	//      - BLS12-381
+	//  - Hybrid
+	//    - CompositeMLDSA
+	//      - MLDSA65-Ed25519
 	//  - SHA
 	//    - SHA-2
 	//      - SHA-224
@@ -83,59 +86,61 @@ type (
 ////////////////
 
 const (
-	UnknownAlg    Alg    = "UnknownAlg"
-	UnknownSigAlg SigAlg = "UnknownSigAlg"
-	ES224         SigAlg = "ES224"
-	ES256         SigAlg = "ES256"
-	ES384         SigAlg = "ES384"
-	ES512         SigAlg = "ES512"
-	ES256k        SigAlg = "ES256k"
-	Ed25519       SigAlg = "Ed25519"
-	Ed25519ph     SigAlg = "Ed25519ph"
-	Ed448         SigAlg = "Ed448"
-	Ed448ph       SigAlg = "Ed448ph"
-	BLS12381      SigAlg = "BLS12-381"
-	UnknownEncAlg EncAlg = "UnknownEncAlg"
-	UnknownHshAlg HshAlg = "UnknownHshAlg"
-	SHA224        HshAlg = "SHA-224"
-	SHA256        HshAlg = "SHA-256"
-	SHA384        HshAlg = "SHA-384"
-	SHA512        HshAlg = "SHA-512"
-	SHA3224       HshAlg = "SHA3-224"
-	SHA3256       HshAlg = "SHA3-256"
-	SHA3384       HshAlg = "SHA3-384"
-	SHA3512       HshAlg = "SHA3-512"
-	SHAKE128      HshAlg = "SHAKE128"
-	SHAKE256      HshAlg = "SHAKE256"
+	UnknownAlg     Alg    = "UnknownAlg"
+	UnknownSigAlg  SigAlg = "UnknownSigAlg"
+	ES224          SigAlg = "ES224"
+	ES256          SigAlg = "ES256"
+	ES384          SigAlg = "ES384"
+	ES512          SigAlg = "ES512"
+	ES256k         SigAlg = "ES256k"
+	Ed25519        SigAlg = "Ed25519"
+	Ed25519ph      SigAlg = "Ed25519ph"
+	Ed448          SigAlg = "Ed448"
+	Ed448ph        SigAlg = "Ed448ph"
+	BLS12381       SigAlg = "BLS12-381"
+	MLDSA65Ed25519 SigAlg = "MLDSA65-Ed25519"
+	UnknownEncAlg  EncAlg = "UnknownEncAlg"
+	UnknownHshAlg  HshAlg = "UnknownHshAlg"
+	SHA224         HshAlg = "SHA-224"
+	SHA256         HshAlg = "SHA-256"
+	SHA384         HshAlg = "SHA-384"
+	SHA512         HshAlg = "SHA-512"
+	SHA3224        HshAlg = "SHA3-224"
+	SHA3256        HshAlg = "SHA3-256"
+	SHA3384        HshAlg = "SHA3-384"
+	SHA3512        HshAlg = "SHA3-512"
+	SHAKE128       HshAlg = "SHAKE128"
+	SHAKE256       HshAlg = "SHAKE256"
 )
 
 // Algs includes all algs, including
 // unknown algs, SigAlg, EncAlg, and HshAlg.
 var Algs = map[string]Alg{
-	string(UnknownAlg):    Alg(UnknownAlg),
-	string(UnknownSigAlg): Alg(UnknownSigAlg),
-	string(ES224):         Alg(ES224),
-	string(ES256):         Alg(ES256),
-	string(ES384):         Alg(ES384),
-	string(ES512):         Alg(ES512),
-	string(ES256k):        Alg(ES256k),
-	string(Ed25519):       Alg(Ed25519),
-	string(Ed25519ph):     Alg(Ed25519ph),
-	string(Ed448):         Alg(Ed448),
-	string(Ed448ph):       Alg(Ed448ph),
-	string(BLS12381):      Alg(BLS12381),
-	string(UnknownEncAlg): Alg(UnknownEncAlg),
-	string(UnknownHshAlg): Alg(UnknownHshAlg),
-	string(SHA224):        Alg(SHA224),
-	string(SHA256):        Alg(SHA256),
-	string(SHA384):        Alg(SHA384),
-	string(SHA512):        Alg(SHA512),
-	string(SHA3224):       Alg(SHA3224),
-	string(SHA3256):       Alg(SHA3256),
-	string(SHA3384):       Alg(SHA3384),
-	string(SHA3512):       Alg(SHA3512),
-	string(SHAKE128):      Alg(SHAKE128),
-	string(SHAKE256):      Alg(SHAKE256),
+	string(UnknownAlg):     Alg(UnknownAlg),
+	string(UnknownSigAlg):  Alg(UnknownSigAlg),
+	string(ES224):          Alg(ES224),
+	string(ES256):          Alg(ES256),
+	string(ES384):          Alg(ES384),
+	string(ES512):          Alg(ES512),
+	string(ES256k):         Alg(ES256k),
+	string(Ed25519):        Alg(Ed25519),
+	string(Ed25519ph):      Alg(Ed25519ph),
+	string(Ed448):          Alg(Ed448),
+	string(Ed448ph):        Alg(Ed448ph),
+	string(BLS12381):       Alg(BLS12381),
+	string(MLDSA65Ed25519): Alg(MLDSA65Ed25519),
+	string(UnknownEncAlg):  Alg(UnknownEncAlg),
+	string(UnknownHshAlg):  Alg(UnknownHshAlg),
+	string(SHA224):         Alg(SHA224),
+	string(SHA256):         Alg(SHA256),
+	string(SHA384):         Alg(SHA384),
+	string(SHA512):         Alg(SHA512),
+	string(SHA3224):        Alg(SHA3224),
+	string(SHA3256):        Alg(SHA3256),
+	string(SHA3384):        Alg(SHA3384),
+	string(SHA3512):        Alg(SHA3512),
+	string(SHAKE128):       Alg(SHAKE128),
+	string(SHAKE256):       Alg(SHAKE256),
 }
 
 var SigAlgs = []SigAlg{
@@ -150,6 +155,7 @@ var SigAlgs = []SigAlg{
 	Ed448,
 	Ed448ph,
 	BLS12381,
+	MLDSA65Ed25519,
 }
 
 // EncAlgs lists the encryption algs.
@@ -200,6 +206,8 @@ func (a Alg) Genus() GenAlg {
 		return EdDSA
 	case Alg(BLS12381):
 		return BLS
+	case Alg(MLDSA65Ed25519):
+		return CompositeMLDSA
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512):
 		return SHA2
 	case Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
@@ -214,6 +222,8 @@ func (a Alg) Family() FamAlg {
 		return UnknownFamAlg
 	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph), Alg(BLS12381):
 		return EC
+	case Alg(MLDSA65Ed25519):
+		return Hybrid
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
 		return SHA
 	}
@@ -283,12 +293,13 @@ func (a Alg) Params() Params {
 
 // GenAlg "Genus".
 const (
-	UnknownGenAlg GenAlg = "UnknownGenAlg"
-	ECDSA         GenAlg = "ECDSA"
-	EdDSA         GenAlg = "EdDSA"
-	BLS           GenAlg = "BLS"
-	SHA2          GenAlg = "SHA2"
-	SHA3          GenAlg = "SHA3"
+	UnknownGenAlg  GenAlg = "UnknownGenAlg"
+	ECDSA          GenAlg = "ECDSA"
+	EdDSA          GenAlg = "EdDSA"
+	BLS            GenAlg = "BLS"
+	CompositeMLDSA GenAlg = "CompositeMLDSA" // A post-quantum ML-DSA and classical signature hybrid.
+	SHA2           GenAlg = "SHA2"
+	SHA3           GenAlg = "SHA3"
 )
 
 // FamAlg "Family".
@@ -297,6 +308,7 @@ const (
 	EC            FamAlg = "EC"
 	SHA           FamAlg = "SHA"
 	RSA           FamAlg = "RSA"
+	Hybrid        FamAlg = "Hybrid" // Algs made of a post-quantum and a classical alg.
 )
 
 ////////////////
@@ -370,6 +382,8 @@ func (se SEAlg) PubSize() int {
 		return 96
 	case ES512:
 		return 132 // X and Y are 66 bytes (Rounded up for P521)
+	case MLDSA65Ed25519:
+		return 1984 // ML-DSA-65 pub (1952) || Ed25519 pub (32).
 	}
 }
 
@@ -386,6 +400,8 @@ func (se SEAlg) PrvSize() int {
 		return 48
 	case Ed448, Ed448ph:
 		return 57
+	case MLDSA65Ed25519:
+		return 64 // ML-DSA-65 seed (32) || Ed25519 seed (32).
 	case ES512:
 		return 66 // Rounded up for P521
 	}
@@ -402,6 +418,8 @@ func (s SigAlg) FamAlg() FamAlg {
 		return UnknownFamAlg
 	case ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381:
 		return EC
+	case MLDSA65Ed25519:
+		return Hybrid
 	}
 }
 
@@ -416,6 +434,8 @@ func (s SigAlg) Genus() GenAlg {
 		return EdDSA
 	case BLS12381:
 		return BLS
+	case MLDSA65Ed25519:
+		return CompositeMLDSA
 	}
 }
 
@@ -430,7 +450,7 @@ func (s SigAlg) Hash() HshAlg {
 		return SHA256
 	case ES384:
 		return SHA384
-	case ES512, Ed25519, Ed25519ph:
+	case ES512, Ed25519, Ed25519ph, MLDSA65Ed25519:
 		return SHA512
 	case Ed448, Ed448ph:
 		return SHAKE256
@@ -450,6 +470,8 @@ func (s SigAlg) SigSize() int {
 		return 64
 	case BLS12381:
 		return 48 // Compressed G1 point.
+	case MLDSA65Ed25519:
+		return 3373 // ML-DSA-65 sig (3309) || Ed25519 sig (64).
 	case ES384:
 		return 96
 	case Ed448, Ed448ph:
@@ -541,7 +563,7 @@ func (a Alg) Use() Use {
 	switch a.Family() {
 	default:
 		return UseUnknown
-	case EC:
+	case EC, Hybrid:
 		return SigUse
 	case SHA:
 		return HshUse
