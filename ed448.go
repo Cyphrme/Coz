@@ -1,7 +1,10 @@
 package coz
 
 import (
+	"crypto/rand"
 	"crypto/sha3"
+
+	"github.com/cloudflare/circl/sign/ed448"
 
 	"github.com/cloudflare/circl/ecc/goldilocks"
 )
@@ -104,4 +107,31 @@ func verifyEd448(pub, msg, sig B64, ph bool) bool {
 	A.Neg()
 	lhs := c.CombinedMult(S, k, A) // [S]B - [k]A
 	return c.Double(c.Double(lhs)).IsEqual(c.Double(c.Double(R)))
+}
+
+// signEd448 signs digest with the Ed448 seed `prv`, using Ed448ph if ph.
+func signEd448(prv, digest B64, ph bool) B64 {
+	if ph {
+		return ed448.SignPh(ed448.NewKeyFromSeed(prv), digest, ed448Ctx)
+	}
+	return ed448.Sign(ed448.NewKeyFromSeed(prv), digest, ed448Ctx)
+}
+
+// newKeyEd448 generates an Ed448 `prv` (seed) and `pub`.
+func newKeyEd448() (prv, pub B64, err error) {
+	// circl's private key is seed || pub. The 57 byte seed is `prv`.
+	p, pri, err := ed448.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, nil, err
+	}
+	return []byte(pri[:ed448.SeedSize]), B64(p), nil
+}
+
+// calcPubEd448 returns `pub` for the Ed448 seed `prv`, or nil if `prv` is
+// not the seed size.
+func calcPubEd448(prv B64) B64 {
+	if len(prv) != ed448.SeedSize {
+		return nil
+	}
+	return []byte(ed448.NewKeyFromSeed(prv)[ed448.SeedSize:])
 }
