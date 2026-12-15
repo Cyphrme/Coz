@@ -7,6 +7,10 @@
   "ed25519idnc": {"alg":"Ed25519","pub":"7v_______________________________________38"},
   "ed25519phid": {"alg":"Ed25519ph","pub":"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
   "ed25519phidnc": {"alg":"Ed25519ph","pub":"7v_______________________________________38"},
+  "ed448": {"alg":"Ed448","pub":"X9dEm1m0Yf0s54fsYWrUah2hNCSFpw4fig6nXYDpZ3jt8SR2m0bHBhvWeD3x5Q9s0foavq_oJWGA"},
+  "ed448id": {"alg":"Ed448","pub":"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+  "ed448ph": {"alg":"Ed448ph","pub":"X9dEm1m0Yf0s54fsYWrUah2hNCSFpw4fig6nXYDpZ3jt8SR2m0bHBhvWeD3x5Q9s0foavq_oJWGA"},
+  "ed448phid": {"alg":"Ed448ph","pub":"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
   "golden": {"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}
  },
  "cases": [
@@ -95,6 +99,12 @@
   {"name":"ed25519ph non-canonical A","op":"verify","key":"ed25519phidnc","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
   {"name":"ed25519ph non-canonical R","op":"verify","key":"ed25519phid","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"7v_______________________________________38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
   {"name":"ed25519ph S=L","op":"verify","key":"ed25519phid","coz":"{\"pay\":{\"alg\":\"Ed25519ph\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADt0_VcGmMSWNac96Le-d4UAAAAAAAAAAAAAAAAAAAAEA\"}","want":"invalid"},
+  {"name":"ed448","op":"verify","key":"ed448","coz":"{\"pay\":{\"alg\":\"Ed448\"},\"sig\":\"Ib9r5vRas4EHC8wpR0hpD905wXQlEZf-CnQDe8mr_MsVFGoB2jXHPeZQyTT9LOFEMDEpHw-pXEOAlnZ0smP3UMRR87uSs92boFB-if351VLl-7xIV4g41fPKAlmP1UE5nzuRo-O31KVxcposJozgJwIA\"}","want":"valid"},
+  {"name":"ed448 S+L","op":"verify","key":"ed448","coz":"{\"pay\":{\"alg\":\"Ed448\"},\"sig\":\"Ib9r5vRas4EHC8wpR0hpD905wXQlEZf-CnQDe8mr_MsVFGoB2jXHPeZQyTT9LOFEMDEpHw-pXEOAibvMXfa5yeemgoEgJqAIwuC0X6xDsaGp5eAS1Ic41fPKAlmP1UE5nzuRo-O31KVxcposJozgJ0IA\"}","want":"invalid"},
+  {"name":"ed448 low-order","op":"verify","key":"ed448id","coz":"{\"pay\":{\"alg\":\"Ed448\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
+  {"name":"ed448 S=L","op":"verify","key":"ed448id","coz":"{\"pay\":{\"alg\":\"Ed448\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA80RYq5LCeCNVj8WNcsJsIZA21q5J207E6SPKfP___________________________________z8A\"}","want":"invalid"},
+  {"name":"ed448ph","op":"verify","key":"ed448ph","coz":"{\"pay\":{\"alg\":\"Ed448ph\"},\"sig\":\"LGh9vKDp_tsEEZGQfq9uGJWJ_0nWkwtX_9Gl34QWlBbSkYvbr4szV8iTQ6VW7Jtfh8m_rfdmd16AbIEmtBgPJeSHvXSpTNfyg1nPYWjO43ONERqk59Pa1CbLDgBmKvJBvzHeJXEVoLFCSUTMA9uf3SAA\"}","want":"valid"},
+  {"name":"ed448ph low-order","op":"verify","key":"ed448phid","coz":"{\"pay\":{\"alg\":\"Ed448ph\"},\"sig\":\"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"valid"},
   {"name":"key tmb not pub","op":"verify","key":"badtmb","coz":"{\"pay\":{\"alg\":\"ES256\"},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TMB_MISMATCH"},
   {"name":"golden","op":"meta","coz":"{\"pay\":{\"msg\":\"Coz is a cryptographic JSON messaging specification.\",\"alg\":\"ES256\",\"now\":1623132000,\"tmb\":\"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg\",\"typ\":\"cyphr.me/msg/create\"},\"sig\":\"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA\"}","want":"ok","absent":["key"]},
   {"name":"sig missing","op":"meta","coz":"{\"pay\":{\"alg\":\"ES256\"}}","want":"ok","absent":["czd","key","sig"]},
