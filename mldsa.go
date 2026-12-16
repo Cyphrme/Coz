@@ -34,8 +34,15 @@ func mldsaMessage(cad B64) []byte {
 	return append(m, ph[:]...)
 }
 
-// signMLDSA signs `cad` with both halves of `prv`, each over M'. ML-DSA uses
-// FIPS 204's deterministic variant, so a key always gives the same `sig`.
+// mldsaSign signs the ML-DSA-65 half. It is hedged, FIPS 204's default, which
+// mixes in randomness for side-channel resistance. Tests swap in deterministic
+// signing so fixed sigs can be reproduced.
+var mldsaSign = func(k *mldsa.PrivateKey, m []byte) ([]byte, error) {
+	return k.Sign(nil, m, mldsaOpts)
+}
+
+// signMLDSA signs `cad` with both halves of `prv`, each over M'. ML-DSA signing
+// is hedged, so signing the same `cad` twice gives different sigs.
 func signMLDSA(prv, cad B64) (B64, error) {
 	if len(prv) != SEAlg(MLDSA65Ed25519).PrvSize() {
 		return nil, errorf(ErrKey, "incorrect prv length for alg %q; expected %d, given %d", MLDSA65Ed25519, SEAlg(MLDSA65Ed25519).PrvSize(), len(prv))
@@ -45,7 +52,7 @@ func signMLDSA(prv, cad B64) (B64, error) {
 		return nil, err
 	}
 	m := mldsaMessage(cad)
-	pq, err := k.SignDeterministic(m, mldsaOpts)
+	pq, err := mldsaSign(k, m)
 	if err != nil {
 		return nil, err
 	}

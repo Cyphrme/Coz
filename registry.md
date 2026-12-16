@@ -116,8 +116,8 @@ Coz.
   `COMPSIG-MLDSA65-Ed25519-SHA512`. The label binds each half to this alg, so
   neither half verifies as a plain signature of `cad`.
 - The ML-DSA-65 half is pure FIPS 204 ML-DSA with Label as its context. Signing
-  is deterministic (FIPS 204's deterministic variant), so a key gives one `sig`
-  per `cad`.
+  is hedged, FIPS 204's default, which mixes in randomness for side-channel
+  resistance. So a key can give different `sig`s for one `cad`.
 - The Ed25519 half is pure Ed25519 over M' and follows the EdDSA rules above.
 - Each half verifies on its own, and `sig` is valid only if both do.
 - Component keys must be freshly generated and never reused on their own or in
