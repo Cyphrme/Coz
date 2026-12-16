@@ -445,51 +445,61 @@ func TestCodeOf(t *testing.T) {
 }
 
 // FuzzUnmarshal checks that unmarshaling arbitrary bytes into Coz, Pay, and
-// Key does not panic, and that a value that unmarshals marshals to JSON that
-// unmarshals again.
+// Key does not panic, that every error has a code, and that marshaling is
+// stable: a value that unmarshals marshals, unmarshals, and marshals to the
+// same bytes.
 func FuzzUnmarshal(f *testing.F) {
-	for _, s := range []string{
-		``, `null`, `{}`, `[]`,
-		`{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"}`,
-		`{"pay":null}`, `{"pay":{},"can":[null]}`, `{"pay":{},"key":{"tag":5}}`,
-		`{"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`,
-		`{"alg":"BLS12-381","pub":"q6llpSqHQeK3yX6gXMnemXSX-nF6Vy2zyyIP5ntbKWaQvvltX7DhwqWNXKxCQAeSBqqTstZul0TtXt7IBxn4C-1z1PJvm2P-6Y2A32W2deqCxQkaYnGJ9KWZkY7FViNW"}`,
-	} {
+	addVectorSeeds(f, false)
+	for _, s := range []string{``, `null`, `[]`, `{"pay":null}`, `{"pay":{},"can":[null]}`, `{"pay":{},"key":{"tag":5}}`} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		cz := new(Coz)
-		if cz.UnmarshalJSON(b) == nil {
-			out, err := Marshal(cz)
-			if err != nil {
-				t.Fatalf("Marshal of unmarshaled Coz: %v", err)
-			}
-			if err := new(Coz).UnmarshalJSON(out); err != nil {
-				t.Fatalf("unmarshal of marshaled Coz %s: %v", out, err)
-			}
+		if err := cz.UnmarshalJSON(b); err == nil {
+			stable(t, "Coz", cz, func(b []byte) (any, error) {
+				cz := new(Coz)
+				return cz, cz.UnmarshalJSON(b)
+			})
+		} else if CodeOf(err) == "" {
+			t.Fatalf("Coz unmarshal error without code for %q: %v", b, err)
 		}
 		p := new(Pay)
-		if p.UnmarshalJSON(b) == nil {
-			out, err := p.MarshalJSON()
-			if err != nil {
-				t.Fatalf("MarshalJSON of unmarshaled Pay: %v", err)
-			}
-			if err := new(Pay).UnmarshalJSON(out); err != nil {
-				t.Fatalf("unmarshal of marshaled Pay %s: %v", out, err)
-			}
+		if err := p.UnmarshalJSON(b); err == nil {
+			stable(t, "Pay", p, func(b []byte) (any, error) {
+				p := new(Pay)
+				return p, p.UnmarshalJSON(b)
+			})
+		} else if CodeOf(err) == "" {
+			t.Fatalf("Pay unmarshal error without code for %q: %v", b, err)
 		}
 		k := new(Key)
-		if k.UnmarshalJSON(b) == nil {
+		if err := k.UnmarshalJSON(b); err == nil {
+			stable(t, "Key", k, func(b []byte) (any, error) {
+				k := new(Key)
+				return k, k.UnmarshalJSON(b)
+			})
 			k.Valid()
 			k.Consistent()
-			k.Thumbprint()
-			out, err := Marshal(k)
-			if err != nil {
-				t.Fatalf("Marshal of unmarshaled Key: %v", err)
-			}
-			if err := new(Key).UnmarshalJSON(out); err != nil {
-				t.Fatalf("unmarshal of marshaled Key %s: %v", out, err)
-			}
+			k.Thumbprint() // On error, Thumbprint clears tmb.
+		} else if CodeOf(err) == "" {
+			t.Fatalf("Key unmarshal error without code for %q: %v", b, err)
 		}
 	})
+}
+
+// stable checks that v marshals, unmarshals with unmarshal, and marshals
+// again to the same bytes.
+func stable(t *testing.T, name string, v any, unmarshal func([]byte) (any, error)) {
+	out, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal of unmarshaled %s: %v", name, err)
+	}
+	w, err := unmarshal(out)
+	if err != nil {
+		t.Fatalf("unmarshal of marshaled %s %s: %v", name, out, err)
+	}
+	again, err := Marshal(w)
+	if err != nil || !bytes.Equal(out, again) {
+		t.Fatalf("%s marshal not stable: %s then %s, %v", name, out, again, err)
+	}
 }

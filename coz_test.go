@@ -1224,3 +1224,40 @@ func FuzzTimestamp(f *testing.F) {
 		ts.Valid()
 	})
 }
+
+// addVectorSeeds adds the keys and cozies in test/vectors.json as fuzz seeds.
+// With pairs, each seed is a key and its coz; otherwise each is one input.
+func addVectorSeeds(f *testing.F, pairs bool) {
+	b, err := os.ReadFile("test/vectors.json")
+	if err != nil {
+		f.Fatal(err)
+	}
+	var v struct {
+		Keys  map[string]jsontext.Value
+		Cases []vecCase
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		f.Fatal(err)
+	}
+	if !pairs {
+		for _, k := range v.Keys {
+			f.Add([]byte(k))
+		}
+	}
+	for _, c := range v.Cases {
+		coz := []byte(c.Coz)
+		if c.CozB64ut != "" {
+			if coz, err = Decode(c.CozB64ut); err != nil {
+				f.Fatal(err)
+			}
+		}
+		switch key, ok := v.Keys[c.Key]; {
+		case !pairs:
+			f.Add(coz)
+		case ok:
+			f.Add([]byte(key), coz)
+		default:
+			f.Add([]byte(`{}`), coz)
+		}
+	}
+}
