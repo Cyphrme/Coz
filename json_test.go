@@ -350,10 +350,40 @@ func TestUnmarshalErrorTypes(t *testing.T) {
 		{"Pay", func() error { return new(Pay).UnmarshalJSON([]byte(`[]`)) }, "coz.Pay"},
 		{"Key", func() error { return new(Key).UnmarshalJSON([]byte(`[]`)) }, "coz.Key"},
 		{"*Coz field", func() error { return json.Unmarshal([]byte(`{"c":"x"}`), new(outerPtr)) }, "coz.Coz"},
-		{"key now", func() error { return json.Unmarshal([]byte(`{"pay":{},"key":{"now":"x"}}`), new(Coz)) }, "coz.Timestamp"},
+		{"key now", func() error { return json.Unmarshal([]byte(`{"pay":{},"key":{"now":"x"}}`), new(Coz)) }, "/key/now: must be an integer"},
 	} {
 		if err := c.f(); err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "**") {
 			t.Errorf("%s: want error containing %q and no pointer type, got: %v", c.name, c.want, err)
+		}
+	}
+}
+
+// TestPointerError checks that unmarshal errors are prefixed with the JSON
+// pointer of the incorrectly typed value, and keep their code.
+func TestPointerError(t *testing.T) {
+	for _, c := range []struct {
+		name, kind, in, want string
+		code                 Code
+	}{
+		{`key tag`, `coz`, `{"pay":{},"key":{"tag":5}}`, `/key/tag: must be a string`, ErrType},
+		{`pay alg`, `pay`, `{"alg":5}`, `/alg: json: cannot unmarshal JSON number`, ErrType},
+		{`can element`, `coz`, `{"pay":{},"can":["a",5]}`, `/can/1: must be a string`, ErrType},
+		{`key now`, `key`, `{"now":"x"}`, `/now: must be an integer`, ErrTimestamp},
+		{`key pub`, `key`, `{"pub":5}`, `/pub: must be a string`, ErrType},
+		{`can string`, `coz`, `{"pay":{},"can":"x"}`, `/can: must be an array`, ErrType},
+		{`pay msg`, `pay`, `{"msg":5}`, `/msg: must be a string`, ErrType},
+	} {
+		var err error
+		switch c.kind {
+		case "coz":
+			err = new(Coz).UnmarshalJSON([]byte(c.in))
+		case "key":
+			err = new(Key).UnmarshalJSON([]byte(c.in))
+		case "pay":
+			err = new(Pay).UnmarshalJSON([]byte(c.in))
+		}
+		if err == nil || !strings.HasPrefix(err.Error(), c.want) || !errors.Is(err, c.code) {
+			t.Errorf("%s: want error starting with %q and code %s, got: %v", c.name, c.want, c.code, err)
 		}
 	}
 }

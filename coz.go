@@ -312,7 +312,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			names = append(names, name)
 			// Standard fields, if present, must have the type Coz specifies.
 			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
-				return nil, errorf(ErrType, "Pay.UnmarshalJSON: pay.%s must be a string", name)
+				return nil, errorf(ErrType, "/%s: must be a string", name)
 			}
 			switch name {
 			case "alg":
@@ -387,11 +387,11 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 func checkMsgDig(name string, v jsontext.Value) error {
 	switch {
 	case name == "msg" && v.Kind() != '"':
-		return errorf(ErrType, "Pay.UnmarshalJSON: pay.msg must be a string")
+		return errorf(ErrType, "/msg: must be a string")
 	case name == "dig":
 		var dig B64
 		if err := dig.UnmarshalJSON(v); err != nil {
-			return fmt.Errorf("Pay.UnmarshalJSON: pay.dig: %w", err)
+			return fmt.Errorf("/dig: %w", err)
 		}
 		if len(dig) == 0 {
 			return errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.dig must not be empty")
@@ -629,7 +629,7 @@ func jsonErr(err error) error {
 	if errors.As(err, &me) && me.Err != nil && me.GoType != nil &&
 		(reflect.PointerTo(me.GoType).Implements(reflect.TypeFor[json.Unmarshaler]()) ||
 			CodeOf(me.Err) != "") {
-		return jsonErr(me.Err)
+		return ptrErr(me, jsonErr(me.Err))
 	}
 	if errors.As(err, &me) {
 		switch me.GoType {
@@ -644,10 +644,30 @@ func jsonErr(err error) error {
 			if me.GoType != nil && me.GoType.Kind() == reflect.Struct {
 				return withCode(ErrNotObject, err)
 			}
-			return withCode(ErrType, err)
+			return ptrErr(me, withCode(ErrType, err))
 		}
 	}
 	return err
+}
+
+// ptrErr prefixes err with the JSON pointer of the value that failed, such as
+// "/key/tag", so the message says where the error is. An error from a nested
+// unmarshal already starts with its own pointer, so the pointers are joined.
+func ptrErr(me *json.SemanticError, err error) error {
+	p, msg := me.JSONPointer, err.Error()
+	if p == "" || err == nil {
+		return err
+	}
+	msg = strings.TrimSuffix(msg, ` within "` + string(p) + "\"")
+	if strings.HasPrefix(msg, string(p)+"/") {
+		return err // Already prefixed with p, as for a can element.
+	}
+	if strings.HasPrefix(msg, "/") {
+		msg = string(p) + msg
+	} else {
+		msg = string(p) + ": " + msg
+	}
+	return withCode(CodeOf(err), errors.New(msg))
 }
 
 // stringOnly makes a string member error on null or a non-string, which json/v2
@@ -665,7 +685,7 @@ var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 // as nil, like missing.
 func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 	if d.PeekKind() == 'n' {
-		return errorf(ErrType, "Coz: key must not be null")
+		return errorf(ErrType, "must not be null")
 	}
 	v, err := d.ReadValue()
 	if err != nil {
@@ -679,13 +699,20 @@ func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 // as nil, like missing.
 func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	if d.PeekKind() == 'n' {
-		return errorf(ErrType, "Coz: can must not be null")
+		return errorf(ErrType, "must not be null")
 	}
 	v, err := d.ReadValue()
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(v, can, stringOnly) // stringOnly rejects null elements.
+	if v[0] != '[' {
+		return errorf(ErrType, "must be an array")
+	}
+	err = json.Unmarshal(v, can, stringOnly) // stringOnly rejects null elements.
+	if err = jsonErr(err); err != nil && strings.HasPrefix(err.Error(), "/") {
+		err = fmt.Errorf("/can%w", err) // Element pointers are relative to can.
+	}
+	return err
 }
 
 // stringFunc unmarshals a string, erroring on null or a non-string.
@@ -772,13 +799,17 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	// JSON null decodes into int64 as a no-op, leaving 0.
 	if string(bytes.TrimSpace(data)) == "null" {
-		return errorf(ErrTimestamp, "coz.Timestamp: null is invalid")
+		return errorf(ErrTimestamp, "must be an integer")
 	}
 
 	i, ok := parseInt(data)
 	if !ok { // Not a plain integer, so v1 gives the error text.
 		var v int64 // Declared here so only this slow path allocates.
 		if err := jsonv1.Unmarshal(data, &v); err != nil {
+			var ut *jsonv1.UnmarshalTypeError
+			if errors.As(err, &ut) { // A non-integer, such as a string or 1.5.
+				return errorf(ErrTimestamp, "must be an integer")
+			}
 			return errorf(ErrTimestamp, "coz.Timestamp.UnmarshalJSON: %w", err)
 		}
 		i = v
