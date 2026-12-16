@@ -5,6 +5,7 @@ import (
 	"crypto/mldsa"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"testing"
@@ -162,4 +163,108 @@ func TestMLDSARevoke(t *testing.T) {
 	if err := new(Pay).UnmarshalJSON([]byte(p)); !errors.Is(err, ErrRevokeSize) {
 		t.Errorf("pub in a revoke pay should exceed RVK_MAX_SIZE, got %v", err)
 	}
+}
+
+// mldsaVectors returns key "mldsa" and the MLDSA65-Ed25519 cases of
+// test/vectors.json, signed with the RFC 10073 secret key. ML-DSA signing is
+// deterministic here, so regeneration reproduces the same bytes.
+func mldsaVectors() (jsontext.Value, map[string]string, error) {
+	hedged := mldsaSign
+	mldsaSign = func(k *mldsa.PrivateKey, m []byte) ([]byte, error) {
+		return k.SignDeterministic(m, mldsaOpts)
+	}
+	defer func() { mldsaSign = hedged }()
+
+	prv := hexb(mldsaRFC.sk)
+	k := &Key{Alg: SEAlg(MLDSA65Ed25519), Prv: prv, Pub: calcPubMLDSA(prv)}
+	if err := k.Thumbprint(); err != nil {
+		return nil, nil, err
+	}
+	keyJSON := func(k *Key) (jsontext.Value, error) {
+		return Marshal(struct {
+			Alg SEAlg `json:"alg"`
+			Pub B64   `json:"pub"`
+		}{k.Alg, k.Pub})
+	}
+	// cozJSON writes pay, sig, then key, the order of the stored revoke case.
+	cozJSON := func(pay string, sig B64, key *Key) (string, error) {
+		cz := struct {
+			Pay jsontext.Value `json:"pay"`
+			Sig B64            `json:"sig"`
+			Key jsontext.Value `json:"key,omitempty"`
+		}{Pay: jsontext.Value(pay)}
+		cz.Sig = sig
+		if key != nil {
+			b, err := keyJSON(key)
+			if err != nil {
+				return "", err
+			}
+			cz.Key = b
+		}
+		b, err := Marshal(cz)
+		return string(b), err
+	}
+	signPay := func(pay string) (B64, error) {
+		cad, err := Hash(SHA512, []byte(pay))
+		if err != nil {
+			return nil, err
+		}
+		return k.Sign(cad)
+	}
+
+	pay := `{"alg":"MLDSA65-Ed25519"}`
+	sig, err := signPay(pay)
+	if err != nil {
+		return nil, nil, err
+	}
+	flip := func(b B64, i int) B64 { b = bytes.Clone(b); b[i] ^= 1; return b }
+	// Both halves sign the bare cad, without the label, so neither may verify.
+	pq, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), prv[:mldsaPrvSize])
+	if err != nil {
+		return nil, nil, err
+	}
+	cad, _ := Hash(SHA512, []byte(pay))
+	a, err := pq.SignDeterministic(cad, &mldsa.Options{})
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := signEd25519(prv[mldsaPrvSize:], cad, false)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	const now = 1623132000
+	rvkPay := fmt.Sprintf(`{"alg":"MLDSA65-Ed25519","now":%d,"rvk":%d,"tmb":"%s"}`, now, now, k.Tmb)
+	rvkSig, err := signPay(rvkPay)
+	if err != nil {
+		return nil, nil, err
+	}
+	bigPay := fmt.Sprintf(`{"alg":"MLDSA65-Ed25519","now":%d,"rvk":%d,"tmb":"%s","pub":"%s"}`, now, now, k.Tmb, k.Pub)
+	bigSig, err := signPay(bigPay)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	cases := map[string]string{}
+	for _, c := range []struct {
+		name string
+		pay  string
+		sig  B64
+		key  *Key
+	}{
+		{"mldsa", pay, sig, nil},
+		{"mldsa tampered", `{"alg":"MLDSA65-Ed25519","msg":"x"}`, sig, nil},
+		{"mldsa ML-DSA flipped", pay, flip(sig, 10), nil},
+		{"mldsa Ed flipped", pay, flip(sig, mldsaSigSize+10), nil},
+		{"mldsa sig short", pay, sig[:len(sig)-1], nil},
+		{"mldsa bare cad", pay, append(a, b...), nil},
+		{"mldsa revoke", rvkPay, rvkSig, &Key{Alg: k.Alg, Pub: k.Pub}},
+		{"mldsa revoke pub in pay", bigPay, bigSig, nil},
+	} {
+		if cases[c.name], err = cozJSON(c.pay, c.sig, c.key); err != nil {
+			return nil, nil, err
+		}
+	}
+	kj, err := keyJSON(k)
+	return kj, cases, err
 }
