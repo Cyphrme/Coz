@@ -427,6 +427,10 @@ implementation notes that are informative but not normative.
 
 ---
 
+## Supported Algs
+Coz currently supports the signing algs ES224, ES256, ES384, ES512, ES256k,
+Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12-381, and MLDSA65-Ed25519.
+
 ## Coz Verifier
 The Coz verifier is an in-browser tool for signing and verifying.
 
@@ -691,16 +695,6 @@ Like `typ` in `pay`, applications may use `key.typ` to specify custom fields
 static canon, `["alg","pub"]`, is sufficient. Using `alg` in the generation of
 `tmb` ensures the impossibility of algorithms producing colliding thumbprints
 (where one algorithm could produce `pub` values colliding with other algorithms).
-
-#### ECDSA `pub` and `sig` Bytes.
-For ECDSA , (X and Y) and (R and S) are concatenated for `pub` and `sig`
-respectively. For ES512, which unlike the other ECDSA algorithms uses the odd
-numbered P-521, X, Y, R, and S are padded before concatenation.
-
-#### BLS12-381 `pub` and `sig` Bytes.
-BLS12-381 uses small signatures: `pub` is a 96 byte compressed G2 point and
-`sig` is a 48 byte compressed G1 point. It follows the basic ciphersuite of the
-IETF BLS draft, which is not yet an RFC. See the [registry](registry.md).
 
 #### Why use `tmb` and not `pub` for references in messages?
 Coz places no limit on public key size, which can be very large. For example,
