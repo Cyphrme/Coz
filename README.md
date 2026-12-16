@@ -363,7 +363,7 @@ leaked keys. Systems storing Coz keys must accept valid revoke cozies where pay
 is under 2048 bytes and must immediately mark the associated key as revoked,
 even if a future revocation time is specified. Because the public key is
 required for verification but may not have been previously disclosed, best
-practice includes `pub` in the revoke coz or the public key alongside the
+practice includes `pub` in the revoke coz or the public `key` alongside the
 revoke.
 
 Key expiration policies, key rotation, backdating, and alternative revocation

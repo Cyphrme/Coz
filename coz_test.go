@@ -1142,7 +1142,8 @@ func TestErrorsJSON(t *testing.T) {
 }
 
 // TestVectors checks Go against test/vectors.json, the cases shared by every
-// Coz implementation. With -update, it rewrites the outcomes from Go's results.
+// Coz implementation. With -update, it rewrites the outcomes from Go's results
+// and regenerates the MLDSA65-Ed25519 key and cases.
 func TestVectors(t *testing.T) {
 	b, err := os.ReadFile("test/vectors.json")
 	if err != nil {
@@ -1158,8 +1159,23 @@ func TestVectors(t *testing.T) {
 	}
 	var keys map[string]jsontext.Value
 	json.Unmarshal(f.Keys, &keys)
+	mldsaKey, mldsaCases, err := mldsaVectors()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !*update && string(keys["mldsa"]) != string(mldsaKey) {
+		t.Error("key mldsa differs from the generated key; run go test -update")
+	}
+	keys["mldsa"] = mldsaKey
 	lines := []string{}
 	for _, c := range f.Cases {
+		// The MLDSA65-Ed25519 cases are generated, so -update rewrites them too.
+		if coz, ok := mldsaCases[c.Name]; ok {
+			if !*update && c.Coz != coz {
+				t.Errorf("%s: coz differs from the generated vector; run go test -update", c.Name)
+			}
+			c.Coz = coz
+		}
 		want, absent, err := vecRun(c, keys)
 		code := errCode(err)
 		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent)) {
@@ -1171,10 +1187,19 @@ func TestVectors(t *testing.T) {
 	}
 	if *update {
 		comment, _ := Marshal(f.Comment)
-		out := "{\n \"comment\": " + string(comment) + ",\n \"keys\": " + string(f.Keys) +
+		out := "{\n \"comment\": " + string(comment) + ",\n \"keys\": " + string(keysJSON(f.Keys, mldsaKey)) +
 			",\n \"cases\": [\n  " + strings.Join(lines, ",\n  ") + "\n ]\n}\n"
 		if err := os.WriteFile("test/vectors.json", []byte(out), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+// keysJSON returns the raw keys object with the value of key "mldsa" replaced
+// by key, keeping the layout of the other keys.
+func keysJSON(raw jsontext.Value, key jsontext.Value) jsontext.Value {
+	s := string(raw)
+	i := strings.Index(s, `"mldsa": `) + len(`"mldsa": `)
+	j := i + strings.IndexByte(s[i:], '}') + 1
+	return jsontext.Value(s[:i] + string(key) + s[j:])
 }
