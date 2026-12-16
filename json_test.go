@@ -443,3 +443,63 @@ func TestCodeOf(t *testing.T) {
 		}
 	}
 }
+
+// FuzzUnmarshal checks that unmarshaling arbitrary bytes into Coz, Pay, and
+// Key does not panic, that every error has a code, and that marshaling is
+// stable: a value that unmarshals marshals, unmarshals, and marshals to the
+// same bytes.
+func FuzzUnmarshal(f *testing.F) {
+	addVectorSeeds(f, false)
+	for _, s := range []string{``, `null`, `[]`, `{"pay":null}`, `{"pay":{},"can":[null]}`, `{"pay":{},"key":{"tag":5}}`} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		cz := new(Coz)
+		if err := cz.UnmarshalJSON(b); err == nil {
+			stable(t, "Coz", cz, func(b []byte) (any, error) {
+				cz := new(Coz)
+				return cz, cz.UnmarshalJSON(b)
+			})
+		} else if CodeOf(err) == "" {
+			t.Fatalf("Coz unmarshal error without code for %q: %v", b, err)
+		}
+		p := new(Pay)
+		if err := p.UnmarshalJSON(b); err == nil {
+			stable(t, "Pay", p, func(b []byte) (any, error) {
+				p := new(Pay)
+				return p, p.UnmarshalJSON(b)
+			})
+		} else if CodeOf(err) == "" {
+			t.Fatalf("Pay unmarshal error without code for %q: %v", b, err)
+		}
+		k := new(Key)
+		if err := k.UnmarshalJSON(b); err == nil {
+			stable(t, "Key", k, func(b []byte) (any, error) {
+				k := new(Key)
+				return k, k.UnmarshalJSON(b)
+			})
+			k.Valid()
+			k.Consistent()
+			k.Thumbprint() // On error, Thumbprint clears tmb.
+		} else if CodeOf(err) == "" {
+			t.Fatalf("Key unmarshal error without code for %q: %v", b, err)
+		}
+	})
+}
+
+// stable checks that v marshals, unmarshals with unmarshal, and marshals
+// again to the same bytes.
+func stable(t *testing.T, name string, v any, unmarshal func([]byte) (any, error)) {
+	out, err := Marshal(v)
+	if err != nil {
+		t.Fatalf("Marshal of unmarshaled %s: %v", name, err)
+	}
+	w, err := unmarshal(out)
+	if err != nil {
+		t.Fatalf("unmarshal of marshaled %s %s: %v", name, out, err)
+	}
+	again, err := Marshal(w)
+	if err != nil || !bytes.Equal(out, again) {
+		t.Fatalf("%s marshal not stable: %s then %s, %v", name, out, again, err)
+	}
+}

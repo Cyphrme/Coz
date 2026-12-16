@@ -739,3 +739,91 @@ func TestRevokePub(t *testing.T) {
 		t.Error("RevokeWithKey should attach alg, pub, and tmb only")
 	}
 }
+
+// FuzzVerify checks that verifying arbitrary key and coz JSON does not panic,
+// that every error has a code, and that a coz that verifies still verifies
+// after a marshal and unmarshal round trip.
+func FuzzVerify(f *testing.F) {
+	addVectorSeeds(f, true)
+	f.Add([]byte(`{}`), []byte(`{}`))
+	f.Fuzz(func(t *testing.T, kb, cb []byte) {
+		k := new(Key)
+		if err := k.UnmarshalJSON(kb); err != nil && CodeOf(err) == "" {
+			t.Fatalf("Key unmarshal error without code for %q: %v", kb, err)
+		}
+		cz := new(Coz)
+		if err := cz.UnmarshalJSON(cb); err != nil {
+			if CodeOf(err) == "" {
+				t.Fatalf("Coz unmarshal error without code for %q: %v", cb, err)
+			}
+			return
+		}
+		ok, err := k.VerifyCoz(cz)
+		if err != nil && CodeOf(err) == "" {
+			t.Fatalf("VerifyCoz error without code for key %q coz %q: %v", kb, cb, err)
+		}
+		if cz.Key != nil {
+			cz.Key.VerifyCoz(cz)
+		}
+		cz.Meta()
+		if !ok {
+			return
+		}
+		out, err := Marshal(cz)
+		if err != nil {
+			t.Fatalf("Marshal of verified coz: %v", err)
+		}
+		cz2 := new(Coz)
+		if err := cz2.UnmarshalJSON(out); err != nil {
+			t.Fatalf("unmarshal of marshaled verified coz %s: %v", out, err)
+		}
+		if ok, err := k.VerifyCoz(cz2); !ok {
+			t.Fatalf("verified coz %s does not verify after round trip: %v", out, err)
+		}
+	})
+}
+
+// FuzzSignVerify checks that a coz signed by a key of any signing alg
+// verifies, and that changing one byte of the signed coz makes it fail.
+func FuzzSignVerify(f *testing.F) {
+	var keys []*Key
+	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381, MLDSA65Ed25519} {
+		k, err := NewSigningKey(alg)
+		if err != nil {
+			f.Fatal(err)
+		}
+		keys = append(keys, k)
+	}
+	f.Add([]byte(`{"msg":"hi"}`), uint8(1), uint16(3), byte(1))
+	f.Add([]byte(`{"alg":"ES256","now":1623132000,"typ":"x"}`), uint8(1), uint16(40), byte(0x20))
+	f.Add([]byte(`{}`), uint8(5), uint16(0), byte(0xff))
+	f.Fuzz(func(t *testing.T, pay []byte, alg uint8, pos uint16, mask byte) {
+		k := keys[int(alg)%len(keys)]
+		cz, err := k.SignPayJSON(pay)
+		if err != nil {
+			if CodeOf(err) == "" {
+				t.Fatalf("SignPayJSON error without code for %q: %v", pay, err)
+			}
+			return
+		}
+		if ok, err := k.VerifyCoz(cz); !ok {
+			t.Fatalf("%s: signed coz %s does not verify: %v", k.Alg, cz, err)
+		}
+		out, err := Marshal(cz)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mask == 0 {
+			mask = 1
+		}
+		mut := bytes.Clone(out)
+		mut[int(pos)%len(mut)] ^= mask
+		m := new(Coz)
+		if m.UnmarshalJSON(mut) != nil {
+			return // Not a coz, so it cannot verify.
+		}
+		if ok, _ := k.VerifyCoz(m); ok && (!bytes.Equal(m.Pay, cz.Pay) || !bytes.Equal(m.Sig, cz.Sig)) {
+			t.Fatalf("%s: changed coz still verifies: %s -> %s", k.Alg, out, mut)
+		}
+	})
+}

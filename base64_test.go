@@ -1,6 +1,7 @@
 package coz
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -174,4 +175,27 @@ func TestB64UnmarshalJSON(t *testing.T) {
 	if _, err := Decode("!!"); CodeOf(err) != ErrType {
 		t.Errorf("Decode(%q): code %q, want %q", "!!", CodeOf(err), ErrType)
 	}
+}
+
+// FuzzB64 checks that unmarshaling and decoding arbitrary B64 does not panic,
+// and that a B64 that unmarshals marshals to JSON that unmarshals to the same
+// bytes.
+func FuzzB64(f *testing.F) {
+	for _, s := range []string{`""`, `"AA"`, `"A"`, `"AB"`, `"-_"`, `"AA=="`, `null`, `5`, `"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"`, `"!!"`} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		var x B64
+		if x.UnmarshalJSON(b) == nil {
+			out, err := x.MarshalJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var y B64
+			if err := y.UnmarshalJSON(out); err != nil || !bytes.Equal(x, y) {
+				t.Fatalf("B64 %s marshaled to %s, which unmarshals to %v, %v", b, out, y, err)
+			}
+		}
+		Decode(string(b))
+	})
 }

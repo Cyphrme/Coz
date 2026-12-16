@@ -1203,3 +1203,61 @@ func keysJSON(raw jsontext.Value, key jsontext.Value) jsontext.Value {
 	j := i + strings.IndexByte(s[i:], '}') + 1
 	return jsontext.Value(s[:i] + string(key) + s[j:])
 }
+
+// FuzzTimestamp checks that unmarshaling an arbitrary Timestamp does not
+// panic, and that a Timestamp that unmarshals marshals back to the same JSON.
+func FuzzTimestamp(f *testing.F) {
+	for _, s := range []string{`0`, `-0`, `1`, `1623132000`, `9007199254740991`, `9007199254740992`, `-1`, `1.5`, `1e3`, `null`, `"x"`, ``} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		var ts Timestamp
+		if ts.UnmarshalJSON(b) == nil {
+			out, err := ts.MarshalJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(out) != string(bytes.TrimSpace(b)) {
+				t.Fatalf("Timestamp %s marshaled to %s", b, out)
+			}
+		}
+		ts.Valid()
+	})
+}
+
+// addVectorSeeds adds the keys and cozies in test/vectors.json as fuzz seeds.
+// With pairs, each seed is a key and its coz; otherwise each is one input.
+func addVectorSeeds(f *testing.F, pairs bool) {
+	b, err := os.ReadFile("test/vectors.json")
+	if err != nil {
+		f.Fatal(err)
+	}
+	var v struct {
+		Keys  map[string]jsontext.Value
+		Cases []vecCase
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		f.Fatal(err)
+	}
+	if !pairs {
+		for _, k := range v.Keys {
+			f.Add([]byte(k))
+		}
+	}
+	for _, c := range v.Cases {
+		coz := []byte(c.Coz)
+		if c.CozB64ut != "" {
+			if coz, err = Decode(c.CozB64ut); err != nil {
+				f.Fatal(err)
+			}
+		}
+		switch key, ok := v.Keys[c.Key]; {
+		case !pairs:
+			f.Add(coz)
+		case ok:
+			f.Add([]byte(key), coz)
+		default:
+			f.Add([]byte(`{}`), coz)
+		}
+	}
+}
