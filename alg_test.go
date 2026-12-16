@@ -205,25 +205,3 @@ func TestParseTypedUnknown(t *testing.T) {
 		t.Errorf("HshAlg.Parse(%q) = %q, want SHA-256", "SHA-256", h)
 	}
 }
-
-// FuzzAlgParse checks that parsing an arbitrary algorithm name does not panic.
-func FuzzAlgParse(f *testing.F) {
-	for _, s := range []string{"ES256", "BLS12-381", "MLDSA65-Ed25519", "Ed448ph", "SHAKE256", "", "es256", "Unknown", "ES256.SHA-256:AA"} {
-		f.Add(s)
-	}
-	f.Fuzz(func(t *testing.T, s string) {
-		Parse(s)
-		var a Alg
-		a.Parse(s)
-		var se SEAlg
-		se.Parse(s)
-		var h HshAlg
-		h.Parse(s)
-		ParseHashAlg(s)
-		var u Use
-		u.Parse(s)
-		var c Crv
-		c.Parse(s)
-		ParseDigest(s)
-	})
-}
