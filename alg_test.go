@@ -166,7 +166,7 @@ func ExampleAlg_Params() {
 	// {"Name":"Ed448","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152}
 	// {"Name":"Ed448ph","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152}
 	// {"Name":"BLS12-381","Genus":"BLS","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":96,"PubSizeB64":128,"PrvSize":32,"PrvSizeB64":43,"Curve":"BLS12-381","SigSize":48,"SigSizeB64":64}
-	// {"Name":"MLDSA65-Ed25519","Genus":"CompositeMLDSA","Family":"Hybrid","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":1984,"PubSizeB64":2646,"PrvSize":64,"PrvSizeB64":86,"SigSize":3373,"SigSizeB64":4498}
+	// {"Name":"MLDSA65-Ed25519","Genus":"CompositeMLDSA","Family":"Composite","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":1984,"PubSizeB64":2646,"PrvSize":64,"PrvSizeB64":86,"SigSize":3373,"SigSizeB64":4498}
 	// {"Name":"SHA-224","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-224","HashSize":28,"HashSizeB64":38}
 	// {"Name":"SHA-256","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-256","HashSize":32,"HashSizeB64":43}
 	// {"Name":"SHA-384","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-384","HashSize":48,"HashSizeB64":64}

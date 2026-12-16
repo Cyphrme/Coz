@@ -43,7 +43,7 @@ type (
 	//      - Ed448ph
 	//    - BLS
 	//      - BLS12-381
-	//  - Hybrid
+	//  - Composite
 	//    - CompositeMLDSA
 	//      - MLDSA65-Ed25519
 	//  - SHA
@@ -223,7 +223,7 @@ func (a Alg) Family() FamAlg {
 	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph), Alg(BLS12381):
 		return EC
 	case Alg(MLDSA65Ed25519):
-		return Hybrid
+		return Composite
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
 		return SHA
 	}
@@ -308,7 +308,7 @@ const (
 	EC            FamAlg = "EC"
 	SHA           FamAlg = "SHA"
 	RSA           FamAlg = "RSA"
-	Hybrid        FamAlg = "Hybrid" // Algs made of a post-quantum and a classical alg.
+	Composite     FamAlg = "Composite" // Algs that combine two or more component algs.
 )
 
 ////////////////
@@ -419,7 +419,7 @@ func (s SigAlg) FamAlg() FamAlg {
 	case ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381:
 		return EC
 	case MLDSA65Ed25519:
-		return Hybrid
+		return Composite
 	}
 }
 
@@ -563,7 +563,7 @@ func (a Alg) Use() Use {
 	switch a.Family() {
 	default:
 		return UseUnknown
-	case EC, Hybrid:
+	case EC, Composite:
 		return SigUse
 	case SHA:
 		return HshUse
