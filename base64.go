@@ -1,7 +1,6 @@
 package coz
 
 import (
-	"bytes"
 	"encoding/base64"
 )
 
@@ -19,11 +18,12 @@ type B64 []byte
 // UnmarshalJSON implements [json.Unmarshaler].
 func (t *B64) UnmarshalJSON(b []byte) error {
 	// Only a JSON string is b64ut; e.g. true or null would otherwise decode as base64.
-	if len(b) == 0 || b[0] != '"' {
+	// A lone quote would otherwise be trimmed to an empty B64.
+	if len(b) < 2 || b[0] != '"' || b[len(b)-1] != '"' {
 		return errorf(ErrType, "must be a string")
 	}
 	// JSON.Unmarshal returns b encapsulated in quotes which is invalid base64 characters.
-	b = bytes.Trim(b, "\"")
+	b = b[1 : len(b)-1]
 	out := make([]byte, b64ut.DecodedLen(len(b)))
 	n, err := b64ut.Decode(out, b)
 	if err != nil {

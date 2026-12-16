@@ -159,9 +159,11 @@ func TestB64UnmarshalJSON(t *testing.T) {
 		{`"+/"`, "", true}, // Not the URL alphabet.
 		{`"A A"`, "", true},
 		{`"é"`, "", true},
+		{`"`, "", true}, // A lone quote, which is not valid JSON.
 	} {
 		var b B64
-		err := json.Unmarshal([]byte(tt.in), &b)
+		// Called directly, since json.Unmarshal rejects invalid JSON first.
+		err := b.UnmarshalJSON([]byte(tt.in))
 		if (err != nil) != tt.wantErr || string(b) != tt.want || (err == nil && b == nil) {
 			t.Errorf("%s: got %v, %v; want %q, error %v", tt.in, b, err, tt.want, tt.wantErr)
 		}
