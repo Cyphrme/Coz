@@ -390,8 +390,9 @@ methods are outside the scope of Coz.
 cryptographic operations.
 
 Coz supports the signing algs ES224, ES256, ES384, ES512, ES256k, Ed25519,
-Ed25519ph, Ed448, Ed448ph, and BLS12-381. Supported algorithms and their
-parameters are defined in the normative [Coz Algorithm Registry](registry.md).
+Ed25519ph, Ed448, Ed448ph, BLS12-381, and MLDSA65-Ed25519. Supported algorithms
+and their parameters are defined in the normative
+[Coz Algorithm Registry](registry.md).
 Implementations must match these parameters for interoperability and
 correctness. For implementation guidance consult the reference implementation
 (Go).
