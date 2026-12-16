@@ -1070,7 +1070,7 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [GithubCozVerifier]: https://cyphrme.github.io/CozJS/verifier/coz.html
 [Coz]: https://github.com/Cyphrme/Coz
 [CozRust]: https://github.com/Cyphrme/coz-rust
-[CozPy]: https://github.com/Cyphrme/Cozpy]
+[CozPy]: https://github.com/Cyphrme/Cozpy
 [CozJS]: https://github.com/Cyphrme/CozJS
 [CozCLI]: https://github.com/Cyphrme/CozCLI
 [CozX]: https://github.com/Cyphrme/CozX
