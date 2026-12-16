@@ -142,11 +142,20 @@ func TestMLDSARevoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cz, err := k.Revoke()
+	plain, err := k.Revoke()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cz.Key = &Key{Alg: k.Alg, Pub: k.Pub, Tmb: k.Tmb}
+	if bytes.Contains(plain.Pay, []byte(`pub`)) {
+		t.Error("ML-DSA revoke pay should omit pub")
+	}
+	cz, err := k.RevokeWithKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cz.Key == nil || len(cz.Key.Prv) != 0 {
+		t.Fatal("RevokeWithKey should set key without prv")
+	}
 	b, err := Marshal(cz)
 	if err != nil {
 		t.Fatal(err)
