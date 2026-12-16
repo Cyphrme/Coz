@@ -739,3 +739,25 @@ func TestRevokePub(t *testing.T) {
 		t.Error("RevokeWithKey should attach alg, pub, and tmb only")
 	}
 }
+
+// FuzzVerify checks that verifying arbitrary key and coz JSON does not panic.
+func FuzzVerify(f *testing.F) {
+	golden := `{"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`
+	f.Add([]byte(golden), []byte(`{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"}`))
+	f.Add([]byte(golden), []byte(`{"pay":{"alg":"ES256","rvk":1623132000},"key":`+golden+`}`))
+	f.Add([]byte(`{"alg":"Ed25519","pub":"AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`), []byte(`{"pay":{},"sig":"AA"}`))
+	f.Add([]byte(`{}`), []byte(`{}`))
+	f.Fuzz(func(t *testing.T, kb, cb []byte) {
+		k := new(Key)
+		k.UnmarshalJSON(kb)
+		cz := new(Coz)
+		if cz.UnmarshalJSON(cb) != nil {
+			return
+		}
+		k.VerifyCoz(cz)
+		if cz.Key != nil {
+			cz.Key.VerifyCoz(cz)
+		}
+		cz.Meta()
+	})
+}

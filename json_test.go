@@ -443,3 +443,53 @@ func TestCodeOf(t *testing.T) {
 		}
 	}
 }
+
+// FuzzUnmarshal checks that unmarshaling arbitrary bytes into Coz, Pay, and
+// Key does not panic, and that a value that unmarshals marshals to JSON that
+// unmarshals again.
+func FuzzUnmarshal(f *testing.F) {
+	for _, s := range []string{
+		``, `null`, `{}`, `[]`,
+		`{"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"},"sig":"6PGc7F7QKZW7Det4HDHOv7OUZPm8CWdG9GcxYIfu27NsOI-d3MYPf7nl8T-0NZlQJF6CYZiPDwfpXCo_WvTuoA"}`,
+		`{"pay":null}`, `{"pay":{},"can":[null]}`, `{"pay":{},"key":{"tag":5}}`,
+		`{"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`,
+		`{"alg":"BLS12-381","pub":"q6llpSqHQeK3yX6gXMnemXSX-nF6Vy2zyyIP5ntbKWaQvvltX7DhwqWNXKxCQAeSBqqTstZul0TtXt7IBxn4C-1z1PJvm2P-6Y2A32W2deqCxQkaYnGJ9KWZkY7FViNW"}`,
+	} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		cz := new(Coz)
+		if cz.UnmarshalJSON(b) == nil {
+			out, err := Marshal(cz)
+			if err != nil {
+				t.Fatalf("Marshal of unmarshaled Coz: %v", err)
+			}
+			if err := new(Coz).UnmarshalJSON(out); err != nil {
+				t.Fatalf("unmarshal of marshaled Coz %s: %v", out, err)
+			}
+		}
+		p := new(Pay)
+		if p.UnmarshalJSON(b) == nil {
+			out, err := p.MarshalJSON()
+			if err != nil {
+				t.Fatalf("MarshalJSON of unmarshaled Pay: %v", err)
+			}
+			if err := new(Pay).UnmarshalJSON(out); err != nil {
+				t.Fatalf("unmarshal of marshaled Pay %s: %v", out, err)
+			}
+		}
+		k := new(Key)
+		if k.UnmarshalJSON(b) == nil {
+			k.Valid()
+			k.Consistent()
+			k.Thumbprint()
+			out, err := Marshal(k)
+			if err != nil {
+				t.Fatalf("Marshal of unmarshaled Key: %v", err)
+			}
+			if err := new(Key).UnmarshalJSON(out); err != nil {
+				t.Fatalf("unmarshal of marshaled Key %s: %v", out, err)
+			}
+		}
+	})
+}

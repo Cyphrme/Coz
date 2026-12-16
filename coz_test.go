@@ -1203,3 +1203,24 @@ func keysJSON(raw jsontext.Value, key jsontext.Value) jsontext.Value {
 	j := i + strings.IndexByte(s[i:], '}') + 1
 	return jsontext.Value(s[:i] + string(key) + s[j:])
 }
+
+// FuzzTimestamp checks that unmarshaling an arbitrary Timestamp does not
+// panic, and that a Timestamp that unmarshals marshals back to the same JSON.
+func FuzzTimestamp(f *testing.F) {
+	for _, s := range []string{`0`, `-0`, `1`, `1623132000`, `9007199254740991`, `9007199254740992`, `-1`, `1.5`, `1e3`, `null`, `"x"`, ``} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		var ts Timestamp
+		if ts.UnmarshalJSON(b) == nil {
+			out, err := ts.MarshalJSON()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(out) != string(bytes.TrimSpace(b)) {
+				t.Fatalf("Timestamp %s marshaled to %s", b, out)
+			}
+		}
+		ts.Valid()
+	})
+}
