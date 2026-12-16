@@ -404,7 +404,12 @@ func checkMsgDig(name string, v jsontext.Value) error {
 // [json.UnmarshalDecode] for a string, but faster for a single use Decoder.
 func decodeString[T ~string](d *jsontext.Decoder, s *T) error {
 	if d.PeekKind() != '"' {
-		return json.UnmarshalDecode(d, s)
+		switch d.PeekKind() {
+		case 'n', 't', 'f', '0', '[', '{': // A value of another type.
+			// Report the plain form, since the decoder's text names Go types.
+			return errorf(ErrType, "%s: must be a string", d.StackPointer())
+		}
+		return json.UnmarshalDecode(d, s) // Syntax error.
 	}
 	t, err := d.ReadToken()
 	if err != nil {
