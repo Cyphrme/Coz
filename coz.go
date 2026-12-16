@@ -658,7 +658,7 @@ func ptrErr(me *json.SemanticError, err error) error {
 	if p == "" || err == nil {
 		return err
 	}
-	msg = strings.TrimSuffix(msg, ` within "` + string(p) + "\"")
+	msg = strings.TrimSuffix(msg, ` within "`+string(p)+"\"")
 	if strings.HasPrefix(msg, string(p)+"/") {
 		return err // Already prefixed with p, as for a can element.
 	}
