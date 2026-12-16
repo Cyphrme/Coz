@@ -148,7 +148,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 		return jsonErr(err)
 	}
 	if i := emptyB64(czk2.Pub, czk2.Prv, czk2.Tmb); i >= 0 {
-		return errorf(ErrEmpty, "Key.UnmarshalJSON: key.%s must not be empty", []string{"pub", "prv", "tmb"}[i])
+		return errorf(ErrEmpty, "/%s: must not be empty", []string{"pub", "prv", "tmb"}[i])
 	}
 
 	*c = *(*Key)(czk2)
@@ -235,7 +235,7 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 		return nil, err
 	}
 	if names == nil { // A null pay unmarshals without error.
-		return nil, errorf(ErrType, "Coz: pay must not be null")
+		return nil, errorf(ErrType, "/pay: must not be null")
 	}
 	// Auto-update now if present (non-zero).
 	if p.Now != 0 {

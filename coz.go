@@ -153,10 +153,10 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 		return jsonErr(err)
 	}
 	if string(cz2.Pay) == "null" {
-		return errorf(ErrType, "Coz: pay must not be null")
+		return errorf(ErrType, "/pay: must not be null")
 	}
 	if i := emptyB64(cz2.Cad, cz2.Sig, cz2.Czd); i >= 0 {
-		return errorf(ErrEmpty, "Coz: %s must not be empty", []string{"cad", "sig", "czd"}[i])
+		return errorf(ErrEmpty, "/%s: must not be empty", []string{"cad", "sig", "czd"}[i])
 	}
 	*cz = *(*Coz)(cz2)
 	return nil
@@ -318,14 +318,14 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			case "alg":
 				err = decodeString(d, &p2.Alg)
 				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
-					err = errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.alg must not be empty")
+					err = errorf(ErrEmpty, "/alg: must not be empty")
 				}
 			case "now":
 				err = json.UnmarshalDecode(d, &p2.Now)
 			case "tmb":
 				err = json.UnmarshalDecode(d, &p2.Tmb)
 				if err == nil && len(p2.Tmb) == 0 { // Present, so it can't be absent.
-					err = errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.tmb must not be empty")
+					err = errorf(ErrEmpty, "/tmb: must not be empty")
 				}
 			case "typ":
 				err = decodeString(d, &p2.Typ)
@@ -394,7 +394,7 @@ func checkMsgDig(name string, v jsontext.Value) error {
 			return fmt.Errorf("/dig: %w", err)
 		}
 		if len(dig) == 0 {
-			return errorf(ErrEmpty, "Pay.UnmarshalJSON: pay.dig must not be empty")
+			return errorf(ErrEmpty, "/dig: must not be empty")
 		}
 	}
 	return nil
@@ -620,12 +620,12 @@ func checkJSON(b []byte) (topLevelNames []string, err error) {
 
 // jsonErr adds [ErrDuplicate] or [ErrJSON] to a JSON syntax error, and
 // [ErrNotObject] or [ErrType] to a decoder type error. As with encoding/json
-// (v1), errors from UnmarshalJSON methods are not wrapped. It also reports the
-// public type instead of the unexported helper type.
+// (v1), errors from UnmarshalJSON methods are not wrapped. It maps the
+// unexported helper type to the public type.
 func jsonErr(err error) error {
 	var se *jsontext.SyntacticError
 	if errors.As(err, &se) && errors.Is(se.Err, jsontext.ErrDuplicateName) {
-		return errorf(ErrDuplicate, "Coz: JSON duplicate field %q", se.JSONPointer.LastToken())
+		return errorf(ErrDuplicate, "%s: duplicate field", se.JSONPointer)
 	}
 	if se != nil {
 		return withCode(ErrJSON, err)
@@ -647,7 +647,7 @@ func jsonErr(err error) error {
 		}
 		if me.Err == nil { // The decoder's own error, e.g. a number for an object.
 			if me.GoType != nil && me.GoType.Kind() == reflect.Struct {
-				return withCode(ErrNotObject, err)
+				return ptrErr(me, errorf(ErrNotObject, "must be an object"))
 			}
 			return ptrErr(me, withCode(ErrType, err))
 		}
@@ -738,7 +738,7 @@ var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.Un
 	}
 	t, err := d.ReadToken()
 	if err == nil && t.String() == "" {
-		err = errorf(ErrEmpty, "alg must not be empty")
+		err = errorf(ErrEmpty, "must not be empty")
 	}
 	*a = SEAlg(t.String())
 	return err
@@ -787,7 +787,7 @@ const MaxSafeTimestamp Timestamp = 9007199254740991
 // (e.g. manual construction, tests, or custom serialization).
 func (t Timestamp) Valid() error {
 	if t < 0 || t > MaxSafeTimestamp {
-		return errorf(ErrTimestamp, "coz.Timestamp: value given %d is invalid. Must be between 0 and %d inclusive", t, MaxSafeTimestamp)
+		return errorf(ErrTimestamp, "must be between 0 and %d inclusive; given %d", MaxSafeTimestamp, t)
 	}
 	return nil
 }
@@ -826,7 +826,7 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	// a malleable alternate form. Reject any negative token on the raw bytes,
 	// since Valid sees only the decoded value.
 	if b := bytes.TrimSpace(data); i == 0 && len(b) > 0 && b[0] == '-' {
-		return errorf(ErrTimestamp, "coz.Timestamp: value given %s is invalid. Must be between 0 and %d inclusive", b, MaxSafeTimestamp)
+		return errorf(ErrTimestamp, "must be between 0 and %d inclusive; given %s", MaxSafeTimestamp, b)
 	}
 
 	tmp := Timestamp(i)

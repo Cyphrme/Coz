@@ -27,7 +27,7 @@ func (t *B64) UnmarshalJSON(b []byte) error {
 	out := make([]byte, b64ut.DecodedLen(len(b)))
 	n, err := b64ut.Decode(out, b)
 	if err != nil {
-		return errorf(ErrType, "B64: invalid b64ut: %w", err)
+		return errorf(ErrType, "invalid b64ut: %w", err)
 	}
 	*t = B64(out[:n])
 	return nil
