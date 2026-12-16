@@ -271,7 +271,7 @@ func ExampleKey_UnmarshalJSON_duplicate() {
 	fmt.Println(err)
 
 	// Output:
-	// Coz: JSON duplicate field "alg"
+	// /alg: duplicate field
 }
 
 // ExampleKey_SignCoz demonstrates signing a Coz with Key.SignCoz.

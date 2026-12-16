@@ -301,7 +301,7 @@ func ExamplePay_UnmarshalJSON_duplicate() {
 	fmt.Println(err)
 
 	// Output:
-	// Coz: JSON duplicate field "alg"
+	// /alg: duplicate field
 }
 
 // ExampleCoz_UnmarshalJSON_duplicate demonstrates that unmarshalling a `coz` that has duplicate field
@@ -313,7 +313,7 @@ func ExampleCoz_UnmarshalJSON_duplicate() {
 	fmt.Println(err)
 
 	// Output:
-	// Coz: JSON duplicate field "pay"
+	// /coz/pay: duplicate field
 }
 
 // ExampleCoz_embed demonstrates how to embed a JSON `coz` into a third party
@@ -786,8 +786,8 @@ func ExampleTimestamp_marshal() {
 
 	// Output:
 	// {"now":1623132000,"rvk":9007199254740991}
-	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given 9007199254740992 is invalid. Must be between 0 and 9007199254740991 inclusive
-	// json: error calling MarshalJSON for type *coz.Timestamp: coz.Timestamp: value given -1 is invalid. Must be between 0 and 9007199254740991 inclusive
+	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
+	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
 // TestTimestampJSON checks that `now` and `rvk` accept only integers from 0

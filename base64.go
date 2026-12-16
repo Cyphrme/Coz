@@ -20,14 +20,14 @@ type B64 []byte
 func (t *B64) UnmarshalJSON(b []byte) error {
 	// Only a JSON string is b64ut; e.g. true or null would otherwise decode as base64.
 	if len(b) == 0 || b[0] != '"' {
-		return errorf(ErrType, "B64: JSON value must be a string; given %s", b)
+		return errorf(ErrType, "must be a string")
 	}
 	// JSON.Unmarshal returns b encapsulated in quotes which is invalid base64 characters.
 	b = bytes.Trim(b, "\"")
 	out := make([]byte, b64ut.DecodedLen(len(b)))
 	n, err := b64ut.Decode(out, b)
 	if err != nil {
-		return errorf(ErrType, "B64: invalid b64ut: %w", err)
+		return errorf(ErrType, "invalid b64ut: %w", err)
 	}
 	*t = B64(out[:n])
 	return nil

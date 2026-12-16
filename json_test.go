@@ -132,10 +132,10 @@ func TestJSONStrict(t *testing.T) {
 		name, json, err string
 		code            Code
 	}{
-		{"duplicate", `{"alg":"ES256","alg":"ES384"}`, `Coz: JSON duplicate field "alg"`, ErrDuplicate},
-		{"duplicate escaped", `{"alg":"ES256","\u0061lg":"ES384"}`, `Coz: JSON duplicate field "alg"`, ErrDuplicate},
-		{"duplicate nested", `{"a":{"b":1,"b":2}}`, `Coz: JSON duplicate field "b"`, ErrDuplicate},
-		{"duplicate in array", `{"a":[1,{"b":1,"b":2}]}`, `Coz: JSON duplicate field "b"`, ErrDuplicate},
+		{"duplicate", `{"alg":"ES256","alg":"ES384"}`, `/alg: duplicate field`, ErrDuplicate},
+		{"duplicate escaped", `{"alg":"ES256","\u0061lg":"ES384"}`, `/alg: duplicate field`, ErrDuplicate},
+		{"duplicate nested", `{"a":{"b":1,"b":2}}`, `duplicate field`, ErrDuplicate},
+		{"duplicate in array", `{"a":[1,{"b":1,"b":2}]}`, `duplicate field`, ErrDuplicate},
 		{"invalid UTF-8 value", "{\"a\":\"\xff\"}", "invalid UTF-8", ErrJSON},
 		{"invalid UTF-8 name", "{\"\xff\":1}", "invalid UTF-8", ErrJSON},
 		{"surrogate", `{"a":"\ud800"}`, "invalid surrogate pair", ErrJSON},
@@ -335,8 +335,8 @@ func TestCompactPay(t *testing.T) {
 	}
 }
 
-// TestUnmarshalErrorTypes checks that unmarshal errors name the public type,
-// not the unexported unmarshal helper type.
+// TestUnmarshalErrorTypes checks that a non-object Coz, Pay, or Key errors
+// with "must be an object", without naming a Go type.
 func TestUnmarshalErrorTypes(t *testing.T) {
 	type outerPtr struct {
 		C *Coz `json:"c"`
@@ -346,14 +346,54 @@ func TestUnmarshalErrorTypes(t *testing.T) {
 		f    func() error
 		want string
 	}{
-		{"Coz", func() error { return new(Coz).UnmarshalJSON([]byte(`[]`)) }, "coz.Coz"},
-		{"Pay", func() error { return new(Pay).UnmarshalJSON([]byte(`[]`)) }, "coz.Pay"},
-		{"Key", func() error { return new(Key).UnmarshalJSON([]byte(`[]`)) }, "coz.Key"},
-		{"*Coz field", func() error { return json.Unmarshal([]byte(`{"c":"x"}`), new(outerPtr)) }, "coz.Coz"},
-		{"key now", func() error { return json.Unmarshal([]byte(`{"pay":{},"key":{"now":"x"}}`), new(Coz)) }, "coz.Timestamp"},
+		{"Coz", func() error { return new(Coz).UnmarshalJSON([]byte(`[]`)) }, "must be an object"},
+		{"Pay", func() error { return new(Pay).UnmarshalJSON([]byte(`[]`)) }, "must be an object"},
+		{"Key", func() error { return new(Key).UnmarshalJSON([]byte(`[]`)) }, "must be an object"},
+		{"*Coz field", func() error { return json.Unmarshal([]byte(`{"c":"x"}`), new(outerPtr)) }, "must be an object"},
+		{"key now", func() error { return json.Unmarshal([]byte(`{"pay":{},"key":{"now":"x"}}`), new(Coz)) }, "/key/now: must be an integer"},
 	} {
 		if err := c.f(); err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "**") {
 			t.Errorf("%s: want error containing %q and no pointer type, got: %v", c.name, c.want, err)
+		}
+	}
+}
+
+// TestPointerError checks that unmarshal errors are prefixed with the JSON
+// pointer of the incorrectly typed value, and keep their code.
+func TestPointerError(t *testing.T) {
+	for _, c := range []struct {
+		name, kind, in, want string
+		code                 Code
+	}{
+		{`key tag`, `coz`, `{"pay":{},"key":{"tag":5}}`, `/key/tag: must be a string`, ErrType},
+		{`pay alg`, `pay`, `{"alg":5}`, `/alg: must be a string`, ErrType},
+		{`pay typ`, `pay`, `{"typ":true}`, `/typ: must be a string`, ErrType},
+		{`can element`, `coz`, `{"pay":{},"can":["a",5]}`, `/can/1: must be a string`, ErrType},
+		{`key now`, `key`, `{"now":"x"}`, `/now: must be an integer`, ErrTimestamp},
+		{`key pub`, `key`, `{"pub":5}`, `/pub: must be a string`, ErrType},
+		{`can string`, `coz`, `{"pay":{},"can":"x"}`, `/can: must be an array`, ErrType},
+		{`pay msg`, `pay`, `{"msg":5}`, `/msg: must be a string`, ErrType},
+		{`key number`, `coz`, `{"key":5}`, `/key: must be an object`, ErrNotObject},
+		{`coz array`, `coz`, `[]`, `must be an object`, ErrNotObject},
+		{`pay null`, `coz`, `{"pay":null}`, `/pay: must not be null`, ErrType},
+		{`empty cad`, `coz`, `{"cad":""}`, `/cad: must not be empty`, ErrEmpty},
+		{`empty key pub`, `coz`, `{"key":{"pub":""}}`, `/key/pub: must not be empty`, ErrEmpty},
+		{`empty key alg`, `key`, `{"alg":""}`, `/alg: must not be empty`, ErrEmpty},
+		{`empty pay alg`, `pay`, `{"alg":""}`, `/alg: must not be empty`, ErrEmpty},
+		{`pay dig b64`, `pay`, `{"dig":"!!"}`, `/dig: invalid b64ut`, ErrType},
+		{`pay now -0`, `pay`, `{"now":-0}`, `/now: must be between 0 and`, ErrTimestamp},
+	} {
+		var err error
+		switch c.kind {
+		case "coz":
+			err = new(Coz).UnmarshalJSON([]byte(c.in))
+		case "key":
+			err = new(Key).UnmarshalJSON([]byte(c.in))
+		case "pay":
+			err = new(Pay).UnmarshalJSON([]byte(c.in))
+		}
+		if err == nil || !strings.HasPrefix(err.Error(), c.want) || !errors.Is(err, c.code) {
+			t.Errorf("%s: want error starting with %q and code %s, got: %v", c.name, c.want, c.code, err)
 		}
 	}
 }

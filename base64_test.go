@@ -105,7 +105,7 @@ func ExampleB64_non_strict_decode() {
 
 	// Output:
 	// &{hOk}
-	// unmarshalling error:  B64: invalid b64ut: illegal base64 data at input byte 2
+	// unmarshalling error:  invalid b64ut: illegal base64 data at input byte 2
 	// invalid character '\n' in string
 	// invalid character '\r' in string
 }
