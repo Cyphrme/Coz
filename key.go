@@ -95,7 +95,7 @@ func NewSigningKey(alg SigAlg) (c *Key, err error) {
 }
 
 // Thumbprint sets `tmb` on the key with [Thumbprint]. On error, tmb is set to
-// nil.
+// nil so an unverified tmb is never kept.
 func (c *Key) Thumbprint() (err error) {
 	c.Tmb, err = Thumbprint(c)
 	return err
