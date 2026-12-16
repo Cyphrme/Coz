@@ -389,13 +389,10 @@ methods are outside the scope of Coz.
 `alg` specifies a parameter set and is a single source of truth for Coz
 cryptographic operations.
 
-Coz supports the signing algs ES224, ES256, ES384, ES512, ES256k, Ed25519,
-Ed25519ph, Ed448, Ed448ph, BLS12-381, and MLDSA65-Ed25519. Supported algorithms
-and their parameters are defined in the normative
-[Coz Algorithm Registry](registry.md).
-Implementations must match these parameters for interoperability and
-correctness. For implementation guidance consult the reference implementation
-(Go).
+Supported algorithms and their parameters are defined in the normative [Coz
+Algorithm Registry](registry.md). Implementations must match these parameters
+for interoperability and correctness. For implementation guidance consult the
+reference implementation (Go).
 
 For key algorithms, Coz assumes a **Deterministic Public-from-Private
 Derivability** property: `pub` can be deterministically derived from `prv` and
@@ -429,6 +426,10 @@ The following sections contain additional guidance, examples, philosophy, and
 implementation notes that are informative but not normative.
 
 ---
+
+## Supported Algs
+Coz currently supports the signing algs ES224, ES256, ES384, ES512, ES256k,
+Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12-381, and MLDSA65-Ed25519.
 
 ## Coz Verifier
 The Coz verifier is an in-browser tool for signing and verifying.
