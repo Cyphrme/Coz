@@ -492,7 +492,12 @@ func (c *Key) Consistent() (err error) {
 	return nil
 }
 
+// revokePubMax is the largest pub that Revoke puts in pay: ES512's 132 bytes,
+// the largest classical pub.
+const revokePubMax = 132
+
 // Revoke returns a signed revoke coz and sets `rvk` on the key itself.
+// Revoke includes `pub` in `pay` when `pub` is at most 132 bytes.
 func (c *Key) Revoke() (coz *Coz, err error) {
 	err = c.Consistent()
 	if err != nil {
@@ -505,6 +510,13 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	r.Rvk = r.Now
 	r.Tmb = c.Tmb
 	// If needing "typ" populated, use Sign.
+	// Classical keys carry pub in pay so the revoke is self-contained; larger
+	// post-quantum keys go in the coz's key instead (see RevokeWithKey).
+	if len(c.Pub) <= revokePubMax {
+		r.Struct = struct {
+			Pub B64 `json:"pub"`
+		}{c.Pub}
+	}
 
 	// SignPayRaw, since SignCoz would set now again and now could differ from rvk.
 	// Signing refuses a revoked key, so clear `rvk` while signing, as CozJS does.
@@ -517,6 +529,17 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	}
 	c.Rvk = r.Now // Sets `Key.Rvk` to the same value as the self-revoke coz.
 	return coz, nil
+}
+
+// RevokeWithKey returns a signed revoke coz with the public key in `key`, for
+// keys whose `pub` is too large for a revoke `pay`.
+func (c *Key) RevokeWithKey() (*Coz, error) {
+	cz, err := c.Revoke()
+	if err != nil {
+		return nil, err
+	}
+	cz.Key = &Key{Alg: c.Alg, Pub: c.Pub, Tmb: c.Tmb} // Never prv.
+	return cz, nil
 }
 
 // IsRevoked returns true if the given Key is marked as revoked.

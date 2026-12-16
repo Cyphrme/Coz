@@ -476,19 +476,47 @@ func ExampleKey_IsRevoked() {
 	// true
 }
 
+// ExampleKey_RevokeWithKey demonstrates a revoke that carries the public key in
+// the coz's key, outside pay.
+func ExampleKey_RevokeWithKey() {
+	gk2 := GoldenKey // Make a copy
+	cz, err := gk2.RevokeWithKey()
+	if err != nil {
+		panic(err)
+	}
+	b, err := Marshal(cz)
+	if err != nil {
+		panic(err)
+	}
+	got := new(Coz)
+	if err := got.UnmarshalJSON(b); err != nil {
+		panic(err)
+	}
+	fmt.Println(got.Key.VerifyCoz(got))
+	pay := new(Pay)
+	if err := pay.UnmarshalJSON(got.Pay); err != nil {
+		panic(err)
+	}
+	fmt.Println(pay.IsRevoke())
+
+	// Output:
+	// true <nil>
+	// true
+}
+
 // ExampleCoz_verifyRevoke demonstrates the validity of the README's revoke example.
 func ExampleCoz_verifyRevoke() {
 	var goldenVerifyBinary = json.RawMessage(`{
   "pay": {
     "alg": "ES256",
-    "msg": "Posted my private key online",
     "now": 1623132000,
-    "rvk": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g",
-    "typ": "cyphr.me/key/revoke"
+    "typ": "cyphr.me/key/revoke",
+    "rvk": 1623132000,
+    "msg": "Posted my private key online",
+    "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"
   },
-  "sig": "psGduF6IbPE_0FRgesk8IxTxxvHU3aqnxssQHB_SxF17-Mx2GeQk_kdOmVycNgB8NTOKC9DauemjImzT2pXIMw"
+  "sig": "fApf5EHoBNtML_dy4aJy5Aji7um9vtrAa1Bewd36mQ1QXoD8Qy-zfVQdDD6z6sKlQqylrt3miHqc99MzeN7dfg"
 }`)
 
 	coz := new(Coz)
@@ -693,5 +721,21 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestRevokePub checks that Revoke puts pub in pay for a classical key, and
+// that RevokeWithKey attaches the public key without prv.
+func TestRevokePub(t *testing.T) {
+	gk := GoldenKey // Make a copy
+	cz, err := gk.RevokeWithKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(cz.Pay, []byte(`pub`)) {
+		t.Error("ES256 revoke pay should include pub")
+	}
+	if cz.Key == nil || !bytes.Equal(cz.Key.Pub, gk.Pub) || len(cz.Key.Prv) != 0 || cz.Key.Rvk != 0 {
+		t.Error("RevokeWithKey should attach alg, pub, and tmb only")
 	}
 }
