@@ -509,14 +509,14 @@ func ExampleCoz_verifyRevoke() {
 	var goldenVerifyBinary = json.RawMessage(`{
   "pay": {
     "alg": "ES256",
-    "msg": "Posted my private key online",
     "now": 1623132000,
-    "rvk": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g",
-    "typ": "cyphr.me/key/revoke"
+    "typ": "cyphr.me/key/revoke",
+    "rvk": 1623132000,
+    "msg": "Posted my private key online",
+    "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"
   },
-  "sig": "psGduF6IbPE_0FRgesk8IxTxxvHU3aqnxssQHB_SxF17-Mx2GeQk_kdOmVycNgB8NTOKC9DauemjImzT2pXIMw"
+  "sig": "fApf5EHoBNtML_dy4aJy5Aji7um9vtrAa1Bewd36mQ1QXoD8Qy-zfVQdDD6z6sKlQqylrt3miHqc99MzeN7dfg"
 }`)
 
 	coz := new(Coz)
