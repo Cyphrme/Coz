@@ -26,8 +26,12 @@ keys are shown in the sections that use them:
   `tmb` `wawS8v__nm-BpdVcplOL3xAZ2pv6I-88pbdfDL6G8zk`, stands for an
   organization that publishes a key for its announcements.
 
-The `typ` values, such as `cyphr.me/session`, are examples. Applications choose
-their own `typ` values and the custom fields that go with them.
+Coz leaves `typ` application-defined. The examples in this guide follow the
+`<auth>/<noun>[/<noun>...]/<verb>` grammar. The first unit is the
+authority, often a domain. One or more nouns name the resource, and the
+last unit is the verb. The examples prefer CRUD verbs such as `create`,
+`read`, `update`, `upsert`, and `delete`, and use domain-specific verbs
+such as `revoke` or `delegate` when CRUD does not fit.
 
 ## Verifying examples
 
@@ -64,25 +68,25 @@ the token without looking up a session, which makes sessions stateless.
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/session",
+    "typ": "cyphr.me/session/create",
     "sub": "user-123",
     "exp": 1623135600,
     "scope": "read"
   },
-  "sig": "ofrptiP3xn8LOllvwNdxVRmnyuQwne0nKV9iWH-oS0wjAGzJKQSXjEQKC-QMS4yGGx6TxII8FuAz5eyQ83JGZQ"
+  "sig": "99cQyDvvGwoUPwnWJZ1dSCS_CR-oqqQnoRghTsy9MMsoW1PyosrSZ4sfZ3My8jRn6b0XxIZoz1E7QgSIgnr1hQ"
 }
 ```
 
 For transport, minify the coz to one line. As an HTTP bearer token:
 
 ```http
-Authorization: Bearer {"pay":{"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/session","sub":"user-123","exp":1623135600,"scope":"read"},"sig":"ofrptiP3xn8LOllvwNdxVRmnyuQwne0nKV9iWH-oS0wjAGzJKQSXjEQKC-QMS4yGGx6TxII8FuAz5eyQ83JGZQ"}
+Authorization: Bearer {"pay":{"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/session/create","sub":"user-123","exp":1623135600,"scope":"read"},"sig":"99cQyDvvGwoUPwnWJZ1dSCS_CR-oqqQnoRghTsy9MMsoW1PyosrSZ4sfZ3My8jRn6b0XxIZoz1E7QgSIgnr1hQ"}
 ```
 
 Or as a cookie:
 
 ```http
-Set-Cookie: session={"pay":{"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/session","sub":"user-123","exp":1623135600,"scope":"read"},"sig":"ofrptiP3xn8LOllvwNdxVRmnyuQwne0nKV9iWH-oS0wjAGzJKQSXjEQKC-QMS4yGGx6TxII8FuAz5eyQ83JGZQ"}; Path=/; Secure; HttpOnly; SameSite=Lax
+Set-Cookie: session={"pay":{"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/session/create","sub":"user-123","exp":1623135600,"scope":"read"},"sig":"99cQyDvvGwoUPwnWJZ1dSCS_CR-oqqQnoRghTsy9MMsoW1PyosrSZ4sfZ3My8jRn6b0XxIZoz1E7QgSIgnr1hQ"}; Path=/; Secure; HttpOnly; SameSite=Lax
 ```
 
 The server verifies the signature, then checks `exp` and `scope`. The `tmb`
@@ -115,11 +119,11 @@ The user's signed response, naming the server it is meant for in `aud`:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
-    "typ": "cyphr.me/login",
+    "typ": "cyphr.me/login/create",
     "nonce": "Q2hhbGxlbmdlLW5vbmNlLTQy",
     "aud": "https://example.com"
   },
-  "sig": "0ZnQR_q_98xTFkVNO938aUsXVBdxgrk9R0Mrs9eeYukweK2QBz58wZGBdQqvyXKXeQzYgcOy1hEHAHyon9dBZg"
+  "sig": "A5RUvg9NFulSPHPQ0e7KmFx3sP8jUBUwElxKL4TPgtdiw5dPzQfVeLC4sLJBBAUv-J3rMxvcHIRbF12UJo4PPA"
 }
 ```
 
@@ -140,11 +144,11 @@ A comment signed by the example user key:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
-    "typ": "cyphr.me/comment",
+    "typ": "cyphr.me/comment/create",
     "msg": "Signed comments cannot be edited without breaking the signature.",
     "thread": "t-42"
   },
-  "sig": "kbaxLd2Y6o237S1YnkGfiqG39CGCpHpHE-rHooLMf4MDC6pK1Tek47X4GgsWwbAyBXC7GW88bS-FCGzKz-KrnA"
+  "sig": "9laONpEyI0r6dRrZscAxqFnqkeRql15geTgWLbiwBUdh3CwSb3xmEJ43zMPyQvdMxQluEayj1geALxBZlED9Qg"
 }
 ```
 
@@ -156,11 +160,11 @@ A vote by the same user:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
-    "typ": "cyphr.me/vote",
+    "typ": "cyphr.me/vote/upsert",
     "target": "t-42",
     "vote": 1
   },
-  "sig": "K8tCIotc_TWE9BXArgL8A3yn8Wyoug2u0W6qLTGilGJ7p_2ZOUxRD7AyCyKUTmna9w0UJ0RnwnZc7fzc_vEiUw"
+  "sig": "2s8i9FOm-WY50ll0dUWkQyLWwdLD_QsKzXOUAxCz3Vc0cJTpaP52hiZ6FG3NMaYAJxCZnlVRkiq0fgbRjzueDg"
 }
 ```
 
@@ -181,10 +185,10 @@ An announcement signed by the golden key:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/announce",
+    "typ": "cyphr.me/notice/create",
     "msg": "Scheduled maintenance on 2026-12-20."
   },
-  "sig": "P770a3eiQNtjwVQdFSQpNNuhQ7qYggk2pOoDnABIFI1e6-68sE_Ows0utmNBJrysCLH0e6vcqvCgK8gG7Ig2zw"
+  "sig": "iaae1yx20HV3b2LH5Q-01eheMpMtC8cnvDZNw_QjKBd1-HfKPjU6A8QOuUx2ZnCu13LmrKIzEXNgXUStODzTnw"
 }
 ```
 
@@ -202,7 +206,7 @@ messages from that key.
     "rvk": 1623132000,
     "pub": "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"
   },
-  "sig": "vbx5k0v_C1KhVmBl2LChiy9yhnzY_rfbem7e1dRsbmlZjlli70y2-5Ch8WKGJEEvFgcaIr_ZTPOh8d8zqDhWlQ"
+  "sig": "VPgQ5wygpFFfJzZ-V7QUeb71UA8eG0YAEAxJ3uHApQdSdQBsdSct04V6_VGnjtcBuF_-2Nr1t3eRo2wLw-zYeA"
 }
 ```
 
@@ -238,10 +242,10 @@ A signed notice:
     "alg": "ES256",
     "now": 1797467847,
     "tmb": "wawS8v__nm-BpdVcplOL3xAZ2pv6I-88pbdfDL6G8zk",
-    "typ": "cyphr.me/announce",
+    "typ": "archive.example/notice/create",
     "msg": "This is an official notice from the archive."
   },
-  "sig": "X1ehDYjE6aw73jknsH7PriMHmV270xwZPN1_pvQwf5xTeUESPQsAjO8OA2SORegzzdEXFUlPbIStBpEPOsfzgw"
+  "sig": "gW7_xNgxifhrU8YowwbfgdlOzJ3n9XnnJ6LRQ4t9Fo1VYjjbFHZE3QZssSuUpfS-HfK_6iaAvwV7ZSsZL8VfKg"
 }
 ```
 
@@ -255,11 +259,11 @@ it:
     "alg": "ES256",
     "now": 1797467900,
     "tmb": "wawS8v__nm-BpdVcplOL3xAZ2pv6I-88pbdfDL6G8zk",
-    "typ": "cyphr.me/key/revoke",
+    "typ": "archive.example/key/revoke",
     "rvk": 1797467900,
     "pub": "H7sywfZegEYEHx7W6Lwr5reJlNFg7p3tZm0hXFjFJ_zfddeD0JwEw0eOJnpxwbxdpbhRDJTl96auODrF3WsJWw"
   },
-  "sig": "L1yrKXkbpr_5OQrFu5Qiwp8T_tA0w0g4PuP_leDIs7Nzqvc_eTJgCQ76gMkEPJMihSqCOeoj8seQ2rkQVQS2hQ"
+  "sig": "-kvPnnZEHQElQkSvBH4aRvFhL8vT9lMMKXfsuMQi1w5zJ3kqM3so0trKaXFs_ltpmQrxfGVNlA0dj7s3ytxvNg"
 }
 ```
 
@@ -281,11 +285,11 @@ repository, the same digest as in the README's binary example:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/release",
+    "typ": "cyphr.me/release/create",
     "file": "coz_logo_icon_256.png",
     "dig": "oDBDAg4xplHQby6iQ2lZMS1Jz4Op0bNoD5LK3KxEUZo"
   },
-  "sig": "Ex2mHdOy17hS1EmNpFhUPA5P_DszgITq74ZneFM0a1Z5AGce3nYviudnMGbnr4QYjCLunGIS1wkKDqbSMLKb7g"
+  "sig": "FBUqHFAIKPMcTmebxYeJEgCuCjHIehJTQWverSonXpAOd8HzJVC5N_Y8KK_lDJS__pQ4Hku1Eq36vkaCFEFzYQ"
 }
 ```
 
@@ -309,10 +313,10 @@ Signed webhook, sent for example in a header:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/webhook",
+    "typ": "cyphr.me/webhook/create",
     "dig": "DDXv8iXIuj_3Y9DpGQf-e1Aw4YE39JDMD1uxLAaF1H4"
   },
-  "sig": "QGOIsj7M_1FIRy-0t4fvSsc54cRlTU9wKyFrlpkW_0VIBc_A6CRxNkjCkMBAcCfrlZPmJP9MwoObJ79eJ1zOWA"
+  "sig": "jNZMkijhbI7cJBBFNAsIkUaUZ4EHcv5ndNTONyjMFxMu7WgSWwvsOkZrakryO0hQo3gV8ry736BGIOorAgH_Ow"
 }
 ```
 
@@ -333,15 +337,15 @@ Entry 1:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/audit",
+    "typ": "cyphr.me/audit/create",
     "event": "received",
     "item": "evidence-7"
   },
-  "sig": "eRxxhXSDGtkxTk2Bv8bPD12zUlUGrlQejtcSv4LumlQEU0G0Qg2BgfZ72GsZH2LzWH5UCvdaGx4d9ky4XEd2qA"
+  "sig": "W0G2vuw0aXui2A4AurDVe6oFCluXSIL2_BL2PDXSPYYi_1RaREqG3MKlqxpaYBUK4CjL6yqnm4yW_asyShFBtw"
 }
 ```
 
-Entry 1 has `czd` `MPDiNxD1faWxq_2C16lT1NVnuHCW-CgOr7ZZk0t-ka8`. Entry 2
+Entry 1 has `czd` `bNIB7zBpcNskMswnn4Z2-wMG083ZjLW6e4b4nkCNiyw`. Entry 2
 records it in `prev`:
 
 ```json
@@ -350,16 +354,16 @@ records it in `prev`:
     "alg": "ES256",
     "now": 1623132600,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/audit",
+    "typ": "cyphr.me/audit/create",
     "event": "transferred",
     "item": "evidence-7",
-    "prev": "MPDiNxD1faWxq_2C16lT1NVnuHCW-CgOr7ZZk0t-ka8"
+    "prev": "bNIB7zBpcNskMswnn4Z2-wMG083ZjLW6e4b4nkCNiyw"
   },
-  "sig": "fg4ZNe-eE44wc7BgGxeFEHkWkxfWCI2oFZa7-yoizix__ZYoy5H7ltvdWNKjNm8qYE3LpEL0FY2rL30gMXmuuA"
+  "sig": "bhXYv5pVK8knHwGCwuJcrmo4J3CnnF7xacsCjudVgEgpHJy00l_oRVEQ80kaP0wiPL3hHwDPh8prvNWoFf5vtA"
 }
 ```
 
-Entry 2 has `czd` `fFtPvq7pn26jiPo3yIEEIt9SLpa7zoBf_0YDs2vQSC0`. Entry 3
+Entry 2 has `czd` `-7Zc25Uwq-yAvENGyy7KJvwrPnK6qVjIrt52W46_hgE`. Entry 3
 records it:
 
 ```json
@@ -368,12 +372,12 @@ records it:
     "alg": "ES256",
     "now": 1623133200,
     "tmb": "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg",
-    "typ": "cyphr.me/audit",
+    "typ": "cyphr.me/audit/create",
     "event": "released",
     "item": "evidence-7",
-    "prev": "fFtPvq7pn26jiPo3yIEEIt9SLpa7zoBf_0YDs2vQSC0"
+    "prev": "-7Zc25Uwq-yAvENGyy7KJvwrPnK6qVjIrt52W46_hgE"
   },
-  "sig": "Kw1IreqxvUQkGQaK4laIVDFT1FEavPGb9vqaZQ6W5P4hn6BoqR_G_my6IAyygNP3D3Pu8kgbxNHiwSD-rGjxyw"
+  "sig": "8iZia1c7BY4G3nAayaslA3xNQDg-lvZGMNrGSyV12ocaCue5_x51lsJI_-P7YTA2wXOEwsvDeue13wpOpfVwAQ"
 }
 ```
 
@@ -399,7 +403,7 @@ may act for a time. Here the golden key delegates to the example user key:
     },
     "exp": 1625724000
   },
-  "sig": "xs3S1ajoVTOoAoOA_dJjtGGFqj2O_yrSbJtGVO19-hx2n-tQEFKhMMwKzIpKGrmfTqfwuIUwDm2-qbMtZE9i9A"
+  "sig": "J5P9sqoZiqIz9qfcqbAhBjd2w1xwpvytZ4oE5aKHvDAOQC7Eq_SscG4S-9xxJfQQuKlW3W4aUpq9I2E-HnuKSg"
 }
 ```
 
@@ -419,13 +423,13 @@ forwarded it:
         "alg": "ES256",
         "now": 1623132000,
         "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
-        "typ": "cyphr.me/msg",
+        "typ": "cyphr.me/msg/create",
         "msg": "Hello from the user."
       },
-      "sig": "XLQ3fhBhP8zhb4P0fYoBlPUFI_aIKzUUUpCctnGzHCMYsmNZyRvX3wUBboVLY313huHvS-I4Jwi1Oa7qViScOg"
+      "sig": "Zstv8GLN3hoQQiv0I6B8YAqMzBw6TjqmLvIMyivQdNsEpPB61r8_rDnY-tvJWvK8gv41ywmhG7In_czMQ7uo6g"
     }
   },
-  "sig": "rvXoeoAEb-48l0QZ3J4tVZTVH0fFFcgQWUPNDN-WpKlIcgViKlq8CjD4txGHahQMcfFfwvMT7qNFqvwMM9RLkA"
+  "sig": "GYBqnygNASOyeo3TzrDvNQdmc56NmiXtYigyCN4MeLFmPwW4nC5SNxU2nRV898qR11BdDoo118FSTA3VetMXOg"
 }
 ```
 
