@@ -94,10 +94,10 @@ tells the server which issuer key to use.
 
 ## 2. Passwordless login
 
-Instead of a password, the user proves they hold a private key. The server
-sends a random challenge (`nonce`). The user signs it with their key, and the
-server verifies the signature with the user's registered public key. Because
-the nonce is random and used once, a copied response cannot be replayed.
+Instead of a password, the user proves they hold a private key. The client
+signs a coz with only `alg`, `now`, `tmb`, and `typ` and sends it in one
+request, so logging in needs no extra round trip. The server verifies the
+signature with the user's registered public key.
 
 Example user key:
 
@@ -111,7 +111,7 @@ Example user key:
 }
 ```
 
-The user's signed response, naming the server it is meant for in `aud`:
+The user's signed login:
 
 ```json
 {
@@ -119,16 +119,19 @@ The user's signed response, naming the server it is meant for in `aud`:
     "alg": "ES256",
     "now": 1623132000,
     "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
-    "typ": "cyphr.me/login/create",
-    "nonce": "Q2hhbGxlbmdlLW5vbmNlLTQy",
-    "aud": "https://example.com"
+    "typ": "cyphr.me/user/login/create"
   },
-  "sig": "A5RUvg9NFulSPHPQ0e7KmFx3sP8jUBUwElxKL4TPgtdiw5dPzQfVeLC4sLJBBAUv-J3rMxvcHIRbF12UJo4PPA"
+  "sig": "mm_QpAWYvAEf24gJ-snkhZBspzJTcp7k96wvoNNe0G1Faesawcn9o8TXeU5m3byVxDrvzMhapcOrNBPRClZMeQ"
 }
 ```
 
-The server checks that the signature verifies, that `nonce` matches the
-challenge it sent and has not been used, and that `aud` is itself.
+The authority in `typ`, `cyphr.me`, already binds the coz to the server, so no
+separate `aud` field is needed. `now` bounds how fresh the login must be, and
+within that window the server can reject a `czd` it has already seen, which
+prevents replay.
+
+A server-issued nonce can be added only when client clocks cannot be trusted
+or strict challenge-response is needed.
 
 ## 3. Signed user comments and votes
 
