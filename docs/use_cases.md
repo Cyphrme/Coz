@@ -1,7 +1,9 @@
 # Coz Use Cases
 
 This guide shows common ways to use Coz, with complete signed examples. Every
-example is signed with a real key, and may be verified as shown.
+example is signed with a real key, and may be verified as shown in
+[Verifying examples](#verifying-examples). The keys used are listed in
+[Keys](#keys).
 
 
 ## 1. Passwordless login
@@ -45,7 +47,8 @@ challenge-response is needed.
 
 The server verifies the login's `sig`, `tmb`, and `now`, then responds with a
 signed Coz bearer token, which the client sends with later requests. See
-"Bearer tokens and stateless sessions" below.
+[Bearer tokens and stateless sessions](#8-bearer-tokens-and-stateless-sessions)
+below.
 
 ```json
 {
@@ -79,9 +82,10 @@ A comment signed by the example user key:
     "now": 1623132000,
     "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
     "typ": "cyphr.me/comment/create",
+    "sub": "pubh2CMNOY55R9GNWrbLR2SU7IpMAp47Sxk6D0TYt3k",
     "msg": "Signed comments cannot be edited without breaking the signature."
   },
-  "sig": "m6Jro8cuuoCoGpVc9a5P3OwUrLmycWROzpmaXXIAJcUNevptVUm-uX40ftoYTC8S8-CV3hoy8QuI9uGZEv0m4A"
+  "sig": "wBFYD1Zo9ipQhxi-EMITxBc9aub83pVmHvZmWVhhVLdD-SpoyGJjX1ToHOec553x9p7bRpTrUxtAjUBP-Lft7Q"
 }
 ```
 
@@ -94,17 +98,18 @@ A vote by the same user:
     "now": 1623132000,
     "tmb": "otgPkmkLqM4zCrRLYDHDH8Y8g5N8-86s_f2cwNIy-A0",
     "typ": "cyphr.me/vote/upsert",
-    "sub": "pubh2CMNOY55R9GNWrbLR2SU7IpMAp47Sxk6D0TYt3k",
+    "sub": "URjY-kRSZ_65I2Nlv1RUNJy3cB8oNv8kZCArGvSMsmI",
     "vote": 1
   },
-  "sig": "fasw8mCrwFYUqIU0vV3VQOSsekNB6WIaB-O2rmvJuEJjclfjLZD9VpL4z0WXNjHPFYFIBjdHA5P8-6ghpiNe1w"
+  "sig": "5n9k4aDU56qPzHIA2qluxG3AWT1rtPE5W-k3ws0YYoFa26icX7T0E8_s0HLfrT4KKJs_W6eVsz7FswYi4eib-Q"
 }
 ```
 
-`sub` is the comment's target, identified with content addressing.
+`sub` is the content-addressed subject: the topic for a comment, and the
+comment's `czd` for a vote on that comment.
 
 
-## 5. Coz instead of PGP for signed notices
+## 3. Coz instead of PGP for signed notices
 
 Some sites publish a PGP public key so readers can check that later official
 messages are authentic. For example, the farewell page of Anna's Archive ends by
@@ -160,7 +165,7 @@ If the key is compromised, a revoke tells readers to stop trusting it:
 ```
 
 
-## 6. Release and file signing
+## 4. Release and file signing
 
 To sign a release file, put the file's digest in `dig` and sign the coz. A
 downloader hashes the file and compares it with `dig`, then verifies the
@@ -183,7 +188,7 @@ repository, the same digest as in the README's binary example:
 }
 ```
 
-## 7. Signed webhooks and API requests
+## 5. Signed webhooks and API requests
 
 A webhook sender signs the request so the receiver knows it is authentic. The
 body itself can be sent as usual; the coz carries the body's digest in `dig`.
@@ -213,7 +218,7 @@ Signed webhook, sent for example in a header:
 The receiver verifies the signature, checks that `dig` matches the body, and
 checks that `now` is recent.
 
-## 8. Audit logs and chain of custody
+## 6. Audit logs and chain of custody
 
 Each log entry can name the previous entry by its `czd`, the digest of the
 previous coz's `cad` and `sig`. Changing or removing an earlier entry changes
@@ -274,7 +279,7 @@ records it:
 To check the chain, verify each entry's signature and compare each `prev`
 with the `czd` of the entry before it. `coz meta` prints a coz's `czd`.
 
-## 9. Delegation
+## 7. Delegation
 
 An authority can sign a user's key to say that the key belongs to that user or
 may act for a time. Here the golden key delegates to the example user key:
@@ -301,7 +306,7 @@ may act for a time. Here the golden key delegates to the example user key:
 
 
 
-## 1. Bearer tokens and stateless sessions
+## 8. Bearer tokens and stateless sessions
 
 A server can issue a coz as a bearer token. The token carries the
 session data, such as the user (`sub`), an expiration time (`exp`), and
@@ -338,7 +343,7 @@ Set-Cookie: session={"pay":{"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYc
 The server verifies the signature, then checks `exp` and `scope`. The `tmb`
 tells the server which issuer key to use.
 
-## 3. Signed announcements and message verification
+## 9. Signed announcements and message verification
 
 An organization publishes its public key and `tmb`. Readers compare the `tmb`
 of a received key with the published `tmb`, then verify announcements with that
@@ -377,7 +382,7 @@ messages from that key.
 }
 ```
 
-## 7. Wrapped cozies
+## 10. Wrapped cozies
 A coz can also wrap another coz. Here the golden key signs a coz whose pay
 contains the user's signed coz, for example to attest that it received or
 forwarded it:
