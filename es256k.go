@@ -8,6 +8,46 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 )
 
+// es256kAlg implements [AlgImpl] and [PubChecker] for ES256k.
+type es256kAlg struct {
+	params Params
+}
+
+// Params returns the algorithm parameters.
+func (a es256kAlg) Params() Params { return a.params }
+
+// Generate creates a new secp256k1 key pair.
+func (a es256kAlg) Generate() (prv, pub B64, err error) { return newKeyES256k() }
+
+// Pub returns pub (X || Y) for prv, or nil if prv is invalid.
+func (a es256kAlg) Pub(prv B64) B64 { return calcPubES256k(prv) }
+
+// CheckPub errors if pub is not a valid point on secp256k1.
+func (a es256kAlg) CheckPub(pub B64) error {
+	_, err := parsePubES256k(pub)
+	return err
+}
+
+// Sign hashes digest with SHA-256 and signs it with prv.
+func (a es256kAlg) Sign(prv, digest B64) (B64, error) {
+	// `cad` is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
+	hashed, err := Hash(a.params.Hash, digest)
+	if err != nil {
+		return nil, err
+	}
+	return signES256k(prv, hashed)
+}
+
+// Verify hashes digest with SHA-256 and verifies sig under pub.
+func (a es256kAlg) Verify(pub, digest, sig B64) bool {
+	// `cad` is the message, so ECDSA verifies over H(cad).
+	hashed, err := Hash(a.params.Hash, digest)
+	if err != nil {
+		return false
+	}
+	return verifyES256k(pub, hashed, sig)
+}
+
 // secp256k1Order is the order N of secp256k1. Go's standard library has no
 // secp256k1, so ES256k (ECDSA over secp256k1 with SHA-256) uses dcrd's package.
 var secp256k1Order = new(big.Int).Set(secp256k1.S256().Params().N)
@@ -36,15 +76,15 @@ func parsePubES256k(pub []byte) (*secp256k1.PublicKey, error) {
 // signES256k signs the digest with `prv` and returns R || S, each 32 bytes. The
 // digest should be SHA-256. Signing is deterministic (RFC 6979) and always
 // yields a low-S signature.
-func (c *Key) signES256k(digest []byte) (B64, error) {
+func signES256k(prv, digest []byte) (B64, error) {
 	if len(digest) == 0 {
 		return nil, errors.New("ecdsa: hash cannot be empty") // Same as crypto/ecdsa.
 	}
-	prv, err := parsePrvES256k(c.Prv)
+	k, err := parsePrvES256k(prv)
 	if err != nil {
 		return nil, err
 	}
-	sig := ecdsa.Sign(prv, digest)
+	sig := ecdsa.Sign(k, digest)
 	r, s := sig.R(), sig.S()
 	var out [64]byte
 	r.PutBytesUnchecked(out[:32])
@@ -54,14 +94,14 @@ func (c *Key) signES256k(digest []byte) (B64, error) {
 
 // verifyES256k verifies `sig` (R || S) over digest. Verify requires: exact
 // length, R and S in [1, N-1], low-S (S <= N/2), and a valid on-curve `pub`.
-func (c *Key) verifyES256k(digest []byte, sig []byte) bool {
+func verifyES256k(pub, digest, sig []byte) bool {
 	if len(digest) == 0 {
 		return false // crypto/ecdsa rejects an empty digest.
 	}
 	if len(sig) != ES256k.SigSize() {
 		return false
 	}
-	pub, err := parsePubES256k(c.Pub)
+	pk, err := parsePubES256k(pub)
 	if err != nil {
 		return false
 	}
@@ -72,7 +112,7 @@ func (c *Key) verifyES256k(digest []byte, sig []byte) bool {
 	if r.IsZero() || s.IsZero() || s.IsOverHalfOrder() {
 		return false
 	}
-	return ecdsa.NewSignature(&r, &s).Verify(digest, pub)
+	return ecdsa.NewSignature(&r, &s).Verify(digest, pk)
 }
 
 // calcPubES256k returns `pub` (X || Y) for `prv`, or nil if `prv` is invalid.

@@ -39,15 +39,6 @@ func parsePubBLS(pub B64) (*blsPub, error) {
 	return k, nil
 }
 
-// checkPubBLS errors if alg is BLS12-381 and `pub` is not a valid point.
-func (c *Key) checkPubBLS() error {
-	if c.Alg.SigAlg() != BLS12381 {
-		return nil
-	}
-	_, err := parsePubBLS(c.Pub)
-	return err
-}
-
 // signBLS signs `cad` with `prv` and returns the compressed G1 signature. BLS
 // hashes the message to the curve itself, so `cad` is not pre-hashed. Signing
 // is deterministic.
@@ -103,3 +94,29 @@ func newKeyBLS() (prv, pub B64, err error) {
 	pub, err = k.PublicKey().MarshalBinary()
 	return prv, pub, err
 }
+
+// blsAlg implements [AlgImpl] and [PubChecker] for BLS12-381.
+type blsAlg struct {
+	params Params
+}
+
+// Params returns the algorithm parameters.
+func (a blsAlg) Params() Params { return a.params }
+
+// Generate creates a new BLS12-381 key pair.
+func (a blsAlg) Generate() (prv, pub B64, err error) { return newKeyBLS() }
+
+// Pub returns pub for prv, or nil if prv is invalid.
+func (a blsAlg) Pub(prv B64) B64 { return calcPubBLS(prv) }
+
+// CheckPub errors if pub is not a valid G2 point.
+func (a blsAlg) CheckPub(pub B64) error {
+	_, err := parsePubBLS(pub)
+	return err
+}
+
+// Sign signs digest with prv.
+func (a blsAlg) Sign(prv, digest B64) (B64, error) { return signBLS(prv, digest) }
+
+// Verify verifies sig over digest under pub.
+func (a blsAlg) Verify(pub, digest, sig B64) bool { return verifyBLS(pub, digest, sig) }

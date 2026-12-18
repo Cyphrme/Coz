@@ -6,7 +6,6 @@ import (
 	"crypto/sha512"
 	"hash"
 	"math"
-	"slices"
 	"strings"
 
 	"golang.org/x/crypto/sha3"
@@ -113,49 +112,29 @@ const (
 	SHAKE256       HshAlg = "SHAKE256"
 )
 
-// Algs includes all algs, including
-// unknown algs, SigAlg, EncAlg, and HshAlg.
+// Algs includes all algs, including unknown algs, SigAlg, EncAlg, HshAlg, and
+// any algs registered with [RegisterAlg]. Signing algs are added by init.
 var Algs = map[string]Alg{
-	string(UnknownAlg):     Alg(UnknownAlg),
-	string(UnknownSigAlg):  Alg(UnknownSigAlg),
-	string(ES224):          Alg(ES224),
-	string(ES256):          Alg(ES256),
-	string(ES384):          Alg(ES384),
-	string(ES512):          Alg(ES512),
-	string(ES256k):         Alg(ES256k),
-	string(Ed25519):        Alg(Ed25519),
-	string(Ed25519ph):      Alg(Ed25519ph),
-	string(Ed448):          Alg(Ed448),
-	string(Ed448ph):        Alg(Ed448ph),
-	string(BLS12381):       Alg(BLS12381),
-	string(MLDSA65Ed25519): Alg(MLDSA65Ed25519),
-	string(UnknownEncAlg):  Alg(UnknownEncAlg),
-	string(UnknownHshAlg):  Alg(UnknownHshAlg),
-	string(SHA224):         Alg(SHA224),
-	string(SHA256):         Alg(SHA256),
-	string(SHA384):         Alg(SHA384),
-	string(SHA512):         Alg(SHA512),
-	string(SHA3224):        Alg(SHA3224),
-	string(SHA3256):        Alg(SHA3256),
-	string(SHA3384):        Alg(SHA3384),
-	string(SHA3512):        Alg(SHA3512),
-	string(SHAKE128):       Alg(SHAKE128),
-	string(SHAKE256):       Alg(SHAKE256),
+	string(UnknownAlg):    Alg(UnknownAlg),
+	string(UnknownSigAlg): Alg(UnknownSigAlg),
+	string(UnknownEncAlg): Alg(UnknownEncAlg),
+	string(UnknownHshAlg): Alg(UnknownHshAlg),
+	string(SHA224):        Alg(SHA224),
+	string(SHA256):        Alg(SHA256),
+	string(SHA384):        Alg(SHA384),
+	string(SHA512):        Alg(SHA512),
+	string(SHA3224):       Alg(SHA3224),
+	string(SHA3256):       Alg(SHA3256),
+	string(SHA3384):       Alg(SHA3384),
+	string(SHA3512):       Alg(SHA3512),
+	string(SHAKE128):      Alg(SHAKE128),
+	string(SHAKE256):      Alg(SHAKE256),
 }
 
+// SigAlgs lists the signing algs, including any registered with [RegisterAlg].
+// Core signing algs are appended by init in canonical order.
 var SigAlgs = []SigAlg{
 	UnknownSigAlg,
-	ES224,
-	ES256,
-	ES384,
-	ES512,
-	ES256k,
-	Ed25519,
-	Ed25519ph,
-	Ed448,
-	Ed448ph,
-	BLS12381,
-	MLDSA65Ed25519,
 }
 
 // EncAlgs lists the encryption algs.
@@ -197,17 +176,12 @@ func (a *Alg) Parse(s string) {
 
 // Genus returns the genus of Alg.
 func (a Alg) Genus() GenAlg {
+	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
+		return e.params.Genus
+	}
 	switch a {
 	default:
 		return UnknownGenAlg
-	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k):
-		return ECDSA
-	case Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph):
-		return EdDSA
-	case Alg(BLS12381):
-		return BLS
-	case Alg(MLDSA65Ed25519):
-		return CompositeMLDSA
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512):
 		return SHA2
 	case Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
@@ -217,13 +191,12 @@ func (a Alg) Genus() GenAlg {
 
 // Family returns the family of Alg.
 func (a Alg) Family() FamAlg {
+	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
+		return e.params.Family
+	}
 	switch a {
 	default:
 		return UnknownFamAlg
-	case Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph), Alg(Ed448), Alg(Ed448ph), Alg(BLS12381):
-		return EC
-	case Alg(MLDSA65Ed25519):
-		return Composite
 	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
 		return SHA
 	}
@@ -321,7 +294,7 @@ const (
 
 // SigAlg returns SEAlg as type SigAlg, or UnknownSigAlg if SEAlg is not a signature alg.
 func (se SEAlg) SigAlg() SigAlg {
-	if slices.Contains(SigAlgs, SigAlg(se)) {
+	if _, ok := lookupAlgEntry(SigAlg(se)); ok {
 		return SigAlg(se)
 	}
 	return UnknownSigAlg
@@ -361,50 +334,20 @@ func (se SEAlg) SigSize() int {
 	return SigAlg(se).SigSize()
 }
 
-// PubSize returns the byte size of `pub`.  Returns 0 on invalid algorithm.
-//
-// For ECDSA `pub` is the concatenation of X and Y.
+// PubSize returns the byte size of `pub`, or 0 on an invalid algorithm.
 func (se SEAlg) PubSize() int {
-	switch SigAlg(se) {
-	default:
-		return 0
-	case Ed25519, Ed25519ph:
-		return 32
-	case ES224:
-		return 56
-	case Ed448, Ed448ph:
-		return 57
-	case ES256, ES256k:
-		return 64
-	case BLS12381:
-		return 96 // Compressed G2 point.
-	case ES384:
-		return 96
-	case ES512:
-		return 132 // X and Y are 66 bytes (Rounded up for P521)
-	case MLDSA65Ed25519:
-		return 1984 // ML-DSA-65 pub (1952) || Ed25519 pub (32).
+	if e, ok := lookupAlgEntry(SigAlg(se)); ok {
+		return e.params.PubSize
 	}
+	return 0
 }
 
-// PrvSize returns the byte size of `prv`. Returns 0 on invalid algorithm.
+// PrvSize returns the byte size of `prv`, or 0 on an invalid algorithm.
 func (se SEAlg) PrvSize() int {
-	switch SigAlg(se) {
-	default:
-		return 0
-	case ES224:
-		return 28
-	case ES256, ES256k, Ed25519, Ed25519ph, BLS12381:
-		return 32
-	case ES384:
-		return 48
-	case Ed448, Ed448ph:
-		return 57
-	case MLDSA65Ed25519:
-		return 64 // ML-DSA-65 seed (32) || Ed25519 seed (32).
-	case ES512:
-		return 66 // Rounded up for P521
+	if e, ok := lookupAlgEntry(SigAlg(se)); ok {
+		return e.params.PrvSize
 	}
+	return 0
 }
 
 ////////////////
@@ -413,75 +356,35 @@ func (se SEAlg) PrvSize() int {
 
 // FamAlg returns the family of SigAlg.
 func (s SigAlg) FamAlg() FamAlg {
-	switch s {
-	default:
-		return UnknownFamAlg
-	case ES224, ES256, ES384, ES512, ES256k, Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381:
-		return EC
-	case MLDSA65Ed25519:
-		return Composite
+	if e, ok := lookupAlgEntry(s); ok {
+		return e.params.Family
 	}
+	return UnknownFamAlg
 }
 
 // Genus returns the genus of SigAlg.
 func (s SigAlg) Genus() GenAlg {
-	switch s {
-	default:
-		return UnknownGenAlg
-	case ES224, ES256, ES384, ES512, ES256k:
-		return ECDSA
-	case Ed25519, Ed25519ph, Ed448, Ed448ph:
-		return EdDSA
-	case BLS12381:
-		return BLS
-	case MLDSA65Ed25519:
-		return CompositeMLDSA
+	if e, ok := lookupAlgEntry(s); ok {
+		return e.params.Genus
 	}
+	return UnknownGenAlg
 }
 
 // Hash returns the hash algorithm of SigAlg.
 func (s SigAlg) Hash() HshAlg {
-	switch s {
-	default:
-		return UnknownHshAlg
-	case ES224:
-		return SHA224
-	case ES256, ES256k, BLS12381:
-		return SHA256
-	case ES384:
-		return SHA384
-	case ES512, Ed25519, Ed25519ph, MLDSA65Ed25519:
-		return SHA512
-	case Ed448, Ed448ph:
-		return SHAKE256
+	if e, ok := lookupAlgEntry(s); ok {
+		return e.params.Hash
 	}
+	return UnknownHshAlg
 }
 
-// SigSize returns the signature size in bytes of SigAlg.
-//
-// Ed25519's SigSize is from RFC8032_5.1.6.6.
+// SigSize returns the signature size in bytes of SigAlg, or 0 on an invalid
+// algorithm.
 func (s SigAlg) SigSize() int {
-	switch s {
-	default:
-		return 0
-	case ES224:
-		return 56
-	case ES256, ES256k, Ed25519, Ed25519ph:
-		return 64
-	case BLS12381:
-		return 48 // Compressed G1 point.
-	case MLDSA65Ed25519:
-		return 3373 // ML-DSA-65 sig (3309) || Ed25519 sig (64).
-	case ES384:
-		return 96
-	case Ed448, Ed448ph:
-		return 114
-	case ES512:
-		// Curve P-521 uses 521 bits. This is then padded up the the nearest
-		// byte (528) for R and S. 132 = (528*2)/8, not 128, 131, or 130.25.
-		// See https://datatracker.ietf.org/doc/html/rfc4754#section-7
-		return 132
+	if e, ok := lookupAlgEntry(s); ok {
+		return e.params.SigSize
 	}
+	return 0
 }
 
 ////////////////
@@ -560,14 +463,13 @@ const (
 
 // Use returns the use of Alg.
 func (a Alg) Use() Use {
-	switch a.Family() {
-	default:
-		return UseUnknown
-	case EC, Composite:
+	if _, ok := lookupAlgEntry(SigAlg(a)); ok {
 		return SigUse
-	case SHA:
+	}
+	if a.Family() == SHA {
 		return HshUse
 	}
+	return UseUnknown
 }
 
 // Parse parses the name s into Use, or UseUnknown if s is not a known use.
@@ -609,26 +511,10 @@ const (
 
 // Curve returns the curve of Alg, or empty if Alg has no curve.
 func (a Alg) Curve() Crv {
-	switch SigAlg(a) {
-	default:
-		return ""
-	case ES224:
-		return P224
-	case ES256:
-		return P256
-	case ES384:
-		return P384
-	case ES512:
-		return P521 // The curve != the alg
-	case ES256k:
-		return Secp256k1
-	case Ed25519, Ed25519ph:
-		return Curve25519
-	case Ed448, Ed448ph:
-		return Curve448
-	case BLS12381:
-		return CurveBLS12381
+	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
+		return e.params.Curve
 	}
+	return ""
 }
 
 // Parse parses the name s into Crv, or UnknownCrv if s is not a known curve.
