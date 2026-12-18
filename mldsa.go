@@ -111,3 +111,24 @@ func newKeyMLDSA() (prv, pub B64, err error) {
 	}
 	return append(k.Bytes(), edPrv...), append(k.PublicKey().Bytes(), edPub...), nil
 }
+
+// mldsaAlg implements [SigAlgImpl] for MLDSA65-Ed25519.
+type mldsaAlg struct {
+	params Params
+}
+
+// Params implements [SigAlgImpl].
+func (a mldsaAlg) Params() Params { return a.params }
+
+// Generate implements [SigAlgImpl].
+func (a mldsaAlg) Generate() (prv, pub B64, err error) { return newKeyMLDSA() }
+
+// Pub implements [SigAlgImpl], returning pub for prv, or nil if prv is
+// invalid.
+func (a mldsaAlg) Pub(prv B64) B64 { return calcPubMLDSA(prv) }
+
+// Sign implements [SigAlgImpl].
+func (a mldsaAlg) Sign(prv, digest B64) (B64, error) { return signMLDSA(prv, digest) }
+
+// Verify implements [SigAlgImpl].
+func (a mldsaAlg) Verify(pub, digest, sig B64) bool { return verifyMLDSA(pub, digest, sig) }

@@ -47,44 +47,16 @@ func (c Key) String() string {
 
 // NewKey generates a new Coz key.
 func NewKey(alg SEAlg) (c *Key, err error) {
+	e, ok := lookupAlgEntry(SigAlg(alg))
+	if !ok {
+		return nil, errorf(ErrUnknownAlg, "NewKey: unsupported alg %q", alg)
+	}
 	c = new(Key)
 	c.Alg = alg
-
-	switch c.Alg.SigAlg() {
-	default:
-		return nil, errorf(ErrUnknownAlg, "NewKey: unsupported alg %q", alg)
-	case ES224, ES256, ES384, ES512:
-		c.Prv, c.Pub, err = newKeyECDSA(c.Alg)
-		if err != nil {
-			return nil, err
-		}
-	case ES256k:
-		c.Prv, c.Pub, err = newKeyES256k()
-		if err != nil {
-			return nil, err
-		}
-	case Ed25519, Ed25519ph:
-		c.Prv, c.Pub, err = newKeyEd25519()
-		if err != nil {
-			return nil, err
-		}
-	case Ed448, Ed448ph:
-		c.Prv, c.Pub, err = newKeyEd448()
-		if err != nil {
-			return nil, err
-		}
-	case BLS12381:
-		c.Prv, c.Pub, err = newKeyBLS()
-		if err != nil {
-			return nil, err
-		}
-	case MLDSA65Ed25519:
-		c.Prv, c.Pub, err = newKeyMLDSA()
-		if err != nil {
-			return nil, err
-		}
+	c.Prv, c.Pub, err = e.impl.Generate()
+	if err != nil {
+		return nil, err
 	}
-
 	c.Now = Now()
 	return c, c.Thumbprint()
 }
@@ -108,13 +80,7 @@ func Thumbprint(c *Key) (tmb B64, err error) {
 		return nil, errorf(ErrKey, "Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
 	// ECDSA and Ed448 pub must be a valid point.
-	if err := c.checkPubEcdsa(); err != nil {
-		return nil, errorf(ErrKey, "Thumbprint: %w", err)
-	}
-	if err := c.checkPubEd448(); err != nil {
-		return nil, errorf(ErrKey, "Thumbprint: %w", err)
-	}
-	if err := c.checkPubBLS(); err != nil {
+	if err := c.checkPub(); err != nil {
 		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
 	return thumbprint(c)
@@ -165,33 +131,20 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 // pay.alg and pay.tmb matches with Key.  Use SignPay, SignCoz, SignPayJSON,
 // and/or VerifyCoz if needing Coz validation.
 func (c *Key) Sign(digest B64) (sig B64, err error) {
-	if len(c.Prv) != c.Alg.PrvSize() {
-		return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected %d, given %d", c.Alg, c.Alg.PrvSize(), len(c.Prv))
-	}
-
-	switch c.Alg.SigAlg().Genus() {
-	default:
+	e, ok := lookupAlgEntry(SigAlg(c.Alg))
+	if !ok {
+		if len(c.Prv) != 0 {
+			return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected 0, given %d", c.Alg, len(c.Prv))
+		}
 		return nil, errorf(ErrUnknownAlg, "Sign: unsupported alg %q", c.Alg)
-	case ECDSA:
-		// `cad` is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
-		digest, err = Hash(c.Alg.Hash(), digest)
-		if err != nil {
-			return nil, err
-		}
-		if c.Alg.SigAlg() == ES256k {
-			return c.signES256k(digest)
-		}
-		return c.signECDSA(digest)
-	case EdDSA:
-		if c.Alg.SigAlg() == Ed448 || c.Alg.SigAlg() == Ed448ph {
-			return signEd448(c.Prv, digest, c.Alg.SigAlg() == Ed448ph), nil
-		}
-		return signEd25519(c.Prv, digest, c.Alg.SigAlg() == Ed25519ph)
-	case BLS:
-		return signBLS(c.Prv, digest)
-	case CompositeMLDSA:
-		return signMLDSA(c.Prv, digest)
 	}
+	if len(c.Prv) != e.params.PrvSize {
+		return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected %d, given %d", c.Alg, e.params.PrvSize, len(c.Prv))
+	}
+	if ps, ok := e.impl.(pubSigner); ok && len(c.Pub) == e.params.PubSize {
+		return ps.signWithPub(c.Prv, c.Pub, digest)
+	}
+	return e.impl.Sign(c.Prv, digest)
 }
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
@@ -310,42 +263,20 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 //
 // Like [Key.Sign], Verify does not check the coz. Use [Key.VerifyCoz] for that.
 func (c *Key) Verify(digest, sig B64) (valid bool) {
-	if len(c.Pub) != c.Alg.PubSize() {
+	e, ok := lookupAlgEntry(SigAlg(c.Alg))
+	if !ok {
+		return false
+	}
+	if len(c.Pub) != e.params.PubSize {
 		return false
 	}
 	// Exact length for canonical czd. The pub and sig length checks also keep
 	// algs of different sizes, such as Ed448 and Ed25519, from verifying each
 	// other's signatures.
-	if len(sig) != c.Alg.SigAlg().SigSize() {
+	if len(sig) != e.params.SigSize {
 		return false
 	}
-	if c.Alg.SigAlg().Genus() == ECDSA {
-		// `cad` is the message, so ECDSA verifies over H(cad).
-		var err error
-		if digest, err = Hash(c.Alg.Hash(), digest); err != nil {
-			return false
-		}
-	}
-	switch c.Alg.SigAlg() {
-	default:
-		return false
-	case ES224, ES256, ES384, ES512:
-		return c.verifyECDSA(digest, sig)
-	case ES256k:
-		return c.verifyES256k(digest, sig)
-	case Ed25519ph:
-		return verifyEd25519ph(c.Pub, digest, sig)
-	case Ed25519:
-		return verifyEd25519(c.Pub, digest, sig)
-	case Ed448:
-		return verifyEd448(c.Pub, digest, sig, false)
-	case Ed448ph:
-		return verifyEd448(c.Pub, digest, sig, true)
-	case BLS12381:
-		return verifyBLS(c.Pub, digest, sig)
-	case MLDSA65Ed25519:
-		return verifyMLDSA(c.Pub, digest, sig)
-	}
+	return e.impl.Verify(c.Pub, digest, sig)
 }
 
 // VerifyCoz cryptographically verifies `pay` with given `sig`.
@@ -465,13 +396,7 @@ func (c *Key) Consistent() (err error) {
 		if len(c.Pub) != c.Alg.PubSize() {
 			return errorf(ErrKey, "Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 		}
-		if err := c.checkPubEcdsa(); err != nil {
-			return errorf(ErrKey, "Consistent: %w", err)
-		}
-		if err := c.checkPubEd448(); err != nil {
-			return errorf(ErrKey, "Consistent: %w", err)
-		}
-		if err := c.checkPubBLS(); err != nil {
+		if err := c.checkPub(); err != nil {
 			return errorf(ErrKey, "Consistent: %w", err)
 		}
 		givenTmb := c.Tmb
@@ -547,24 +472,25 @@ func (c Key) IsRevoked() bool {
 	return isRevoke(c.Rvk)
 }
 
+// checkPub runs the alg's [PubChecker], if it implements one.
+func (c *Key) checkPub() error {
+	e, ok := lookupAlgEntry(SigAlg(c.Alg))
+	if !ok {
+		return nil
+	}
+	if pc, ok := e.impl.(PubChecker); ok {
+		return pc.CheckPub(c.Pub)
+	}
+	return nil
+}
+
 // calcPub recalculates 'pub' from 'prv' and returns 'pub'. 'pub' will not be set on the
 // key from here. Algorithms are constant-time.
 // https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/elliptic/elliptic.go;l=455;drc=7f9494c277a471f6f47f4af3036285c0b1419816
 func (c *Key) calcPub() B64 {
-	switch c.Alg.SigAlg() {
-	default:
+	e, ok := lookupAlgEntry(SigAlg(c.Alg))
+	if !ok || len(c.Prv) != e.params.PrvSize {
 		return nil
-	case ES224, ES256, ES384, ES512:
-		return calcPubECDSA(c.Alg, c.Prv)
-	case ES256k:
-		return calcPubES256k(c.Prv)
-	case Ed25519, Ed25519ph:
-		return calcPubEd25519(c.Prv)
-	case Ed448, Ed448ph:
-		return calcPubEd448(c.Prv)
-	case BLS12381:
-		return calcPubBLS(c.Prv)
-	case MLDSA65Ed25519:
-		return calcPubMLDSA(c.Prv)
 	}
+	return e.impl.Pub(c.Prv)
 }

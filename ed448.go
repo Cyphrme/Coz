@@ -20,16 +20,6 @@ const (
 	ed448SigSize = 114
 )
 
-// checkPubEd448 errors if alg is Ed448 or Ed448ph and `pub` does not decode to a point on
-// the curve.
-func (c *Key) checkPubEd448() error {
-	if c.Alg.SigAlg() != Ed448 && c.Alg.SigAlg() != Ed448ph {
-		return nil
-	}
-	_, err := goldilocks.FromBytes(c.Pub)
-	return err
-}
-
 // sLessThanL returns true if the little endian bytes s are less than the group
 // order L. Verify must reject S >= L because S is reduced mod L, so S + L would
 // also verify, making signatures malleable (RFC 8032 §5.2.7). S is 57 bytes,
@@ -135,3 +125,32 @@ func calcPubEd448(prv B64) B64 {
 	}
 	return []byte(ed448.NewKeyFromSeed(prv)[ed448.SeedSize:])
 }
+
+// ed448Alg implements [SigAlgImpl] and [PubChecker] for Ed448 and Ed448ph.
+type ed448Alg struct {
+	params Params
+	ph     bool
+}
+
+// Params implements [SigAlgImpl].
+func (a ed448Alg) Params() Params { return a.params }
+
+// Generate implements [SigAlgImpl].
+func (a ed448Alg) Generate() (prv, pub B64, err error) { return newKeyEd448() }
+
+// Pub implements [SigAlgImpl], returning pub for the Ed448 seed prv, or nil
+// if prv is invalid.
+func (a ed448Alg) Pub(prv B64) B64 { return calcPubEd448(prv) }
+
+// CheckPub implements [PubChecker], erroring if pub does not decode to a
+// point on Curve448.
+func (a ed448Alg) CheckPub(pub B64) error {
+	_, err := goldilocks.FromBytes(pub)
+	return err
+}
+
+// Sign implements [SigAlgImpl].
+func (a ed448Alg) Sign(prv, digest B64) (B64, error) { return signEd448(prv, digest, a.ph), nil }
+
+// Verify implements [SigAlgImpl].
+func (a ed448Alg) Verify(pub, digest, sig B64) bool { return verifyEd448(pub, digest, sig, a.ph) }
