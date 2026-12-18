@@ -11,15 +11,15 @@ import (
 	"testing"
 )
 
-// testExtAlg is a minimal external [SigAlgImpl] and [PubChecker] for tests.
+// testExtAlg implements [SigAlgImpl] and [PubChecker] for tests.
 type testExtAlg struct {
 	params Params
 }
 
-// Params returns the test algorithm parameters.
+// Params implements [SigAlgImpl].
 func (a testExtAlg) Params() Params { return a.params }
 
-// Generate creates a new key pair for the test algorithm.
+// Generate implements [SigAlgImpl].
 func (a testExtAlg) Generate() (prv, pub B64, err error) {
 	p, sk, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -28,22 +28,22 @@ func (a testExtAlg) Generate() (prv, pub B64, err error) {
 	return []byte(sk[:32]), B64(p), nil
 }
 
-// Pub derives the public key for prv.
+// Pub implements [SigAlgImpl].
 func (a testExtAlg) Pub(prv B64) B64 {
 	return []byte(ed25519.NewKeyFromSeed(prv)[32:])
 }
 
-// Sign signs digest with prv.
+// Sign implements [SigAlgImpl].
 func (a testExtAlg) Sign(prv, digest B64) (B64, error) {
 	return ed25519.Sign(ed25519.NewKeyFromSeed(prv), digest), nil
 }
 
-// Verify verifies sig over digest under pub.
+// Verify implements [SigAlgImpl].
 func (a testExtAlg) Verify(pub, digest, sig B64) bool {
 	return ed25519.Verify(ed25519.PublicKey(pub), digest, sig)
 }
 
-// CheckPub rejects an all-zero public key so tests can verify [PubChecker].
+// CheckPub implements [PubChecker], rejecting an all-zero public key.
 func (a testExtAlg) CheckPub(pub B64) error {
 	if bytes.Equal(pub, make([]byte, len(pub))) {
 		return errors.New("all-zero pub")
@@ -200,11 +200,12 @@ func TestRegisterSigAlgEndToEnd(t *testing.T) {
 	}
 }
 
-// exampleSigAlg is a minimal external [SigAlgImpl] for ExampleRegisterSigAlg.
-// It uses Ed25519 for its keys and signatures.
+// exampleSigAlg implements [SigAlgImpl] using Ed25519 for ExampleRegisterSigAlg.
 type exampleSigAlg struct{}
 
-// Params returns the example algorithm parameters.
+var _ SigAlgImpl = exampleSigAlg{}
+
+// Params implements [SigAlgImpl].
 func (exampleSigAlg) Params() Params {
 	return Params{
 		Name: "ExampleSig", Genus: "ExampleGen", Family: "ExampleFam",
@@ -212,7 +213,7 @@ func (exampleSigAlg) Params() Params {
 	}
 }
 
-// Generate creates a new ExampleSig key pair.
+// Generate implements [SigAlgImpl].
 func (exampleSigAlg) Generate() (prv, pub B64, err error) {
 	p, sk, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -221,17 +222,17 @@ func (exampleSigAlg) Generate() (prv, pub B64, err error) {
 	return []byte(sk[:32]), B64(p), nil
 }
 
-// Pub returns pub for the ExampleSig seed prv.
+// Pub implements [SigAlgImpl].
 func (exampleSigAlg) Pub(prv B64) B64 {
 	return []byte(ed25519.NewKeyFromSeed(prv)[32:])
 }
 
-// Sign signs digest with prv.
+// Sign implements [SigAlgImpl].
 func (exampleSigAlg) Sign(prv, digest B64) (B64, error) {
 	return ed25519.Sign(ed25519.NewKeyFromSeed(prv), digest), nil
 }
 
-// Verify verifies sig over digest under pub.
+// Verify implements [SigAlgImpl].
 func (exampleSigAlg) Verify(pub, digest, sig B64) bool {
 	return ed25519.Verify(ed25519.PublicKey(pub), digest, sig)
 }

@@ -17,32 +17,35 @@ type ecdsaAlg struct {
 	curve  elliptic.Curve
 }
 
-// Params returns the algorithm parameters.
+// Params implements [SigAlgImpl].
 func (a ecdsaAlg) Params() Params { return a.params }
 
-// Generate creates a new key pair on the curve.
+// Generate implements [SigAlgImpl].
 func (a ecdsaAlg) Generate() (prv, pub B64, err error) {
 	return newKeyECDSA(SEAlg(a.params.Name))
 }
 
-// Pub returns pub (X || Y) for prv, or nil if prv is invalid.
+// Pub implements [SigAlgImpl], returning pub (X || Y) for prv, or nil if prv
+// is invalid.
 func (a ecdsaAlg) Pub(prv B64) B64 {
 	return calcPubECDSA(SEAlg(a.params.Name), prv)
 }
 
-// CheckPub errors if pub is not a valid point on the curve.
+// CheckPub implements [PubChecker], erroring if pub is not a valid point on
+// the curve.
 func (a ecdsaAlg) CheckPub(pub B64) error {
 	_, err := ecdsa.ParseUncompressedPublicKey(a.curve, append([]byte{4}, pub...))
 	return err
 }
 
-// Sign hashes digest and signs it with prv, returning a low-S R || S signature.
+// Sign implements [SigAlgImpl]. It hashes digest and signs it with prv,
+// returning a low-S R || S signature.
 func (a ecdsaAlg) Sign(prv, digest B64) (B64, error) {
 	return a.signWithPub(prv, nil, digest)
 }
 
-// signWithPub hashes digest and signs it with prv, reusing pub when provided
-// to avoid recomputing the public key from prv.
+// signWithPub implements pubSigner. It hashes digest and signs it with prv,
+// reusing pub when provided to avoid recomputing the public key from prv.
 func (a ecdsaAlg) signWithPub(prv, pub, digest B64) (B64, error) {
 	// `cad` is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
 	hashed, err := Hash(a.params.Hash, digest)
@@ -85,7 +88,8 @@ func (a ecdsaAlg) signWithPub(prv, pub, digest B64) (B64, error) {
 	return PadInts(r, s, a.params.SigSize), nil
 }
 
-// Verify hashes digest and verifies the low-S R || S signature under pub.
+// Verify implements [SigAlgImpl]. It hashes digest and verifies the low-S
+// R || S signature under pub.
 func (a ecdsaAlg) Verify(pub, digest, sig B64) bool {
 	// `cad` is the message, so ECDSA verifies over H(cad).
 	hashed, err := Hash(a.params.Hash, digest)

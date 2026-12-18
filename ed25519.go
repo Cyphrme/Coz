@@ -106,19 +106,19 @@ type ed25519Alg struct {
 	ph     bool
 }
 
-// Params returns the algorithm parameters.
+// Params implements [SigAlgImpl].
 func (a ed25519Alg) Params() Params { return a.params }
 
-// Generate creates a new Ed25519 key pair.
+// Generate implements [SigAlgImpl].
 func (a ed25519Alg) Generate() (prv, pub B64, err error) { return newKeyEd25519() }
 
-// Pub returns pub for the Ed25519 seed prv.
+// Pub implements [SigAlgImpl], returning pub for the Ed25519 seed prv.
 func (a ed25519Alg) Pub(prv B64) B64 { return calcPubEd25519(prv) }
 
-// Sign signs digest with prv.
+// Sign implements [SigAlgImpl].
 func (a ed25519Alg) Sign(prv, digest B64) (B64, error) { return signEd25519(prv, digest, a.ph) }
 
-// Verify verifies sig over digest under pub.
+// Verify implements [SigAlgImpl].
 func (a ed25519Alg) Verify(pub, digest, sig B64) bool {
 	if a.ph {
 		return verifyEd25519ph(pub, digest, sig)

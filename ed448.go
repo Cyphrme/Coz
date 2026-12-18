@@ -132,23 +132,25 @@ type ed448Alg struct {
 	ph     bool
 }
 
-// Params returns the algorithm parameters.
+// Params implements [SigAlgImpl].
 func (a ed448Alg) Params() Params { return a.params }
 
-// Generate creates a new Ed448 key pair.
+// Generate implements [SigAlgImpl].
 func (a ed448Alg) Generate() (prv, pub B64, err error) { return newKeyEd448() }
 
-// Pub returns pub for the Ed448 seed prv, or nil if prv is invalid.
+// Pub implements [SigAlgImpl], returning pub for the Ed448 seed prv, or nil
+// if prv is invalid.
 func (a ed448Alg) Pub(prv B64) B64 { return calcPubEd448(prv) }
 
-// CheckPub errors if pub does not decode to a point on Curve448.
+// CheckPub implements [PubChecker], erroring if pub does not decode to a
+// point on Curve448.
 func (a ed448Alg) CheckPub(pub B64) error {
 	_, err := goldilocks.FromBytes(pub)
 	return err
 }
 
-// Sign signs digest with prv.
+// Sign implements [SigAlgImpl].
 func (a ed448Alg) Sign(prv, digest B64) (B64, error) { return signEd448(prv, digest, a.ph), nil }
 
-// Verify verifies sig over digest under pub.
+// Verify implements [SigAlgImpl].
 func (a ed448Alg) Verify(pub, digest, sig B64) bool { return verifyEd448(pub, digest, sig, a.ph) }

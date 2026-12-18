@@ -117,17 +117,18 @@ type mldsaAlg struct {
 	params Params
 }
 
-// Params returns the algorithm parameters.
+// Params implements [SigAlgImpl].
 func (a mldsaAlg) Params() Params { return a.params }
 
-// Generate creates a new MLDSA65-Ed25519 key pair.
+// Generate implements [SigAlgImpl].
 func (a mldsaAlg) Generate() (prv, pub B64, err error) { return newKeyMLDSA() }
 
-// Pub returns pub for prv, or nil if prv is invalid.
+// Pub implements [SigAlgImpl], returning pub for prv, or nil if prv is
+// invalid.
 func (a mldsaAlg) Pub(prv B64) B64 { return calcPubMLDSA(prv) }
 
-// Sign signs digest with prv.
+// Sign implements [SigAlgImpl].
 func (a mldsaAlg) Sign(prv, digest B64) (B64, error) { return signMLDSA(prv, digest) }
 
-// Verify verifies sig over digest under pub.
+// Verify implements [SigAlgImpl].
 func (a mldsaAlg) Verify(pub, digest, sig B64) bool { return verifyMLDSA(pub, digest, sig) }

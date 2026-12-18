@@ -100,23 +100,24 @@ type blsAlg struct {
 	params Params
 }
 
-// Params returns the algorithm parameters.
+// Params implements [SigAlgImpl].
 func (a blsAlg) Params() Params { return a.params }
 
-// Generate creates a new BLS12-381 key pair.
+// Generate implements [SigAlgImpl].
 func (a blsAlg) Generate() (prv, pub B64, err error) { return newKeyBLS() }
 
-// Pub returns pub for prv, or nil if prv is invalid.
+// Pub implements [SigAlgImpl], returning pub for prv, or nil if prv is
+// invalid.
 func (a blsAlg) Pub(prv B64) B64 { return calcPubBLS(prv) }
 
-// CheckPub errors if pub is not a valid G2 point.
+// CheckPub implements [PubChecker], erroring if pub is not a valid G2 point.
 func (a blsAlg) CheckPub(pub B64) error {
 	_, err := parsePubBLS(pub)
 	return err
 }
 
-// Sign signs digest with prv.
+// Sign implements [SigAlgImpl].
 func (a blsAlg) Sign(prv, digest B64) (B64, error) { return signBLS(prv, digest) }
 
-// Verify verifies sig over digest under pub.
+// Verify implements [SigAlgImpl].
 func (a blsAlg) Verify(pub, digest, sig B64) bool { return verifyBLS(pub, digest, sig) }
