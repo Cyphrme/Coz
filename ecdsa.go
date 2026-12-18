@@ -11,6 +11,7 @@ import (
 
 // ecdsaAlg implements [AlgImpl], [PubChecker], and pubSigner for a stdlib
 // ECDSA curve.
+// For ECDSA pub is the concatenation of X and Y.
 type ecdsaAlg struct {
 	params Params
 	curve  elliptic.Curve
@@ -53,6 +54,7 @@ func (a ecdsaAlg) signWithPub(prv, pub, digest B64) (B64, error) {
 		// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
 		// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
 		// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
+		// Extract X and Y from existing pub (stored as X||Y concatenation).
 		half := a.params.PubSize / 2
 		prk = &ecdsa.PrivateKey{
 			PublicKey: ecdsa.PublicKey{

@@ -66,9 +66,13 @@ func init() {
 	registerCoreAlg(ecdsaAlg{
 		params: Params{
 			Name: string(ES512), Genus: ECDSA, Family: EC, Hash: SHA512,
-			// Curve P-521 uses 521 bits, padded up to 66 bytes per coordinate
-			// and per R/S integer (RFC 4754 §7).
-			PubSize: 132, PrvSize: 66, SigSize: 132, Curve: P521,
+			PubSize: 132, // X and Y are 66 bytes (Rounded up for P521)
+			PrvSize: 66,  // Rounded up for P521
+			// Curve P-521 uses 521 bits. This is then padded up to the nearest
+			// byte (528) for R and S. 132 = (528*2)/8, not 128, 131, or 130.25.
+			// See https://datatracker.ietf.org/doc/html/rfc4754#section-7
+			SigSize: 132,
+			Curve:   P521, // The curve != the alg
 		},
 		curve: elliptic.P521(),
 	})
@@ -81,13 +85,17 @@ func init() {
 	registerCoreAlg(ed25519Alg{
 		params: Params{
 			Name: string(Ed25519), Genus: EdDSA, Family: EC, Hash: SHA512,
-			PubSize: 32, PrvSize: 32, SigSize: 64, Curve: Curve25519,
+			PubSize: 32, PrvSize: 32,
+			SigSize: 64, // RFC8032_5.1.6.6
+			Curve:   Curve25519,
 		},
 	})
 	registerCoreAlg(ed25519Alg{
 		params: Params{
 			Name: string(Ed25519ph), Genus: EdDSA, Family: EC, Hash: SHA512,
-			PubSize: 32, PrvSize: 32, SigSize: 64, Curve: Curve25519,
+			PubSize: 32, PrvSize: 32,
+			SigSize: 64, // RFC8032_5.1.6.6
+			Curve:   Curve25519,
 		},
 		ph: true,
 	})
@@ -107,15 +115,18 @@ func init() {
 	registerCoreAlg(blsAlg{
 		params: Params{
 			Name: string(BLS12381), Genus: BLS, Family: EC, Hash: SHA256,
-			// Compressed G2 pub (96) and compressed G1 sig (48).
-			PubSize: 96, PrvSize: 32, SigSize: 48, Curve: CurveBLS12381,
+			PubSize: 96, // Compressed G2 point.
+			PrvSize: 32,
+			SigSize: 48, // Compressed G1 point.
+			Curve:   CurveBLS12381,
 		},
 	})
 	registerCoreAlg(mldsaAlg{
 		params: Params{
 			Name: string(MLDSA65Ed25519), Genus: CompositeMLDSA, Family: Composite, Hash: SHA512,
-			// ML-DSA-65 || Ed25519: pub 1952+32, prv 32+32, sig 3309+64.
-			PubSize: 1984, PrvSize: 64, SigSize: 3373,
+			PubSize: 1984, // ML-DSA-65 pub (1952) || Ed25519 pub (32).
+			PrvSize: 64,   // ML-DSA-65 seed (32) || Ed25519 seed (32).
+			SigSize: 3373, // ML-DSA-65 sig (3309) || Ed25519 sig (64).
 		},
 	})
 }

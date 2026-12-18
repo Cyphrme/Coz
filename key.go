@@ -79,6 +79,7 @@ func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return nil, errorf(ErrKey, "Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
+	// ECDSA and Ed448 pub must be a valid point.
 	if err := c.checkPub(); err != nil {
 		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
@@ -484,7 +485,8 @@ func (c *Key) checkPub() error {
 }
 
 // calcPub recalculates 'pub' from 'prv' and returns 'pub'. 'pub' will not be set on the
-// key from here.
+// key from here. Algorithms are constant-time.
+// https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/elliptic/elliptic.go;l=455;drc=7f9494c277a471f6f47f4af3036285c0b1419816
 func (c *Key) calcPub() B64 {
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
 	if !ok || len(c.Prv) != e.params.PrvSize {
