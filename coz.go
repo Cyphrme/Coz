@@ -30,8 +30,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"golang.org/x/crypto/sha3"
 )
 
 // Coz is for signed Coz objects (cozies).  See the Coz docs (README.md) for
@@ -503,23 +501,13 @@ func MarshalPretty(i any) ([]byte, error) {
 // For algorithms that support arbitrary sized digests, Hash only returns a
 // static size.  (SHAKE128 returns 32 bytes and SHAKE256 returns 64 bytes.)
 func Hash(h HshAlg, msg []byte) (digest B64, err error) {
-	switch h {
-	case SHAKE128:
-		digest = make([]byte, 32)
-		sha3.ShakeSum128(digest, msg)
-	case SHAKE256:
-		digest = make([]byte, 64)
-		sha3.ShakeSum256(digest, msg)
-	default:
-		hash := h.goHash()
-		if hash == nil {
-			return nil, errorf(ErrUnknownAlg, "Hash: invalid HshAlg %q", h)
-		}
-		_, err = hash.Write(msg)
-		if err != nil {
-			return nil, err
-		}
-		digest = hash.Sum(nil)
+	e, ok := lookupHshAlgEntry(h)
+	if !ok {
+		return nil, errorf(ErrUnknownAlg, "Hash: invalid HshAlg %q", h)
+	}
+	digest, err = e.impl.Hash(msg)
+	if err != nil {
+		return nil, err
 	}
 
 	if len(digest) == 0 { // sanity check
