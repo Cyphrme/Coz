@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// testExtAlg is a minimal external [AlgImpl] and [PubChecker] for tests.
+// testExtAlg is a minimal external [SigAlgImpl] and [PubChecker] for tests.
 type testExtAlg struct {
 	params Params
 }
@@ -52,9 +52,9 @@ func (a testExtAlg) CheckPub(pub B64) error {
 
 // registerForTest registers impl under name and removes it when t ends so
 // test-only algs never leak into other tests.
-func registerForTest(t *testing.T, name string, impl AlgImpl) {
+func registerForTest(t *testing.T, name string, impl SigAlgImpl) {
 	t.Helper()
-	RegisterAlg(name, impl)
+	RegisterSigAlg(name, impl)
 	t.Cleanup(func() {
 		algMu.Lock()
 		defer algMu.Unlock()
@@ -79,12 +79,12 @@ func validTestParams(name string) Params {
 	}
 }
 
-// TestRegisterAlgPanics checks that RegisterAlg rejects invalid, reserved, or
+// TestRegisterSigAlgPanics checks that RegisterSigAlg rejects invalid, reserved, or
 // duplicate registrations.
-func TestRegisterAlgPanics(t *testing.T) {
+func TestRegisterSigAlgPanics(t *testing.T) {
 	registerForTest(t, "ExtDup", testExtAlg{params: validTestParams("ExtDup")})
 
-	mod := func(fn func(*Params)) AlgImpl {
+	mod := func(fn func(*Params)) SigAlgImpl {
 		p := validTestParams("ExtBad")
 		fn(&p)
 		return testExtAlg{params: p}
@@ -93,7 +93,7 @@ func TestRegisterAlgPanics(t *testing.T) {
 	cases := []struct {
 		name string
 		alg  string
-		impl AlgImpl
+		impl SigAlgImpl
 	}{
 		{"nil impl", "ExtNil", nil},
 		{"empty name", "", testExtAlg{params: validTestParams("")}},
@@ -120,17 +120,17 @@ func TestRegisterAlgPanics(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			defer func() {
 				if recover() == nil {
-					t.Errorf("RegisterAlg(%q) did not panic", tc.alg)
+					t.Errorf("RegisterSigAlg(%q) did not panic", tc.alg)
 				}
 			}()
-			RegisterAlg(tc.alg, tc.impl)
+			RegisterSigAlg(tc.alg, tc.impl)
 		})
 	}
 }
 
-// TestRegisterAlgEndToEnd checks that a registered external alg with a custom
+// TestRegisterSigAlgEndToEnd checks that a registered external alg with a custom
 // family, genus, and PubChecker works across Coz's API.
-func TestRegisterAlgEndToEnd(t *testing.T) {
+func TestRegisterSigAlgEndToEnd(t *testing.T) {
 	const name = "ExtSig1"
 	registerForTest(t, name, testExtAlg{params: validTestParams(name)})
 

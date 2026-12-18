@@ -95,7 +95,7 @@ func newKeyBLS() (prv, pub B64, err error) {
 	return prv, pub, err
 }
 
-// blsAlg implements [AlgImpl] and [PubChecker] for BLS12-381.
+// blsAlg implements [SigAlgImpl] and [PubChecker] for BLS12-381.
 type blsAlg struct {
 	params Params
 }

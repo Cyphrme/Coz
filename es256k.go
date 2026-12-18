@@ -8,7 +8,7 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 )
 
-// es256kAlg implements [AlgImpl] and [PubChecker] for ES256k.
+// es256kAlg implements [SigAlgImpl] and [PubChecker] for ES256k.
 type es256kAlg struct {
 	params Params
 }

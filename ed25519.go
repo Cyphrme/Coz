@@ -100,7 +100,7 @@ func calcPubEd25519(prv B64) B64 {
 	return []byte(ed25519.NewKeyFromSeed(prv)[32:])
 }
 
-// ed25519Alg implements [AlgImpl] for Ed25519 and Ed25519ph.
+// ed25519Alg implements [SigAlgImpl] for Ed25519 and Ed25519ph.
 type ed25519Alg struct {
 	params Params
 	ph     bool

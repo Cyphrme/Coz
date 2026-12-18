@@ -126,7 +126,7 @@ func calcPubEd448(prv B64) B64 {
 	return []byte(ed448.NewKeyFromSeed(prv)[ed448.SeedSize:])
 }
 
-// ed448Alg implements [AlgImpl] and [PubChecker] for Ed448 and Ed448ph.
+// ed448Alg implements [SigAlgImpl] and [PubChecker] for Ed448 and Ed448ph.
 type ed448Alg struct {
 	params Params
 	ph     bool

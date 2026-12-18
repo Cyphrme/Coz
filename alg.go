@@ -113,7 +113,7 @@ const (
 )
 
 // Algs includes all algs, including unknown algs, SigAlg, EncAlg, HshAlg, and
-// any algs registered with [RegisterAlg]. Signing algs are added by init.
+// any algs registered with [RegisterSigAlg]. Signing algs are added by init.
 var Algs = map[string]Alg{
 	string(UnknownAlg):    Alg(UnknownAlg),
 	string(UnknownSigAlg): Alg(UnknownSigAlg),
@@ -131,7 +131,7 @@ var Algs = map[string]Alg{
 	string(SHAKE256):      Alg(SHAKE256),
 }
 
-// SigAlgs lists the signing algs, including any registered with [RegisterAlg].
+// SigAlgs lists the signing algs, including any registered with [RegisterSigAlg].
 // Core signing algs are appended by init in canonical order.
 var SigAlgs = []SigAlg{
 	UnknownSigAlg,

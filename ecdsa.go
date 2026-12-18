@@ -9,7 +9,7 @@ import (
 	"math/big"
 )
 
-// ecdsaAlg implements [AlgImpl], [PubChecker], and pubSigner for a stdlib
+// ecdsaAlg implements [SigAlgImpl], [PubChecker], and pubSigner for a stdlib
 // ECDSA curve.
 // For ECDSA pub is the concatenation of X and Y.
 type ecdsaAlg struct {

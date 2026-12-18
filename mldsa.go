@@ -112,7 +112,7 @@ func newKeyMLDSA() (prv, pub B64, err error) {
 	return append(k.Bytes(), edPrv...), append(k.PublicKey().Bytes(), edPub...), nil
 }
 
-// mldsaAlg implements [AlgImpl] for MLDSA65-Ed25519.
+// mldsaAlg implements [SigAlgImpl] for MLDSA65-Ed25519.
 type mldsaAlg struct {
 	params Params
 }
