@@ -729,8 +729,8 @@ the example key "U5XUZots".
 }
 ```
 
-#### Standard Field Values
-See [`docs/field_values.md`](docs/field_values.md).
+#### Standard Field Validation
+See [`docs/field_validation.md`](docs/field_validation.md).
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding
 [Canonical base 64][RFC6468Canonical] (sometimes called "strict") encoding is
