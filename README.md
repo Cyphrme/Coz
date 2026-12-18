@@ -504,6 +504,8 @@ As a timely example the CEO of Reddit, spez, [edited people's
 comments.](https://www.theverge.com/2016/11/23/13739026/reddit-ceo-steve-huffman-edit-comments)
 Messages signed by Coz prevent such tampering by third parties.
 
+See [`docs/use_cases.md`](docs/use_cases.md) for examples of common use cases.
+
 ## The Coz Philosophy of Abstraction
 Providing a cryptographic abstraction layer is a key feature of Coz. Coz
 provides gentle standardization that increases compatibility across various
