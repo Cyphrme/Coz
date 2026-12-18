@@ -99,6 +99,10 @@ Set-Cookie: session={"pay":{"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYc
 The server verifies the signature, then checks `exp` and `scope`. The `tmb`
 tells the server which issuer key to use.
 
+Minified, well-formed ASCII JSON (no newlines or control characters) is valid in
+HTTP headers. Browsers also accept it in cookies when no value contains `;`,
+though strict RFC 6265 parsers may require percent-encoding.
+
 ## 4. User comments
 
 If a user signs their comment, anyone can check that the comment is exactly what
