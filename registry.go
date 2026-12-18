@@ -32,7 +32,6 @@ type pubSigner interface {
 type algEntry struct {
 	impl   SigAlgImpl
 	params Params
-	core   bool
 }
 
 var (
@@ -42,28 +41,28 @@ var (
 
 // init registers all core signing algorithms in canonical SigAlgs order.
 func init() {
-	registerCoreSigAlg(ecdsaAlg{
+	RegisterSigAlg(ecdsaAlg{
 		params: Params{
 			Name: string(ES224), Genus: ECDSA, Family: EC, Hash: SHA224,
 			PubSize: 56, PrvSize: 28, SigSize: 56, Curve: P224,
 		},
 		curve: elliptic.P224(),
 	})
-	registerCoreSigAlg(ecdsaAlg{
+	RegisterSigAlg(ecdsaAlg{
 		params: Params{
 			Name: string(ES256), Genus: ECDSA, Family: EC, Hash: SHA256,
 			PubSize: 64, PrvSize: 32, SigSize: 64, Curve: P256,
 		},
 		curve: elliptic.P256(),
 	})
-	registerCoreSigAlg(ecdsaAlg{
+	RegisterSigAlg(ecdsaAlg{
 		params: Params{
 			Name: string(ES384), Genus: ECDSA, Family: EC, Hash: SHA384,
 			PubSize: 96, PrvSize: 48, SigSize: 96, Curve: P384,
 		},
 		curve: elliptic.P384(),
 	})
-	registerCoreSigAlg(ecdsaAlg{
+	RegisterSigAlg(ecdsaAlg{
 		params: Params{
 			Name: string(ES512), Genus: ECDSA, Family: EC, Hash: SHA512,
 			PubSize: 132, // X and Y are 66 bytes (Rounded up for P521)
@@ -76,13 +75,13 @@ func init() {
 		},
 		curve: elliptic.P521(),
 	})
-	registerCoreSigAlg(es256kAlg{
+	RegisterSigAlg(es256kAlg{
 		params: Params{
 			Name: string(ES256k), Genus: ECDSA, Family: EC, Hash: SHA256,
 			PubSize: 64, PrvSize: 32, SigSize: 64, Curve: Secp256k1,
 		},
 	})
-	registerCoreSigAlg(ed25519Alg{
+	RegisterSigAlg(ed25519Alg{
 		params: Params{
 			Name: string(Ed25519), Genus: EdDSA, Family: EC, Hash: SHA512,
 			PubSize: 32, PrvSize: 32,
@@ -90,7 +89,7 @@ func init() {
 			Curve:   Curve25519,
 		},
 	})
-	registerCoreSigAlg(ed25519Alg{
+	RegisterSigAlg(ed25519Alg{
 		params: Params{
 			Name: string(Ed25519ph), Genus: EdDSA, Family: EC, Hash: SHA512,
 			PubSize: 32, PrvSize: 32,
@@ -99,20 +98,20 @@ func init() {
 		},
 		ph: true,
 	})
-	registerCoreSigAlg(ed448Alg{
+	RegisterSigAlg(ed448Alg{
 		params: Params{
 			Name: string(Ed448), Genus: EdDSA, Family: EC, Hash: SHAKE256,
 			PubSize: 57, PrvSize: 57, SigSize: 114, Curve: Curve448,
 		},
 	})
-	registerCoreSigAlg(ed448Alg{
+	RegisterSigAlg(ed448Alg{
 		params: Params{
 			Name: string(Ed448ph), Genus: EdDSA, Family: EC, Hash: SHAKE256,
 			PubSize: 57, PrvSize: 57, SigSize: 114, Curve: Curve448,
 		},
 		ph: true,
 	})
-	registerCoreSigAlg(blsAlg{
+	RegisterSigAlg(blsAlg{
 		params: Params{
 			Name: string(BLS12381), Genus: BLS, Family: EC, Hash: SHA256,
 			PubSize: 96, // Compressed G2 point.
@@ -121,7 +120,7 @@ func init() {
 			Curve:   CurveBLS12381,
 		},
 	})
-	registerCoreSigAlg(mldsaAlg{
+	RegisterSigAlg(mldsaAlg{
 		params: Params{
 			Name: string(MLDSA65Ed25519), Genus: CompositeMLDSA, Family: Composite, Hash: SHA512,
 			PubSize: 1984, // ML-DSA-65 pub (1952) || Ed25519 pub (32).
@@ -131,38 +130,24 @@ func init() {
 	})
 }
 
-// RegisterSigAlg registers an external signing algorithm under name. Call it from
-// init, like [crypto.RegisterHash] or [image.RegisterFormat], because it
-// mutates the exported [Algs] and [SigAlgs] globals.
+// RegisterSigAlg registers the signing algorithm impl under impl.Params().Name.
+// Call it from init, like [crypto.RegisterHash] or [image.RegisterFormat],
+// because it mutates the exported [Algs] and [SigAlgs] globals.
 //
-// RegisterSigAlg panics if impl is nil, if name is empty, reserved, or already
-// registered, or if Params has a mismatched Name, an unknown Hash, a
-// non-positive key or signature size, or an empty or unknown Genus or Family.
-func RegisterSigAlg(name string, impl SigAlgImpl) {
-	registerSigAlg(name, impl, false)
-}
-
-// registerCoreSigAlg registers a core signing algorithm during package init.
-func registerCoreSigAlg(impl SigAlgImpl) {
-	registerSigAlg(impl.Params().Name, impl, true)
-}
-
-// registerSigAlg validates and stores impl under name in algRegistry, Algs, and
-// SigAlgs. Core algorithms cannot be overwritten.
-func registerSigAlg(name string, impl SigAlgImpl, core bool) {
+// RegisterSigAlg panics if impl is nil, if Params.Name is empty, reserved, or
+// already registered, or if Params has an unknown Hash, a non-positive key or
+// signature size, or an empty or unknown Genus or Family.
+func RegisterSigAlg(impl SigAlgImpl) {
 	if impl == nil {
 		panic("RegisterSigAlg: impl must not be nil")
 	}
+	p := impl.Params()
+	name := p.Name
 	if name == "" {
 		panic("RegisterSigAlg: name must not be empty")
 	}
 	if name == string(SEAlgUnknown) {
 		panic(fmt.Sprintf("RegisterSigAlg: reserved alg name %q", name))
-	}
-
-	p := impl.Params()
-	if p.Name != name {
-		panic(fmt.Sprintf("RegisterSigAlg: Params.Name %q does not match %q", p.Name, name))
 	}
 	if p.Hash.Size() == 0 {
 		panic(fmt.Sprintf("RegisterSigAlg: %q has unknown hash %q", name, p.Hash))
@@ -187,11 +172,7 @@ func registerSigAlg(name string, impl SigAlgImpl, core bool) {
 		panic(fmt.Sprintf("RegisterSigAlg: alg %q is already registered or reserved", name))
 	}
 
-	algRegistry[SigAlg(name)] = algEntry{
-		impl:   impl,
-		params: p,
-		core:   core,
-	}
+	algRegistry[SigAlg(name)] = algEntry{impl: impl, params: p}
 	Algs[name] = Alg(name)
 	SigAlgs = append(SigAlgs, SigAlg(name))
 }
