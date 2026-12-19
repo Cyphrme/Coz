@@ -119,7 +119,7 @@ func verifyES256k(pub, digest, sig []byte) bool {
 	return ecdsa.NewSignature(&r, &s).Verify(digest, pk)
 }
 
-// calcPubES256k returns pub (X || Y) for prv, or nil if prv is invalid.
+// calcPubES256k returns pub (X || Y) for the given prv, or nil if prv is invalid.
 func calcPubES256k(prv []byte) B64 {
 	k, err := parsePrvES256k(prv)
 	if err != nil {

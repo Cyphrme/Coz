@@ -64,7 +64,7 @@ func verifyBLS(pub, cad, sig B64) bool {
 	return bls.Verify(k, cad, sig)
 }
 
-// calcPubBLS returns pub for prv, or nil if prv is invalid.
+// calcPubBLS returns pub for the given prv, or nil if prv is invalid.
 func calcPubBLS(prv B64) B64 {
 	k, err := parsePrvBLS(prv)
 	if err != nil {

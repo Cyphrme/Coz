@@ -129,7 +129,7 @@ func newKeyECDSA(alg SEAlg) (prv, pub B64, err error) {
 	return prv, pub[1:], nil
 }
 
-// calcPubECDSA returns pub (X || Y) for prv, or nil if prv is invalid.
+// calcPubECDSA returns pub (X || Y) for the given prv, or nil if prv is invalid.
 func calcPubECDSA(alg SEAlg, prv B64) B64 {
 	prk, err := ecdsa.ParseRawPrivateKey(alg.Curve().EllipticCurve(), prv)
 	if err != nil {
