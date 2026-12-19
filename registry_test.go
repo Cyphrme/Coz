@@ -60,7 +60,9 @@ func registerForTest(t *testing.T, name string, impl SigAlgImpl) {
 	t.Cleanup(func() {
 		algMu.Lock()
 		defer algMu.Unlock()
-		delete(algRegistry, SigAlg(name))
+		next := cloneRegistry(algSnapshot.Load())
+		delete(next, SigAlg(name))
+		algSnapshot.Store(&next)
 		delete(Algs, name)
 		SigAlgs = slices.DeleteFunc(SigAlgs, func(s SigAlg) bool {
 			return s == SigAlg(name)
@@ -279,7 +281,9 @@ func registerHshForTest(t *testing.T, impl HshAlgImpl) {
 	t.Cleanup(func() {
 		algMu.Lock()
 		defer algMu.Unlock()
-		delete(hshAlgRegistry, HshAlg(name))
+		next := cloneRegistry(hshSnapshot.Load())
+		delete(next, HshAlg(name))
+		hshSnapshot.Store(&next)
 		delete(Algs, name)
 		HshAlgs = slices.DeleteFunc(HshAlgs, func(h HshAlg) bool {
 			return h == HshAlg(name)

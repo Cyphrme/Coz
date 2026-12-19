@@ -2,7 +2,6 @@ package coz
 
 import (
 	"crypto/elliptic"
-	"math"
 	"strings"
 )
 
@@ -212,27 +211,21 @@ type Params struct {
 
 // Params returns the Params of Alg.
 func (a Alg) Params() Params {
-	p := Params{
-		Name:     string(a),
-		Genus:    a.Genus(),
-		Family:   a.Family(),
-		Use:      a.Use(),
-		Hash:     a.Hash(),
-		HashSize: a.Hash().Size(),
-		PubSize:  SEAlg(a).PubSize(),
-		PrvSize:  SEAlg(a).PrvSize(),
-		Curve:    a.Curve(),
-		SigSize:  a.SigAlg().SigSize(),
+	// Performance: registration caches the full Params, so one lookup returns
+	// it without rebuilding it from each getter.
+	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
+		return e.params
 	}
-
-	toB64 := func(sizeInBytes int) int {
-		return int(math.Ceil(float64(4*sizeInBytes) / 3))
+	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
+		return e.params
 	}
-	p.HashSizeB64 = toB64(p.HashSize)
-	p.PubSizeB64 = toB64(p.PubSize)
-	p.PrvSizeB64 = toB64(p.PrvSize)
-	p.SigSizeB64 = toB64(p.SigSize)
-	return p
+	return Params{
+		Name:   string(a),
+		Genus:  UnknownGenAlg,
+		Family: UnknownFamAlg,
+		Use:    UseUnknown,
+		Hash:   UnknownHshAlg,
+	}
 }
 
 // GenAlg "Genus".
