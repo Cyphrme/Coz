@@ -664,7 +664,7 @@ func ExampleMarshal_jsonRawMessage() {
 
 	// Incorrect usage with pointer to a zero value string.
 	// Pointer to empty string will fail Marshal since an empty string is not
-	// valid JSON., while the value """" will pass.
+	// valid JSON, while the value `""` will pass.
 	b, err := Marshal(anon)         // fails
 	fmt.Printf("%s\n%+v\n", err, b) // Error is populated and b is empty because of error.
 

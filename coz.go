@@ -32,8 +32,7 @@ import (
 	"time"
 )
 
-// Coz is for signed Coz objects (cozies).  See the Coz docs (README.md) for
-// more on the construction of coz.
+// Coz is for signed Coz objects (cozies).
 //
 //	Pay: The raw Payload.  The payload can contain any arbitrary fields,
 //	  not just Coz fields.
