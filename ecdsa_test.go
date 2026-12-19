@@ -52,9 +52,9 @@ func ExampleECDSAToLowSSig() {
 	// {"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"ZJMjyp3jKXdzrGU_1J511t1VxUEWxZLh8K2nTh7HHqoSMo02j5RUvS7GdXZnCAVUswyU01AWCd7mHxC9Yp-awA"}
 }
 
-// TestECDSACadIsMessage checks that a standard ECDSA verifier, with "cad" as
+// TestECDSACadIsMessage checks that a standard ECDSA verifier, with [Coz.Cad] as
 // the message, verifies a Coz ES256 signature, and that Coz rejects a pre-1.0
-// signature over the raw "cad".
+// signature over the raw [Coz.Cad].
 func TestECDSACadIsMessage(t *testing.T) {
 	cad, pub := MustDecode(GoldenCad), GoldenKey.ToPubEcdsa()
 	sig := MustDecode(GoldenSig)

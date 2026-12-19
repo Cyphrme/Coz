@@ -33,7 +33,7 @@ func (a es256kAlg) CheckPub(pub B64) error {
 // Sign implements [SigAlgImpl]. It hashes digest with SHA-256 and signs it
 // with prv.
 func (a es256kAlg) Sign(prv, digest B64) (B64, error) {
-	// "cad" is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
+	// [Coz.Cad] is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
 	hashed, err := Hash(a.params.Hash, digest)
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func (a es256kAlg) Sign(prv, digest B64) (B64, error) {
 // Verify implements [SigAlgImpl]. It hashes digest with SHA-256 and verifies
 // sig under pub.
 func (a es256kAlg) Verify(pub, digest, sig B64) bool {
-	// "cad" is the message, so ECDSA verifies over H(cad).
+	// [Coz.Cad] is the message, so ECDSA verifies over H(cad).
 	hashed, err := Hash(a.params.Hash, digest)
 	if err != nil {
 		return false

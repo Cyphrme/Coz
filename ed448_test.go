@@ -206,7 +206,7 @@ var ed448RFC8032 = []ed448Vector{
 // @noble/curves/ed448.js, run on Node 24. Each seed is
 // SHAKE256("coz ed448 seed <i>", 57 bytes), i = 0, 1, 2, and the message is
 // empty, "coz", and SHAKE256("coz ed448 msg", 64 bytes) (the size of a Coz
-// "cad"). pub is ed448.getPublicKey(seed) and sig is ed448.sign(msg, seed)
+// [Coz.Cad]). pub is ed448.getPublicKey(seed) and sig is ed448.sign(msg, seed)
 // with the default empty context. Ed448 is deterministic, so Go must produce the
 // same signatures. In the other direction, noble verified Go signatures made by
 // this package.
