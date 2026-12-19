@@ -425,7 +425,7 @@ func decodeString[T ~string](d *jsontext.Decoder, s *T) error {
 // Algorithm notes: EdDSA is little-endian while ECDSA is big-endian. EdDSA
 // should not be used with this function.
 //
-// For ECDSA, Coz's "x" and [Coz.Sig] is left padded concatenation of X || Y and R
+// For ECDSA, Coz's [Key.Pub] and [Coz.Sig] is left padded concatenation of X || Y and R
 // || S respectively.
 func PadInts(r, s *big.Int, size int) (out B64) {
 	if !(size%2 == 0) {

@@ -70,7 +70,7 @@ type (
 
 	// SEAlg is the Signing or Encryption alg. Super type of SigAlg and EncAlg and
 	// is itself not a specific algorithm and is not included in Alg.  It is
-	// useful for algorithms that need [Key.Pub] and/or d and related functions.
+	// useful for algorithms that need [Key.Pub] and/or [Key.Prv] and related functions.
 	SEAlg Alg
 )
 

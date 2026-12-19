@@ -399,15 +399,15 @@ func ExampleKey_Consistent() {
 	for _, k := range keys {
 		gk2 := k // Make a copy
 
-		// Key with with [alg,d,tmb,x]
+		// Key with with [alg,prv,tmb,pub]
 		p1 := gk2.Consistent()
 
-		// A key with [alg,tmb,d]
+		// A key with [alg,tmb,prv]
 		gk2 = k
 		gk2.Pub = []byte{}
 		p2 := gk2.Consistent()
 
-		// Key with [alg,d].
+		// Key with [alg,prv].
 		gk2 = k
 		gk2.Pub = []byte{}
 		gk2.Tmb = []byte{}
