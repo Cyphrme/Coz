@@ -137,7 +137,7 @@ func TestES256kWycheproof(t *testing.T) {
 	for _, c := range wycheproofCases {
 		k := &Key{Alg: SEAlg(ES256k), Pub: hexb(wycheproofPubs[c.pub])}
 		sig := append(hexb(c.r), hexb(c.s)...)
-		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // cad is the message.
+		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // "cad" is the message.
 			t.Errorf("tcId %d (%s): Verify = %t, want %t", c.tcID, c.note, got, c.ok)
 		}
 		if c.ok {

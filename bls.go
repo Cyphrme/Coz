@@ -39,8 +39,8 @@ func parsePubBLS(pub B64) (*blsPub, error) {
 	return k, nil
 }
 
-// signBLS signs cad with prv and returns the compressed G1 signature. BLS
-// hashes the message to the curve itself, so cad is not pre-hashed. Signing
+// signBLS signs "cad" with prv and returns the compressed G1 signature. BLS
+// hashes the message to the curve itself, so "cad" is not pre-hashed. Signing
 // is deterministic.
 func signBLS(prv, cad B64) (B64, error) {
 	k, err := parsePrvBLS(prv)
@@ -50,7 +50,7 @@ func signBLS(prv, cad B64) (B64, error) {
 	return bls.Sign(k, cad), nil
 }
 
-// verifyBLS verifies the sig of cad under pub. It requires an exact
+// verifyBLS verifies the sig of "cad" under pub. It requires an exact
 // length, and circl rejects a sig that is the identity or not in the order r
 // subgroup, which would otherwise break strong unforgeability.
 func verifyBLS(pub, cad, sig B64) bool {

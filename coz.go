@@ -42,7 +42,7 @@ import (
 //	  See: https://github.com/golang/go/issues/11939.
 //	Can: "Canon" Pay's fields in order of appearance.
 //	Cad: "Canonical Digest" Pay's compactified form digest.
-//	Sig: Signature over cad.
+//	Sig: Signature over "cad".
 //	Czd: "Coz digest" with canon ["cad","sig"].
 //	Parsed: The standard Coz pay fields ["alg","now","tmb","typ"] parsed
 //	  from Pay.  Parsed is populated by Meta() and is JSON ignored.
@@ -57,7 +57,7 @@ type Coz struct {
 	Parsed *Pay `json:"-"`
 }
 
-// String implements [fmt.Stringer].  Without this method pay prints as bytes.
+// String implements [fmt.Stringer].  Without this method "pay" prints as bytes.
 // On error, returns the error as a string.
 func (cz Coz) String() string {
 	b, err := Marshal(cz)
@@ -67,9 +67,9 @@ func (cz Coz) String() string {
 	return string(b)
 }
 
-// Meta calculates [can, cad, czd] and sets Coz.Parsed
+// Meta calculates ["can", "cad", "czd"] and sets Coz.Parsed
 // ["alg","now","tmb","typ"] from Pay. Coz.Pay and Coz.Pay.Alg must be set.
-// If Coz.Sig is not set, czd is not calculated. Meta resets Parsed to zero
+// If [Coz.Sig] is not set, "czd" is not calculated. Meta resets Parsed to zero
 // before populating it from Pay. For contextual cozies, use "MetaWithAlg".
 //
 // Meta does no cryptographic verification.
@@ -82,9 +82,9 @@ func (cz *Coz) Meta() (err error) {
 	return cz.MetaWithAlg("")
 }
 
-// MetaWithAlg is for contextual cozies that may be lacking alg in pay, but
-// alg in otherwise known.  MetaWithAlg recalculates [can, cad, czd] and sets
-// Coz.Parsed ("alg","now","tmb","typ") from Pay.  Does not calculate czd
+// MetaWithAlg is for contextual cozies that may be lacking "alg" in "pay", but
+// "alg" in otherwise known.  MetaWithAlg recalculates ["can", "cad", "czd"] and sets
+// Coz.Parsed ("alg","now","tmb","typ") from Pay.  Does not calculate "czd"
 // if Coz.Sig is empty.
 //
 // MetaWithAlg does not fill custom fields in Parsed.Struct, because Meta only
@@ -92,7 +92,7 @@ func (cz *Coz) Meta() (err error) {
 //
 // Errors on
 // 1. Invalid JSON.
-// 2. No alg is given. (both coz.pay.alg and alg are empty).
+// 2. No alg is given. (both "coz.pay.alg" and alg are empty).
 // 3. Mismatched Pay.Alg and parameter alg if both are set.
 //
 // MetaWithAlg does no cryptographic verification.
@@ -111,7 +111,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	if alg == "" {
 		alg = cz.Parsed.Alg
 	}
-	// No alg given, so there is no hash to calculate cad with.
+	// No alg given, so there is no hash to calculate "cad" with.
 	if alg == "" {
 		return errorf(ErrUnknownAlg, "MetaWithAlg: pay.alg or alg parameter must be set")
 	}
@@ -132,7 +132,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 		return errorf(ErrNotObject, "Canon: JSON value is not an object")
 	}
 	cz.Can = can
-	cz.Czd = nil // Zero czd in case Coz.Sig is not set.
+	cz.Czd = nil // Zero "czd" in case [Coz.Sig] is not set.
 	if len(cz.Sig) != 0 {
 		cz.Czd, err = GenCzd(h, cz.Cad, cz.Sig)
 		return err
@@ -143,7 +143,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 // UnmarshalJSON unmarshals coz, replacing any previously set fields.
 // Errors on duplicates, invalid UTF-8, and standard fields that are incorrectly
 // typed. Empty is not omitted:
-// "cad":"" errors, while no cad is fine. See notes on [Pay.UnmarshalJSON].
+// "cad":"" errors, while no "cad" is fine. See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	cz2 := new(coz2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, cz2, cozOptions)
@@ -160,7 +160,7 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// CzdCanon is the canon for a czd.
+// CzdCanon is the canon for a "czd".
 var CzdCanon = []string{"cad", "sig"}
 
 // RVK_MAX_SIZE is the maximum allowed payload size in bytes for revoke
@@ -168,7 +168,7 @@ var CzdCanon = []string{"cad", "sig"}
 // revoke payloads. Set to 0 to disable the limit. Default is 2048 bytes.
 var RVK_MAX_SIZE = 2048
 
-// GenCzd returns czd, the hash of canon {"cad": cad, "sig": sig}.
+// GenCzd returns "czd", the hash of canon {"cad": cad, "sig": sig}.
 func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 	b := make([]byte, 0, 20+b64ut.EncodedLen(len(cad))+b64ut.EncodedLen(len(sig)))
 	b = append(b, `{"cad":"`...)
@@ -189,7 +189,7 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 //
 // Field struct must be of type struct, however this is enforced only at
 // runtime.  Struct will be marshaled when not empty. The custom marshaller
-// promotes fields inside Struct to be top level fields inside of pay. The
+// promotes fields inside Struct to be top level fields inside of "pay". The
 // tag json:"-" is ignored by the custom marshaller, and is set to "-" so
 // that the default marshaller does not include it.
 type Pay struct {
@@ -278,7 +278,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
-	// Struct tag order is canonical for typed structs, so don't set can.
+	// Struct tag order is canonical for typed structs, so don't set "can".
 	// A map from a prior, Case 2, unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
 	typed := p.Struct != nil && !isMap
@@ -362,7 +362,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via can for correct remarshal.
+		// Preserve input JSON key order via "can" for correct remarshal.
 		if len(names) > 0 {
 			p2.can = names
 		}
@@ -380,7 +380,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	return names, nil
 }
 
-// checkMsgDig errors if the standard fields msg and dig are not a string and a
+// checkMsgDig errors if the standard fields "msg" and "dig" are not a string and a
 // non-empty b64ut string, respectively.
 func checkMsgDig(name string, v jsontext.Value) error {
 	switch {
@@ -425,7 +425,7 @@ func decodeString[T ~string](d *jsontext.Decoder, s *T) error {
 // Algorithm notes: EdDSA is little-endian while ECDSA is big-endian. EdDSA
 // should not be used with this function.
 //
-// For ECDSA, Coz's x and sig is left padded concatenation of X || Y and R
+// For ECDSA, Coz's "x" and "sig" is left padded concatenation of X || Y and R
 // || S respectively.
 func PadInts(r, s *big.Int, size int) (out B64) {
 	if !(size%2 == 0) {
@@ -519,7 +519,7 @@ func Hash(h HshAlg, msg []byte) (digest B64, err error) {
 // ParseDigest parses a digest serialized as bare b64ut or as "<alg>:<b64ut>".
 // An optional "coz:" prefix is accepted, as in "coz:ES256:<b64ut>".
 //
-// A bare digest returns an empty alg. Inside pay, the caller uses pay.alg for
+// A bare digest returns an empty alg. Inside "pay", the caller uses "pay.alg" for
 // that value. The returned alg is the label itself: "ES256" is not rewritten
 // to "SHA-256". Use [Alg.Hash] for the hash that label implies.
 func ParseDigest(s string) (alg Alg, digest B64, err error) {
@@ -558,10 +558,10 @@ func (p *Pay) IsRevoke() bool {
 	return isRevoke(p.Rvk)
 }
 
-// isRevoke reports whether rvk is a positive timestamp no larger than MaxSafeTimestamp.
+// isRevoke reports whether "rvk" is a positive timestamp no larger than MaxSafeTimestamp.
 func isRevoke(rvk Timestamp) bool {
 	// rvk is not allowed to be larger than 2^53 -1.  This library assumes that
-	// Unmarshal will error on rvk's that do not meet the specification
+	// Unmarshal will error on "rvk" values that do not meet the specification
 	// requirements, so no error is needed here.
 	if rvk > MaxSafeTimestamp {
 		return false
@@ -664,7 +664,7 @@ func ptrErr(me *json.SemanticError, err error) error {
 }
 
 // stringOnly makes a string member error on null or a non-string, which json/v2
-// otherwise reads as an unchanged value, so key.tag and can elements
+// otherwise reads as an unchanged value, so "key.tag" and "can" elements
 // are typed.
 var stringOnly = json.WithUnmarshalers(stringFunc)
 
@@ -719,7 +719,7 @@ var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) err
 })
 
 // keyOptions is stringOnly, and also errors on a null, non-string, or empty
-// alg, since an alg that is present must name an algorithm.
+// "alg", since an "alg" that is present must name an algorithm.
 var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.UnmarshalFromFunc(func(d *jsontext.Decoder, a *SEAlg) error {
 	if d.PeekKind() != '"' {
 		return errorf(ErrType, "must be a string")
@@ -810,7 +810,7 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 
 	// "-0" decodes to 0, so it was silently accepted. It is a non-canonical
 	// second spelling of 0: "now":-0 and "now":0 are different bytes and
-	// give a different cad, signature, and czd, yet decode to the same value,
+	// give a different "cad", signature, and "czd", yet decode to the same value,
 	// a malleable alternate form. Reject any negative token on the raw bytes,
 	// since Valid sees only the decoded value.
 	if b := bytes.TrimSpace(data); i == 0 && len(b) > 0 && b[0] == '-' {

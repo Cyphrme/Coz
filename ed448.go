@@ -10,7 +10,7 @@ import (
 )
 
 // ed448Ctx is the RFC 8032 context for Ed448 and Ed448ph. Coz uses an empty
-// context and signs cad as the message, like Ed25519.
+// context and signs "cad" as the message, like Ed25519.
 const ed448Ctx = ""
 
 // Ed448 sizes from RFC 8032: a point encoding is 57 bytes and a signature is

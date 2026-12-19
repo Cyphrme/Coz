@@ -6,7 +6,7 @@ import (
 )
 
 // MLDSA65-Ed25519 is the RFC 10073 composite id-MLDSA65-Ed25519-SHA512 with
-// cad as the message and an empty context. pub, prv and sig are the
+// "cad" as the message and an empty context. pub, prv and sig are the
 // ML-DSA-65 part followed by the Ed25519 part, at fixed offsets.
 const (
 	mldsaPubSize = mldsa.MLDSA65PublicKeySize // 1952
@@ -14,7 +14,7 @@ const (
 	mldsaSigSize = mldsa.MLDSA65SignatureSize // 3309
 
 	// mldsaPrefix and mldsaLabel bind both halves to this composite, so neither
-	// half verifies as a plain signature of cad or in another composite.
+	// half verifies as a plain signature of "cad" or in another composite.
 	mldsaPrefix = "CompositeAlgorithmSignatures2025"
 	mldsaLabel  = "COMPSIG-MLDSA65-Ed25519-SHA512"
 )
@@ -22,7 +22,7 @@ const (
 // mldsaOpts passes the label as the ML-DSA context, as RFC 10073 requires.
 var mldsaOpts = &mldsa.Options{Context: mldsaLabel}
 
-// mldsaMessage returns the RFC 10073 message representative M' for cad:
+// mldsaMessage returns the RFC 10073 message representative M' for "cad":
 // Prefix || Label || len(ctx) || ctx || SHA-512(cad), with an empty ctx.
 func mldsaMessage(cad B64) []byte {
 	ph := sha512.Sum512(cad)
@@ -41,8 +41,8 @@ var mldsaSign = func(k *mldsa.PrivateKey, m []byte) ([]byte, error) {
 	return k.Sign(nil, m, mldsaOpts)
 }
 
-// signMLDSA signs cad with both halves of prv, each over M'. ML-DSA signing
-// is hedged, so signing the same cad twice gives different sigs.
+// signMLDSA signs "cad" with both halves of prv, each over M'. ML-DSA signing
+// is hedged, so signing the same "cad" twice gives different sigs.
 func signMLDSA(prv, cad B64) (B64, error) {
 	if len(prv) != SEAlg(MLDSA65Ed25519).PrvSize() {
 		return nil, errorf(ErrKey, "incorrect prv length for alg %q; expected %d, given %d", MLDSA65Ed25519, SEAlg(MLDSA65Ed25519).PrvSize(), len(prv))

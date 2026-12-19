@@ -227,7 +227,7 @@ func mldsaVectors() (jsontext.Value, map[string]string, error) {
 		return nil, nil, err
 	}
 	flip := func(b B64, i int) B64 { b = bytes.Clone(b); b[i] ^= 1; return b }
-	// Both halves sign the bare cad, without the label, so neither may verify.
+	// Both halves sign the bare "cad", without the label, so neither may verify.
 	pq, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), prv[:mldsaPrvSize])
 	if err != nil {
 		return nil, nil, err

@@ -12,7 +12,7 @@ import (
 )
 
 // ed25519Ctx is the RFC 8032 context for Ed25519ph. Coz uses an empty context
-// and signs cad as the message, like Ed448 and Ed448ph.
+// and signs "cad" as the message, like Ed448 and Ed448ph.
 const ed25519Ctx = ""
 
 // verifyEd25519ph verifies the Ed25519ph sig of msg under pub, which
@@ -73,7 +73,7 @@ func signEd25519(prv, digest B64, ph bool) (B64, error) {
 }
 
 // ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
-// SHA-512 prehash PH(M), so callers pass the SHA-512 of cad, the message.
+// SHA-512 prehash PH(M), so callers pass the SHA-512 of "cad", the message.
 var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 
 // verifyEd25519 verifies the Ed25519 sig of msg under pub.
