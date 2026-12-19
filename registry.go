@@ -6,7 +6,10 @@ import (
 	"crypto/sha512"
 	"fmt"
 	"hash"
+	"maps"
+	"math"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/crypto/sha3"
 )
@@ -39,9 +42,16 @@ type algEntry struct {
 	params Params
 }
 
+// algMu serializes registry writes. Reads never take it; see algSnapshot.
+var algMu sync.Mutex
+
+// Performance: readers load an immutable snapshot with a single atomic load
+// instead of taking an RWMutex, which is slower and contends across cores.
+// Writers copy the map, update the copy, and publish it under algMu, so a
+// published map is never mutated.
 var (
-	algMu       sync.RWMutex
-	algRegistry = make(map[SigAlg]algEntry)
+	algSnapshot atomic.Pointer[map[SigAlg]algEntry]
+	hshSnapshot atomic.Pointer[map[HshAlg]hshAlgEntry]
 )
 
 // hshAlgEntry holds a registered hash algorithm and its cached parameters.
@@ -49,10 +59,6 @@ type hshAlgEntry struct {
 	impl   HshAlgImpl
 	params Params
 }
-
-// hshAlgRegistry maps registered hash alg names to their entries. It is
-// guarded by algMu.
-var hshAlgRegistry = make(map[HshAlg]hshAlgEntry)
 
 // init registers all core hash algorithms in canonical HshAlgs order, then all
 // core signing algorithms in canonical SigAlgs order. Hash algs must be
@@ -254,24 +260,57 @@ func RegisterSigAlg(impl SigAlgImpl) {
 	algMu.Lock()
 	defer algMu.Unlock()
 
-	if _, exists := algRegistry[SigAlg(name)]; exists {
+	if _, exists := lookupAlgEntry(SigAlg(name)); exists {
 		panic(fmt.Sprintf("RegisterSigAlg: alg %q is already registered", name))
 	}
 	if _, exists := Algs[name]; exists {
 		panic(fmt.Sprintf("RegisterSigAlg: alg %q is already registered or reserved", name))
 	}
 
-	algRegistry[SigAlg(name)] = algEntry{impl: impl, params: p}
+	// Performance: cache the full Params so Alg.Params returns it directly
+	// instead of rebuilding it with about ten registry lookups.
+	p.Use = SigUse
+	p.HashSize = p.Hash.Size()
+	fillB64Sizes(&p)
+
+	next := cloneRegistry(algSnapshot.Load())
+	next[SigAlg(name)] = algEntry{impl: impl, params: p}
+	algSnapshot.Store(&next)
 	Algs[name] = Alg(name)
 	SigAlgs = append(SigAlgs, SigAlg(name))
 }
 
 // lookupAlgEntry returns the registered entry for s, if any.
 func lookupAlgEntry(s SigAlg) (algEntry, bool) {
-	algMu.RLock()
-	e, ok := algRegistry[s]
-	algMu.RUnlock()
+	m := algSnapshot.Load()
+	if m == nil {
+		return algEntry{}, false
+	}
+	e, ok := (*m)[s]
 	return e, ok
+}
+
+// cloneRegistry returns a copy of the snapshot m, or an empty map if m is nil,
+// so a writer can update the copy before publishing it.
+func cloneRegistry[K comparable, V any](m *map[K]V) map[K]V {
+	if m == nil {
+		return make(map[K]V)
+	}
+	return maps.Clone(*m)
+}
+
+// fillB64Sizes sets the base64 size of each byte size in p.
+func fillB64Sizes(p *Params) {
+	p.HashSizeB64 = b64Size(p.HashSize)
+	p.PubSizeB64 = b64Size(p.PubSize)
+	p.PrvSizeB64 = b64Size(p.PrvSize)
+	p.SigSizeB64 = b64Size(p.SigSize)
+}
+
+// b64Size returns the length of the unpadded base64 encoding of sizeInBytes
+// bytes.
+func b64Size(sizeInBytes int) int {
+	return int(math.Ceil(float64(4*sizeInBytes) / 3))
 }
 
 // HshAlgImpl implements a hash algorithm.
@@ -349,22 +388,38 @@ func RegisterHshAlg(impl HshAlgImpl) {
 	algMu.Lock()
 	defer algMu.Unlock()
 
-	if _, exists := hshAlgRegistry[HshAlg(name)]; exists {
+	if _, exists := lookupHshAlgEntry(HshAlg(name)); exists {
 		panic(fmt.Sprintf("RegisterHshAlg: alg %q is already registered", name))
 	}
 	if _, exists := Algs[name]; exists {
 		panic(fmt.Sprintf("RegisterHshAlg: alg %q is already registered or reserved", name))
 	}
 
-	hshAlgRegistry[HshAlg(name)] = hshAlgEntry{impl: impl, params: p}
+	// Performance: cache the full Params so Alg.Params returns it directly
+	// instead of rebuilding it with several registry lookups.
+	p = Params{
+		Name:     name,
+		Genus:    p.Genus,
+		Family:   p.Family,
+		Use:      HshUse,
+		Hash:     HshAlg(name),
+		HashSize: p.HashSize,
+	}
+	fillB64Sizes(&p)
+
+	next := cloneRegistry(hshSnapshot.Load())
+	next[HshAlg(name)] = hshAlgEntry{impl: impl, params: p}
+	hshSnapshot.Store(&next)
 	Algs[name] = Alg(name)
 	HshAlgs = append(HshAlgs, HshAlg(name))
 }
 
 // lookupHshAlgEntry returns the registered hash entry for h, if any.
 func lookupHshAlgEntry(h HshAlg) (hshAlgEntry, bool) {
-	algMu.RLock()
-	e, ok := hshAlgRegistry[h]
-	algMu.RUnlock()
+	m := hshSnapshot.Load()
+	if m == nil {
+		return hshAlgEntry{}, false
+	}
+	e, ok := (*m)[h]
 	return e, ok
 }
