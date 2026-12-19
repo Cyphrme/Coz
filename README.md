@@ -729,38 +729,8 @@ the example key "U5XUZots".
 }
 ```
 
-#### Standard Field Values
-What each standard field does when it is empty (`""`, `{}`, or `[]`),
-missing, the wrong JSON type, or `null`. "ok" means accepted and "invalid" means
-Verify returns false.
-
-| Field     | empty   | missing | wrong type | null   |
-| --------- | ------- | ------- | ---------- | ------ |
-| `coz`     | ok      | n/a     | error      | error  |
-| `pay`     | ok      | error   | error      | error  |
-| `key`     | ok      | ok      | error      | error  |
-| `can`     | ok      | ok      | error      | error  |
-| `cad`     | error   | ok      | error      | error  |
-| `sig`     | error   | invalid | error      | error  |
-| `czd`     | error   | ok      | error      | error  |
-| `pay.alg` | error   | ok      | error      | error  |
-| `pay.now` | error   | ok      | error      | error  |
-| `pay.tmb` | error   | ok      | error      | error  |
-| `pay.typ` | ok      | ok      | error      | error  |
-| `pay.rvk` | error   | ok      | error      | error  |
-| `pay.msg` | ok      | ok      | error      | error  |
-| `pay.dig` | error   | ok      | error      | error  |
-| `key.alg` | error   | ok      | error      | error  |
-| `key.pub` | error   | ok      | error      | error  |
-| `key.prv` | error   | ok      | error      | error  |
-| `key.tmb` | error   | ok      | error      | error  |
-| `key.tag` | ok      | ok      | error      | error  |
-| `key.rvk` | error   | ok      | error      | error  |
-
-`pay.now` and `pay.rvk` are integers from 0 to
-2^53 - 1. A missing `sig` makes Verify false, while Meta succeeds. A `cad` or
-`czd` that does not match makes Verify error.
-[test/vectors.json](test/vectors.json) has the exact cases.
+#### Standard Field Validation
+See [`docs/field_validation.md`](docs/field_validation.md).
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding
 [Canonical base 64][RFC6468Canonical] (sometimes called "strict") encoding is
