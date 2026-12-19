@@ -27,6 +27,12 @@ must be copied there. Do not edit it by hand to make a test pass.
   `doc:`, `perf:`, `build:`. Use `spec:` for normative spec changes.
 - Every function, including tests and helpers, has a doc comment of the form
   `// Name verbs ...`. Keep it short, and say why when that isn't obvious.
+- In Go comments, refer to an exported Go struct field or type with a clickable
+  doc link, such as `[Key.Pub]`, `[Coz.Sig]`, or `[Pay.Now]`. Where a doc link
+  does not apply, put Coz's defined fields and three-letter codes in backticks,
+  such as `alg`, `dig`, `pay.alg`, `pub`, `prv`, and `sig`. Use double quotes
+  only for literal JSON snippets and string values, such as `"cad":""` and
+  `"ES256"`. Don't put single quotes around names or values.
 - Keep short line comments for non-obvious idioms.
 - Keep tests compact: table driven, short case names, nothing that repeats an
   unchanged path. Don't add a file for a single test.
