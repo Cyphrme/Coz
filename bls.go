@@ -64,7 +64,7 @@ func verifyBLS(pub, cad, sig B64) bool {
 	return bls.Verify(k, cad, sig)
 }
 
-// calcPubBLS returns `pub` for `prv`, or nil if `prv` is invalid.
+// calcPubBLS returns `pub` for the given `prv`, or nil if `prv` is invalid.
 func calcPubBLS(prv B64) B64 {
 	k, err := parsePrvBLS(prv)
 	if err != nil {
@@ -106,11 +106,11 @@ func (a blsAlg) Params() Params { return a.params }
 // Generate implements [SigAlgImpl].
 func (a blsAlg) Generate() (prv, pub B64, err error) { return newKeyBLS() }
 
-// Pub implements [SigAlgImpl], returning pub for prv, or nil if prv is
+// Pub implements [SigAlgImpl], returning `pub` for `prv`, or nil if `prv` is
 // invalid.
 func (a blsAlg) Pub(prv B64) B64 { return calcPubBLS(prv) }
 
-// CheckPub implements [PubChecker], erroring if pub is not a valid G2 point.
+// CheckPub implements [PubChecker], erroring if `pub` is not a valid G2 point.
 func (a blsAlg) CheckPub(pub B64) error {
 	_, err := parsePubBLS(pub)
 	return err

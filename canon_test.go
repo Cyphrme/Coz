@@ -51,7 +51,7 @@ func ExampleCanonicalHash_invalidAlg() {
 	// Hash: invalid HshAlg "test"
 }
 
-// ExampleCanonicalHash_permutations demonstrates CanonicalHash for every hash alg.
+// ExampleCanonicalHash_permutations demonstrates CanonicalHash for every hash `alg`.
 func ExampleCanonicalHash_permutations() {
 	canon := []string{"alg", "now", "msg", "tmb", "typ"}
 	algs := []string{"SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "SHAKE128", "SHAKE256"}

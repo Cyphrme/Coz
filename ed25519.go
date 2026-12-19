@@ -112,7 +112,7 @@ func (a ed25519Alg) Params() Params { return a.params }
 // Generate implements [SigAlgImpl].
 func (a ed25519Alg) Generate() (prv, pub B64, err error) { return newKeyEd25519() }
 
-// Pub implements [SigAlgImpl], returning pub for the Ed25519 seed prv.
+// Pub implements [SigAlgImpl], returning `pub` for the Ed25519 seed `prv`.
 func (a ed25519Alg) Pub(prv B64) B64 { return calcPubEd25519(prv) }
 
 // Sign implements [SigAlgImpl].

@@ -138,7 +138,7 @@ func ExampleUse_Parse() {
 	// UnknownUse
 }
 
-// ExampleAlg_Params demonstrates printing the Params of every alg.
+// ExampleAlg_Params demonstrates printing the Params of every `alg`.
 func ExampleAlg_Params() {
 	algs := []Alg{
 		Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph),

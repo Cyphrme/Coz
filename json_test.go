@@ -190,7 +190,7 @@ func TestJSONStrict(t *testing.T) {
 }
 
 // TestJSONCaseSensitive tests that field names are case-sensitive, so that a
-// name like "ALG" or "Alg" cannot be parsed as "alg".
+// name like "ALG" or "Alg" cannot be parsed as `alg`.
 func TestJSONCaseSensitive(t *testing.T) {
 	for in, alg := range map[string]SEAlg{
 		`{"alg":"ES256","ALG":"ES384"}`: SEAlg(ES256),
@@ -296,8 +296,8 @@ func TestCanonicalRaw(t *testing.T) {
 	}
 }
 
-// TestCompactPay checks that cad is the hash of the compact pay as given, and
-// that SignPayJSON signs the compact pay.
+// TestCompactPay checks that `cad` is the hash of the compact `pay` as given, and
+// that SignPayJSON signs the compact `pay`.
 func TestCompactPay(t *testing.T) {
 	for _, pay := range []string{
 		`{"alg":"ES256","n":1e2}`,
@@ -398,7 +398,7 @@ func TestPointerError(t *testing.T) {
 	}
 }
 
-// TestMissingPay checks that a Coz without pay, such as a wrapped coz
+// TestMissingPay checks that a Coz without `pay`, such as a wrapped coz
 // unmarshaled as a Coz, errors with a clear message.
 func TestMissingPay(t *testing.T) {
 	cz := new(Coz)
@@ -480,7 +480,7 @@ func FuzzUnmarshal(f *testing.F) {
 			})
 			k.Valid()
 			k.Consistent()
-			k.Thumbprint() // On error, Thumbprint clears tmb.
+			k.Thumbprint() // On error, Thumbprint clears `tmb`.
 		} else if CodeOf(err) == "" {
 			t.Fatalf("Key unmarshal error without code for %q: %v", b, err)
 		}

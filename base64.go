@@ -11,7 +11,7 @@ var b64ut = base64.RawURLEncoding.Strict()
 // unmarshalling structs. B64's underlying type is []byte and is represented in
 // JSON as "RFC 4648 base 64 URI canonical with padding truncated" (b64ut).
 //
-// When converting integers or other types to B64, `nil` is encoded as "" and
+// When converting integers or other types to B64, nil is encoded as "" and
 // zero is encoded as "AA".
 type B64 []byte
 
@@ -41,12 +41,12 @@ func (t B64) MarshalJSON() ([]byte, error) {
 	return append(out, '"'), nil
 }
 
-// String implements [fmt.Stringer]. Use with `%s`, `%v`, `%+v`.
+// String implements [fmt.Stringer]. Use with %s, %v, %+v.
 func (t B64) String() string {
 	return b64ut.EncodeToString([]byte(t))
 }
 
-// GoString implements [fmt.GoStringer]. Use with `%#v` (not %s or %+v).
+// GoString implements [fmt.GoStringer]. Use with %#v (not %s or %+v).
 func (t B64) GoString() string {
 	return b64ut.EncodeToString([]byte(t))
 }
@@ -70,9 +70,9 @@ func MustDecode(b64 string) B64 {
 	return b
 }
 
-// B64s is useful for B64 map keys. Idiomatically, map key type should be `B64`,
-// but currently in Go map keys are only type `string`, not `[]byte`.  Since
-// B64's underlying type is `[]byte` it cannot be used as a map key. See
+// B64s is useful for B64 map keys. Idiomatically, map key type should be B64,
+// but currently in Go map keys are only type string, not []byte.  Since
+// B64's underlying type is []byte it cannot be used as a map key. See
 // https://github.com/golang/go/issues/283 and
 // https://github.com/google/go-cmp/issues/67.  B64s will be deprecated if/when
 // Go supports []byte keys.

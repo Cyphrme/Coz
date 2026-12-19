@@ -18,7 +18,7 @@ var benchLargePay = func() []byte {
 	return []byte(sb.String())
 }()
 
-// benchPays is the shared pay input for the JSON-heavy benchmarks.
+// benchPays is the shared `pay` input for the JSON-heavy benchmarks.
 var benchPays = []struct {
 	name string
 	in   []byte
@@ -126,7 +126,7 @@ func BenchmarkThumbprint(b *testing.B) {
 // BenchmarkSignPayJSON benchmarks Key.SignPayJSON.
 func BenchmarkSignPayJSON(b *testing.B) {
 	k := benchEdKey(b)
-	// "no now" signs the compacted input. "has now" updates now and re-marshals Pay.
+	// "no now" signs the compacted input. "has now" updates `now` and re-marshals Pay.
 	for _, p := range []struct {
 		name string
 		in   []byte

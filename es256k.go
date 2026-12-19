@@ -19,11 +19,11 @@ func (a es256kAlg) Params() Params { return a.params }
 // Generate implements [SigAlgImpl].
 func (a es256kAlg) Generate() (prv, pub B64, err error) { return newKeyES256k() }
 
-// Pub implements [SigAlgImpl], returning pub (X || Y) for prv, or nil if prv
+// Pub implements [SigAlgImpl], returning `pub` (X || Y) for `prv`, or nil if `prv`
 // is invalid.
 func (a es256kAlg) Pub(prv B64) B64 { return calcPubES256k(prv) }
 
-// CheckPub implements [PubChecker], erroring if pub is not a valid point on
+// CheckPub implements [PubChecker], erroring if `pub` is not a valid point on
 // secp256k1.
 func (a es256kAlg) CheckPub(pub B64) error {
 	_, err := parsePubES256k(pub)
@@ -31,9 +31,9 @@ func (a es256kAlg) CheckPub(pub B64) error {
 }
 
 // Sign implements [SigAlgImpl]. It hashes digest with SHA-256 and signs it
-// with prv.
+// with `prv`.
 func (a es256kAlg) Sign(prv, digest B64) (B64, error) {
-	// `cad` is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
+	// `cad` is the message, so ECDSA signs H(`cad`), as standard ECDSA APIs do.
 	hashed, err := Hash(a.params.Hash, digest)
 	if err != nil {
 		return nil, err
@@ -42,9 +42,9 @@ func (a es256kAlg) Sign(prv, digest B64) (B64, error) {
 }
 
 // Verify implements [SigAlgImpl]. It hashes digest with SHA-256 and verifies
-// sig under pub.
+// `sig` under `pub`.
 func (a es256kAlg) Verify(pub, digest, sig B64) bool {
-	// `cad` is the message, so ECDSA verifies over H(cad).
+	// `cad` is the message, so ECDSA verifies over H(`cad`).
 	hashed, err := Hash(a.params.Hash, digest)
 	if err != nil {
 		return false
@@ -119,7 +119,7 @@ func verifyES256k(pub, digest, sig []byte) bool {
 	return ecdsa.NewSignature(&r, &s).Verify(digest, pk)
 }
 
-// calcPubES256k returns `pub` (X || Y) for `prv`, or nil if `prv` is invalid.
+// calcPubES256k returns `pub` (X || Y) for the given `prv`, or nil if `prv` is invalid.
 func calcPubES256k(prv []byte) B64 {
 	k, err := parsePrvES256k(prv)
 	if err != nil {

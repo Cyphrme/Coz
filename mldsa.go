@@ -14,7 +14,7 @@ const (
 	mldsaSigSize = mldsa.MLDSA65SignatureSize // 3309
 
 	// mldsaPrefix and mldsaLabel bind both halves to this composite, so neither
-	// half verifies as a plain signature of cad or in another composite.
+	// half verifies as a plain signature of `cad` or in another composite.
 	mldsaPrefix = "CompositeAlgorithmSignatures2025"
 	mldsaLabel  = "COMPSIG-MLDSA65-Ed25519-SHA512"
 )
@@ -23,7 +23,7 @@ const (
 var mldsaOpts = &mldsa.Options{Context: mldsaLabel}
 
 // mldsaMessage returns the RFC 10073 message representative M' for `cad`:
-// Prefix || Label || len(ctx) || ctx || SHA-512(cad), with an empty ctx.
+// Prefix || Label || len(ctx) || ctx || SHA-512(`cad`), with an empty ctx.
 func mldsaMessage(cad B64) []byte {
 	ph := sha512.Sum512(cad)
 	// Performance: size m once so the appends never regrow it.
@@ -70,7 +70,7 @@ func verifyMLDSA(pub, cad, sig B64) bool {
 		return false
 	}
 	m := mldsaMessage(cad)
-	// Ed25519 first since it is cheaper, so a bad sig is rejected sooner.
+	// Ed25519 first since it is cheaper, so a bad `sig` is rejected sooner.
 	return verifyEd25519(pub[mldsaPubSize:], m, sig[mldsaSigSize:]) &&
 		verifyMLDSAPart(pub[:mldsaPubSize], m, sig[:mldsaSigSize])
 }
@@ -123,7 +123,7 @@ func (a mldsaAlg) Params() Params { return a.params }
 // Generate implements [SigAlgImpl].
 func (a mldsaAlg) Generate() (prv, pub B64, err error) { return newKeyMLDSA() }
 
-// Pub implements [SigAlgImpl], returning pub for prv, or nil if prv is
+// Pub implements [SigAlgImpl], returning `pub` for `prv`, or nil if `prv` is
 // invalid.
 func (a mldsaAlg) Pub(prv B64) B64 { return calcPubMLDSA(prv) }
 

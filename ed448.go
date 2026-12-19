@@ -109,7 +109,7 @@ func signEd448(prv, digest B64, ph bool) B64 {
 
 // newKeyEd448 generates an Ed448 `prv` (seed) and `pub`.
 func newKeyEd448() (prv, pub B64, err error) {
-	// circl's private key is seed || pub. The 57 byte seed is `prv`.
+	// circl's private key is seed || `pub`. The 57 byte seed is `prv`.
 	p, pri, err := ed448.GenerateKey(rand.Reader)
 	if err != nil {
 		return nil, nil, err
@@ -138,11 +138,11 @@ func (a ed448Alg) Params() Params { return a.params }
 // Generate implements [SigAlgImpl].
 func (a ed448Alg) Generate() (prv, pub B64, err error) { return newKeyEd448() }
 
-// Pub implements [SigAlgImpl], returning pub for the Ed448 seed prv, or nil
-// if prv is invalid.
+// Pub implements [SigAlgImpl], returning `pub` for the Ed448 seed `prv`, or nil
+// if `prv` is invalid.
 func (a ed448Alg) Pub(prv B64) B64 { return calcPubEd448(prv) }
 
-// CheckPub implements [PubChecker], erroring if pub does not decode to a
+// CheckPub implements [PubChecker], erroring if `pub` does not decode to a
 // point on Curve448.
 func (a ed448Alg) CheckPub(pub B64) error {
 	_, err := goldilocks.FromBytes(pub)

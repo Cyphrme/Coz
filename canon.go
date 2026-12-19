@@ -27,7 +27,7 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 // Canonical returns the canonical form. Input canon is optional and may be nil.
 // If canon is nil, input JSON is only compactified.
 //
-// Interface "canon" may be `[]string`, `struct“, or `nil`.  If "canon" is a
+// Interface "canon" may be []string, struct, or nil.  If "canon" is a
 // struct or slice it must be properly ordered.  If canon is nil, [json.Unmarshal]
 // will place the input into a UTF-8 ordered map.
 //
@@ -101,7 +101,7 @@ func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error)
 }
 
 // compact compactifies JSON. If check is true, it errors on duplicates and
-// invalid UTF-8. If false, msg was already checked, e.g. by [Pay.unmarshal].
+// invalid UTF-8. If false, `msg` was already checked, e.g. by [Pay.unmarshal].
 func compact(msg jsontext.Value, check bool) ([]byte, error) {
 	v := slices.Clone(msg)
 	err := v.Compact(jsontext.AllowDuplicateNames(!check), jsontext.AllowInvalidUTF8(!check))

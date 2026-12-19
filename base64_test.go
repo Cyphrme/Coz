@@ -74,8 +74,8 @@ func ExampleB64_unmarshalJSON() {
 
 // ExampleB64_non_strict_decode demonstrates that Coz Go will error on non-canonical base 64 encoding.  See
 // https://github.com/Cyphrme/Coz/issues/18. The last three characters of
-// example `tmb` is `hOk`, but `hOl` also decodes to the same byte value (in
-// Hex, `84E9`) even though they are different UTF-8 values. Tool for decoding
+// example [Key.Tmb] is "hOk", but "hOl" also decodes to the same byte value (in
+// Hex, "84E9") even though they are different UTF-8 values. Tool for decoding
 // [hOk](https://convert.zamicol.com/#?inAlph=base64&in=hOk&outAlph=Hex) and
 // [hOl](https://convert.zamicol.com/#?inAlph=base64&in=hOl&outAlph=Hex).
 //
@@ -125,7 +125,7 @@ func ExampleB64s() {
 
 	// Test all the variations of printing these values using different fmt
 	// outputs. This ensures that less commons/tricky/confusing interfaces, like
-	// `type GoStringer interface` are implemented correctly.
+	// type GoStringer interface are implemented correctly.
 	fmt.Printf("%s\n", B64s(b))
 	fmt.Printf("%s\n", B64s(b2))
 	fmt.Printf("%s\n", lp)

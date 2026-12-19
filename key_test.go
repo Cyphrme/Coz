@@ -140,7 +140,7 @@ func ExampleKey_jsonMarshal() {
 	//{"alg":"ES256","prv":"bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA","now":1623132000,"tag":"Zami's Majuscule Key.","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"}
 }
 
-// ExampleKey_Thumbprint demonstrates recalculating `tmb` with Key.Thumbprint.
+// ExampleKey_Thumbprint demonstrates recalculating [Key.Tmb] with Key.Thumbprint.
 func ExampleKey_Thumbprint() {
 	gk2 := GoldenKey   // Make a copy.
 	gk2.Tmb = []byte{} // Set to empty to ensure recalculation.
@@ -159,7 +159,7 @@ func ExampleThumbprint() {
 
 // ExampleKey_Sign demonstrates signing a digest with Key.Sign.
 func ExampleKey_Sign() {
-	// Manual signing of empty Coz, `{"pay":{},"sig":"gPqXbN..."}`, is a valid
+	// Manual signing of empty Coz, {"pay":{},"sig":"gPqXbN..."}, is a valid
 	// Coz.  In this case, it would be better to use SignPayJSON.
 	d, err := Hash(GoldenKey.Alg.Hash(), []byte("{}"))
 	if err != nil {
@@ -171,7 +171,7 @@ func ExampleKey_Sign() {
 	}
 	fmt.Println(GoldenKey.Verify(d, sig))
 
-	// Signing a previously known cad.
+	// Signing a previously known `cad`.
 	cad := MustDecode(GoldenCad)
 	sig, err = GoldenKey.Sign(cad)
 	if err != nil {
@@ -221,7 +221,7 @@ func ExampleKey_SignPayJSON() {
 }
 
 // ExampleKey_SignPayJSON_empty demonstrates signing of empty Coz,
-// `{"pay":{},"sig":"gPqXbN..."}`, is valid.
+// {"pay":{},"sig":"gPqXbN..."}, is valid.
 func ExampleKey_SignPayJSON_empty() {
 	coz, err := GoldenKey.SignPayJSON([]byte("{}"))
 	if err != nil {
@@ -244,7 +244,7 @@ func ExampleKey_Verify_empty() {
 	// Output: true <nil>
 }
 
-// ExampleKey_unmarshal demonstrates that unmarshal generates `tmb` from pub.
+// ExampleKey_unmarshal demonstrates that unmarshal generates [Key.Tmb] from [Key.Pub].
 func ExampleKey_unmarshal() {
 	var GoldenPukNoTmb = json.RawMessage(`{
 		"alg":"ES256",
@@ -360,7 +360,7 @@ func ExampleNewSigningKey() {
 	// MLDSA65-Ed25519, true
 }
 
-// ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing alg.
+// ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing `alg`.
 func ExampleNewSigningKey_bad() {
 	fmt.Println(NewSigningKey(SigAlg(SHA256))) // Invalid signing alg, fails.
 
@@ -399,15 +399,15 @@ func ExampleKey_Consistent() {
 	for _, k := range keys {
 		gk2 := k // Make a copy
 
-		// Key with with [alg,d,tmb,x]
+		// Key with with [alg,prv,tmb,pub]
 		p1 := gk2.Consistent()
 
-		// A key with [alg,tmb,d]
+		// A key with [alg,tmb,prv]
 		gk2 = k
 		gk2.Pub = []byte{}
 		p2 := gk2.Consistent()
 
-		// Key with [alg,d].
+		// Key with [alg,prv].
 		gk2 = k
 		gk2.Pub = []byte{}
 		gk2.Tmb = []byte{}
@@ -445,7 +445,7 @@ func ExampleKey_Consistent() {
 	// true, true, true, true, true, true
 }
 
-// ExampleCanonicalHash_genCad demonstrates generating `cad` with CanonicalHash. See also ExampleCanonicalHash.
+// ExampleCanonicalHash_genCad demonstrates generating [Coz.Cad] with CanonicalHash. See also ExampleCanonicalHash.
 func ExampleCanonicalHash_genCad() {
 	fmt.Println(CanonicalHash([]byte(GoldenPay), nil, GoldenKey.Alg.Hash()))
 
@@ -477,7 +477,7 @@ func ExampleKey_IsRevoked() {
 }
 
 // ExampleKey_RevokeWithKey demonstrates a revoke that carries the public key in
-// the coz's key, outside pay.
+// the coz's [Coz.Key], outside [Coz.Pay].
 func ExampleKey_RevokeWithKey() {
 	gk2 := GoldenKey // Make a copy
 	cz, err := gk2.RevokeWithKey()
@@ -571,8 +571,8 @@ func TestVerifySigLength(t *testing.T) {
 	}
 }
 
-// TestThumbprintOffCurve tests that Thumbprint errors on a pub that is not a
-// valid point, such as an all-zero ECDSA pub, so a hand-built key gets no tmb.
+// TestThumbprintOffCurve tests that Thumbprint errors on a `pub` that is not a
+// valid point, such as an all-zero ECDSA `pub`, so a hand-built key gets no `tmb`.
 func TestThumbprintOffCurve(t *testing.T) {
 	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
 		k := &Key{Alg: SEAlg(alg), Pub: make(B64, SEAlg(alg).PubSize())}
@@ -646,8 +646,8 @@ func TestThumbprintMatchesCanonical(t *testing.T) {
 	}
 }
 
-// TestThumbprintErrors tests that Thumbprint errors, with a nil tmb, on keys
-// whose alg or pub is unusable.
+// TestThumbprintErrors tests that Thumbprint errors, with a nil `tmb`, on keys
+// whose `alg` or `pub` is unusable.
 func TestThumbprintErrors(t *testing.T) {
 	validPub := GoldenKey.Pub
 	for name, k := range map[string]*Key{
@@ -687,7 +687,7 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// A key labeled with V's tmb signs a pay that claims V's tmb.
+			// A key labeled with V's `tmb` signs a `pay` that claims V's `tmb`.
 			signer := *A
 			signer.Tmb = V.Tmb
 			czA, err := A.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi","tmb":%q}`, alg, A.Tmb)))
@@ -724,8 +724,8 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 	}
 }
 
-// TestRevokePub checks that Revoke puts pub in pay for a classical key, and
-// that RevokeWithKey attaches the public key without prv.
+// TestRevokePub checks that Revoke puts `pub` in `pay` for a classical key, and
+// that RevokeWithKey attaches the public key without `prv`.
 func TestRevokePub(t *testing.T) {
 	gk := GoldenKey // Make a copy
 	cz, err := gk.RevokeWithKey()
