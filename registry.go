@@ -69,6 +69,7 @@ func init() {
 	RegisterHshAlg(sha3512)
 	RegisterHshAlg(shake128)
 	RegisterHshAlg(shake256)
+	RegisterHshAlg(blake3Alg{})
 
 	RegisterSigAlg(ecdsaAlg{
 		params: Params{

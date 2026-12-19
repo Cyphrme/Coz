@@ -7,6 +7,7 @@ require (
 	github.com/cloudflare/circl v1.6.5
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	github.com/hdevalence/ed25519consensus v0.2.0
+	github.com/zeebo/blake3 v0.3.0
 	golang.org/x/crypto v0.54.0
 )
 

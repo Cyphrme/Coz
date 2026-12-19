@@ -431,7 +431,7 @@ implementation notes that are informative but not normative.
 Coz currently supports the signing algs ES224, ES256, ES384, ES512, ES256k,
 Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12-381, and MLDSA65-Ed25519, and the
 hashing algs SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224, SHA3-256, SHA3-384,
-SHA3-512, SHAKE128, and SHAKE256.
+SHA3-512, SHAKE128, SHAKE256, and BLAKE3.
 
 ## Coz Verifier
 The Coz verifier is an in-browser tool for signing and verifying.
