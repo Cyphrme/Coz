@@ -3,6 +3,7 @@ package coz
 import (
 	"crypto/elliptic"
 	"fmt"
+	"hash"
 	"maps"
 	"math"
 	"sync"
@@ -252,6 +253,13 @@ func b64Size(sizeInBytes int) int {
 type HshAlgImpl interface {
 	Params() Params
 	Hash(msg []byte) (digest B64, err error)
+}
+
+// StreamHasher is an optional interface implemented by a [HshAlgImpl] that
+// supports streaming hashing, letting [HshAlg.NewStreamHash] return a
+// streaming [hash.Hash].
+type StreamHasher interface {
+	NewStreamHash() hash.Hash
 }
 
 // RegisterHshAlg registers the hash algorithm impl under impl.Params().Name.

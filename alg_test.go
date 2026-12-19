@@ -2,8 +2,10 @@ package coz
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"hash"
 	"testing"
 )
 
@@ -244,5 +246,54 @@ func TestBLAKE3(t *testing.T) {
 	}
 	if alg, dig, err := ParseDigest("BLAKE3:" + d.String()); err != nil || alg != Alg(BLAKE3) || !bytes.Equal(dig, d) {
 		t.Errorf("ParseDigest = %q, %s, %v", alg, dig, err)
+	}
+}
+
+// testStreamHshAlg implements [HshAlgImpl] and [StreamHasher] for tests using
+// SHA-256.
+type testStreamHshAlg struct{ testExtHshAlg }
+
+// NewStreamHash implements [StreamHasher].
+func (testStreamHshAlg) NewStreamHash() hash.Hash { return sha256.New() }
+
+// TestHshAlgNewStreamHash checks that [HshAlg.NewStreamHash] streams the same
+// digest as [Hash] for every built-in hash alg and for a registered external
+// [HshAlgImpl] that implements [StreamHasher], and returns nil for an unknown
+// alg or an external [HshAlgImpl] without [StreamHasher].
+func TestHshAlgNewStreamHash(t *testing.T) {
+	registerHshForTest(t, testExtHshAlg{params: validTestHshParams("ExtNoStream")})
+	registerHshForTest(t, testStreamHshAlg{testExtHshAlg{params: validTestHshParams("ExtStream")}})
+
+	msg := []byte("The quick brown fox jumps over the lazy dog")
+	check := func(alg HshAlg) {
+		t.Helper()
+		h := alg.NewStreamHash()
+		if h == nil {
+			t.Fatalf("%s.NewStreamHash() = nil", alg)
+		}
+		h.Write(msg[:10])
+		h.Write(msg[10:])
+		want, err := Hash(alg, msg)
+		got := h.Sum(nil)
+		if err != nil || !bytes.Equal(got, want) || !bytes.Equal(h.Sum(nil), want) {
+			t.Errorf("%s.NewStreamHash() = %x, want %x (%v)", alg, got, want, err)
+		}
+		if h.Size() != alg.Size() || len(got) != alg.Size() {
+			t.Errorf("%s.NewStreamHash().Size() = %d, want %d", alg, h.Size(), alg.Size())
+		}
+		h.Reset()
+		h.Write(msg)
+		if !bytes.Equal(h.Sum(nil), want) {
+			t.Errorf("%s.NewStreamHash() after Reset = %x, want %x", alg, h.Sum(nil), want)
+		}
+	}
+	core := []HshAlg{SHA224, SHA256, SHA384, SHA512, SHA3224, SHA3256,
+		SHA3384, SHA3512, SHAKE128, SHAKE256, BLAKE3}
+	for _, alg := range core {
+		check(alg)
+	}
+	check("ExtStream")
+	if HshAlg("ExtNoStream").NewStreamHash() != nil || UnknownHshAlg.NewStreamHash() != nil || HshAlg("nope").NewStreamHash() != nil {
+		t.Error("NewStreamHash() != nil for an alg without streaming")
 	}
 }

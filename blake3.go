@@ -1,6 +1,10 @@
 package coz
 
-import "github.com/zeebo/blake3"
+import (
+	"hash"
+
+	"github.com/zeebo/blake3"
+)
 
 // blake3Alg implements [HshAlgImpl] for BLAKE3.
 type blake3Alg struct{}
@@ -19,3 +23,6 @@ func (blake3Alg) Hash(msg []byte) (B64, error) {
 	sum := blake3.Sum256(msg)
 	return sum[:], nil
 }
+
+// NewStreamHash implements [StreamHasher].
+func (blake3Alg) NewStreamHash() hash.Hash { return blake3.New() }

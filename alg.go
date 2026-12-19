@@ -2,6 +2,7 @@ package coz
 
 import (
 	"crypto/elliptic"
+	"hash"
 	"strings"
 )
 
@@ -382,6 +383,20 @@ func (h HshAlg) Size() int {
 		return e.params.HashSize
 	}
 	return 0
+}
+
+// NewStreamHash returns a new streaming [hash.Hash] for HshAlg, producing
+// the same digest as [Hash]. NewStreamHash returns nil if HshAlg is unknown
+// or if its [HshAlgImpl] does not implement [StreamHasher].
+func (h HshAlg) NewStreamHash() hash.Hash {
+	e, ok := lookupHshAlgEntry(h)
+	if !ok {
+		return nil
+	}
+	if n, ok := e.impl.(StreamHasher); ok {
+		return n.NewStreamHash()
+	}
+	return nil
 }
 
 ////////////////
