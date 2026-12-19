@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -253,4 +254,189 @@ func ExampleRegisterSigAlg() {
 	fmt.Println(key.VerifyCoz(cz))
 	// Output:
 	// true <nil>
+}
+
+// testExtHshAlg implements [HshAlgImpl] for tests using SHA-256.
+type testExtHshAlg struct {
+	params Params
+}
+
+// Params implements [HshAlgImpl].
+func (h testExtHshAlg) Params() Params { return h.params }
+
+// Hash implements [HshAlgImpl].
+func (h testExtHshAlg) Hash(msg []byte) (B64, error) {
+	d := sha256.Sum256(msg)
+	return d[:], nil
+}
+
+// registerHshForTest registers impl and removes it when t ends so test-only
+// hash algs never leak into other tests.
+func registerHshForTest(t *testing.T, impl HshAlgImpl) {
+	t.Helper()
+	RegisterHshAlg(impl)
+	name := impl.Params().Name
+	t.Cleanup(func() {
+		algMu.Lock()
+		defer algMu.Unlock()
+		delete(hshAlgRegistry, HshAlg(name))
+		delete(Algs, name)
+		HshAlgs = slices.DeleteFunc(HshAlgs, func(h HshAlg) bool {
+			return h == HshAlg(name)
+		})
+	})
+}
+
+// validTestHshParams returns valid Params for an external test hash alg named
+// name.
+func validTestHshParams(name string) Params {
+	return Params{
+		Name:     name,
+		Genus:    "TestHshGen",
+		Family:   "TestHshFam",
+		HashSize: 32,
+	}
+}
+
+// TestRegisterHshAlgPanics checks that RegisterHshAlg rejects invalid,
+// reserved, or duplicate registrations.
+func TestRegisterHshAlgPanics(t *testing.T) {
+	registerHshForTest(t, testExtHshAlg{params: validTestHshParams("ExtHshDup")})
+
+	mod := func(fn func(*Params)) HshAlgImpl {
+		p := validTestHshParams("ExtHshBad")
+		fn(&p)
+		return testExtHshAlg{params: p}
+	}
+
+	cases := []struct {
+		name string
+		impl HshAlgImpl
+	}{
+		{"nil impl", nil},
+		{"empty name", testExtHshAlg{params: validTestHshParams("")}},
+		{"UnknownAlg", testExtHshAlg{params: validTestHshParams(string(UnknownAlg))}},
+		{"UnknownSEAlg", testExtHshAlg{params: validTestHshParams(string(SEAlgUnknown))}},
+		{"UnknownSigAlg", testExtHshAlg{params: validTestHshParams(string(UnknownSigAlg))}},
+		{"UnknownHshAlg", testExtHshAlg{params: validTestHshParams(string(UnknownHshAlg))}},
+		{"core hash", testExtHshAlg{params: validTestHshParams(string(SHA256))}},
+		{"core sig", testExtHshAlg{params: validTestHshParams(string(ES256))}},
+		{"duplicate", testExtHshAlg{params: validTestHshParams("ExtHshDup")}},
+		{"other hash", mod(func(p *Params) { p.Hash = SHA512 })},
+		{"zero size", mod(func(p *Params) { p.HashSize = 0 })},
+		{"empty genus", mod(func(p *Params) { p.Genus = "" })},
+		{"unknown genus", mod(func(p *Params) { p.Genus = UnknownGenAlg })},
+		{"empty family", mod(func(p *Params) { p.Family = "" })},
+		{"unknown family", mod(func(p *Params) { p.Family = UnknownFamAlg })},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: RegisterHshAlg did not panic", tc.name)
+				}
+			}()
+			RegisterHshAlg(tc.impl)
+		})
+	}
+}
+
+// TestRegisterHshAlgEndToEnd checks that a registered external hash alg with a
+// custom family and genus works across Coz's API, including as the Hash of a
+// registered external signing alg.
+func TestRegisterHshAlgEndToEnd(t *testing.T) {
+	const hsh = "ExtHsh1"
+	registerHshForTest(t, testExtHshAlg{params: validTestHshParams(hsh)})
+
+	// Parse, HshAlgs, Algs, Params, Size, and Hash.
+	if got := Parse(hsh); got != Alg(hsh) {
+		t.Fatalf("Parse(%q) = %q", hsh, got)
+	}
+	var h HshAlg
+	h.Parse(hsh)
+	if h != HshAlg(hsh) || ParseHashAlg(hsh) != HshAlg(hsh) {
+		t.Fatalf("HshAlg.Parse(%q) = %q", hsh, h)
+	}
+	if !slices.Contains(HshAlgs, HshAlg(hsh)) || Algs[hsh] != Alg(hsh) {
+		t.Fatalf("Algs/HshAlgs missing %q", hsh)
+	}
+	a := Alg(hsh)
+	if a.Use() != HshUse || a.Hash() != HshAlg(hsh) || a.Genus() != "TestHshGen" || a.Family() != "TestHshFam" {
+		t.Fatalf("Use/Hash/Genus/Family = %q / %q / %q / %q", a.Use(), a.Hash(), a.Genus(), a.Family())
+	}
+	p := a.Params()
+	if p.HashSize != 32 || p.HashSizeB64 != 43 {
+		t.Fatalf("unexpected Params: %+v", p)
+	}
+	got, err := Hash(HshAlg(hsh), []byte("abc"))
+	want := sha256.Sum256([]byte("abc"))
+	if err != nil || !bytes.Equal(got, want[:]) {
+		t.Fatalf("Hash = %x, %v", got, err)
+	}
+	if alg, _, err := ParseDigest(hsh + ":" + got.String()); err != nil || alg != Alg(hsh) {
+		t.Fatalf("ParseDigest = %q, %v", alg, err)
+	}
+
+	// A signing alg that uses the external hash.
+	const sig = "ExtSigHsh1"
+	sp := validTestParams(sig)
+	sp.Hash = HshAlg(hsh)
+	registerForTest(t, sig, testExtAlg{params: sp})
+	if Alg(sig).Hash() != HshAlg(hsh) || Alg(sig).Params().HashSize != 32 {
+		t.Fatalf("%s Hash = %q", sig, Alg(sig).Hash())
+	}
+	k, err := NewKey(SEAlg(sig))
+	if err != nil {
+		t.Fatalf("NewKey: %v", err)
+	}
+	if err := k.Consistent(); err != nil {
+		t.Fatalf("Consistent: %v", err)
+	}
+	cz, err := k.SignPay(&Pay{Alg: k.Alg, Tmb: k.Tmb, Typ: "cyphr.me/msg/create"})
+	if err != nil {
+		t.Fatalf("SignPay: %v", err)
+	}
+	if ok, err := k.VerifyCoz(cz); !ok || err != nil {
+		t.Fatalf("VerifyCoz = %v, %v", ok, err)
+	}
+	rvk, err := k.Revoke()
+	if err != nil {
+		t.Fatalf("Revoke: %v", err)
+	}
+	if ok, err := k.VerifyCoz(rvk); !ok || err != nil {
+		t.Fatalf("VerifyCoz(revoke) = %v, %v", ok, err)
+	}
+}
+
+// exampleHshAlg implements [HshAlgImpl] using SHA-256 for ExampleRegisterHshAlg.
+type exampleHshAlg struct{}
+
+var _ HshAlgImpl = exampleHshAlg{}
+
+// Params implements [HshAlgImpl].
+func (exampleHshAlg) Params() Params {
+	return Params{
+		Name: "ExampleHash", Genus: "ExampleGen", Family: "ExampleFam",
+		HashSize: 32,
+	}
+}
+
+// Hash implements [HshAlgImpl].
+func (exampleHshAlg) Hash(msg []byte) (B64, error) {
+	d := sha256.Sum256(msg)
+	return d[:], nil
+}
+
+// ExampleRegisterHshAlg demonstrates registering an external hash algorithm
+// and hashing a message with it.
+func ExampleRegisterHshAlg() {
+	RegisterHshAlg(exampleHshAlg{})
+
+	digest, err := Hash("ExampleHash", []byte("hello"))
+	fmt.Println(digest, err)
+	fmt.Println(Parse("ExampleHash").Params().HashSize)
+	// Output:
+	// LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ <nil>
+	// 32
 }

@@ -2,13 +2,8 @@ package coz
 
 import (
 	"crypto/elliptic"
-	"crypto/sha256"
-	"crypto/sha512"
-	"hash"
 	"math"
 	"strings"
-
-	"golang.org/x/crypto/sha3"
 )
 
 type (
@@ -113,22 +108,13 @@ const (
 )
 
 // Algs includes all algs, including unknown algs, SigAlg, EncAlg, HshAlg, and
-// any algs registered with [RegisterSigAlg]. Signing algs are added by init.
+// any algs registered with [RegisterSigAlg] or [RegisterHshAlg]. Signing and
+// hash algs are added by init.
 var Algs = map[string]Alg{
 	string(UnknownAlg):    Alg(UnknownAlg),
 	string(UnknownSigAlg): Alg(UnknownSigAlg),
 	string(UnknownEncAlg): Alg(UnknownEncAlg),
 	string(UnknownHshAlg): Alg(UnknownHshAlg),
-	string(SHA224):        Alg(SHA224),
-	string(SHA256):        Alg(SHA256),
-	string(SHA384):        Alg(SHA384),
-	string(SHA512):        Alg(SHA512),
-	string(SHA3224):       Alg(SHA3224),
-	string(SHA3256):       Alg(SHA3256),
-	string(SHA3384):       Alg(SHA3384),
-	string(SHA3512):       Alg(SHA3512),
-	string(SHAKE128):      Alg(SHAKE128),
-	string(SHAKE256):      Alg(SHAKE256),
 }
 
 // SigAlgs lists the signing algs, including any registered with [RegisterSigAlg].
@@ -142,19 +128,10 @@ var EncAlgs = []EncAlg{
 	UnknownEncAlg,
 }
 
-// HshAlgs lists the hash algs.
+// HshAlgs lists the hash algs, including any registered with [RegisterHshAlg].
+// Core hash algs are appended by init in canonical order.
 var HshAlgs = []HshAlg{
 	UnknownHshAlg,
-	SHA224,
-	SHA256,
-	SHA384,
-	SHA512,
-	SHA3224,
-	SHA3256,
-	SHA3384,
-	SHA3512,
-	SHAKE128,
-	SHAKE256,
 }
 
 // Parse returns the Alg named s, or UnknownAlg if s is not a known alg.
@@ -179,14 +156,10 @@ func (a Alg) Genus() GenAlg {
 	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
 		return e.params.Genus
 	}
-	switch a {
-	default:
-		return UnknownGenAlg
-	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512):
-		return SHA2
-	case Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
-		return SHA3
+	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
+		return e.params.Genus
 	}
+	return UnknownGenAlg
 }
 
 // Family returns the family of Alg.
@@ -194,19 +167,17 @@ func (a Alg) Family() FamAlg {
 	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
 		return e.params.Family
 	}
-	switch a {
-	default:
-		return UnknownFamAlg
-	case Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224), Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256):
-		return SHA
+	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
+		return e.params.Family
 	}
+	return UnknownFamAlg
 }
 
 // Hash returns the hash algorithm of Alg. If Alg is a hash algorithm, Hash
 // returns Alg itself.
 func (a Alg) Hash() HshAlg {
 	// Return itself if type HshAlg
-	if a.Family() == SHA {
+	if _, ok := lookupHshAlgEntry(HshAlg(a)); ok {
 		return HshAlg(a)
 	}
 	// Assume Alg's hashing alg is defined by SEAlg.
@@ -406,48 +377,14 @@ func ParseHashAlg(s string) HshAlg {
 	return h
 }
 
-// goHash returns a Go [hash.Hash] for HshAlg.
-//
-// SHAKE does not satisfy Go's [hash.Hash] and uses [sha3.ShakeHash].
-func (h *HshAlg) goHash() hash.Hash {
-	switch *h {
-	default:
-		return nil
-	case SHA224:
-		return sha256.New224() // There is no 224 package. 224 is in the 256 package.
-	case SHA256:
-		return sha256.New()
-	case SHA384:
-		return sha512.New384() // There is no 384 package. 384 is in the 512 package.
-	case SHA512:
-		return sha512.New()
-	case SHA3224:
-		return sha3.New224()
-	case SHA3256:
-		return sha3.New256()
-	case SHA3384:
-		return sha3.New384()
-	case SHA3512:
-		return sha3.New512()
-	}
-}
-
 // Size returns the digest size in bytes of HshAlg. SHAKE128 and SHAKE256 return
 // the static sizes 32 and 64, which [Hash] produces, although SHAKE permits any
 // output size.
 func (h HshAlg) Size() int {
-	switch h {
-	default:
-		return 0
-	case SHA224, SHA3224:
-		return 28
-	case SHA256, SHA3256, SHAKE128:
-		return 32
-	case SHA384, SHA3384:
-		return 48
-	case SHA512, SHA3512, SHAKE256:
-		return 64
+	if e, ok := lookupHshAlgEntry(h); ok {
+		return e.params.HashSize
 	}
+	return 0
 }
 
 ////////////////
@@ -466,7 +403,7 @@ func (a Alg) Use() Use {
 	if _, ok := lookupAlgEntry(SigAlg(a)); ok {
 		return SigUse
 	}
-	if a.Family() == SHA {
+	if _, ok := lookupHshAlgEntry(HshAlg(a)); ok {
 		return HshUse
 	}
 	return UseUnknown
