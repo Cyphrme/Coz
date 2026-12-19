@@ -1,0 +1,134 @@
+package coz
+
+import (
+	"crypto/sha256"
+	"crypto/sha512"
+	"hash"
+
+	"golang.org/x/crypto/sha3"
+)
+
+// coreHshAlg implements [HshAlgImpl] for a core hash alg that returns a Go
+// [hash.Hash].
+type coreHshAlg struct {
+	params  Params
+	newHash func() hash.Hash
+}
+
+// Params implements [HshAlgImpl].
+func (h coreHshAlg) Params() Params { return h.params }
+
+// Hash implements [HshAlgImpl].
+func (h coreHshAlg) Hash(msg []byte) (B64, error) {
+	d := h.newHash()
+	d.Write(msg)
+	return d.Sum(nil), nil
+}
+
+// shakeHshAlg implements [HshAlgImpl] for SHAKE, producing HashSize bytes.
+type shakeHshAlg struct {
+	params Params
+	shake  func(out, msg []byte)
+}
+
+// Params implements [HshAlgImpl].
+func (h shakeHshAlg) Params() Params { return h.params }
+
+// Hash implements [HshAlgImpl]. SHAKE permits any output size; Hash returns
+// the static size HashSize.
+func (h shakeHshAlg) Hash(msg []byte) (B64, error) {
+	digest := make([]byte, h.params.HashSize)
+	h.shake(digest, msg)
+	return digest, nil
+}
+
+// sha224 is the SHA-224 implementation.
+var sha224 = coreHshAlg{
+	params: Params{
+		Name: string(SHA224), Genus: SHA2, Family: SHA, Hash: SHA224,
+		HashSize: 28,
+	},
+	newHash: sha256.New224, // There is no 224 package. 224 is in the 256 package.
+}
+
+// sha256Alg is the SHA-256 implementation.
+var sha256Alg = coreHshAlg{
+	params: Params{
+		Name: string(SHA256), Genus: SHA2, Family: SHA, Hash: SHA256,
+		HashSize: 32,
+	},
+	newHash: sha256.New,
+}
+
+// sha384 is the SHA-384 implementation.
+var sha384 = coreHshAlg{
+	params: Params{
+		Name: string(SHA384), Genus: SHA2, Family: SHA, Hash: SHA384,
+		HashSize: 48,
+	},
+	newHash: sha512.New384, // There is no 384 package. 384 is in the 512 package.
+}
+
+// sha512Alg is the SHA-512 implementation.
+var sha512Alg = coreHshAlg{
+	params: Params{
+		Name: string(SHA512), Genus: SHA2, Family: SHA, Hash: SHA512,
+		HashSize: 64,
+	},
+	newHash: sha512.New,
+}
+
+// sha3224 is the SHA3-224 implementation.
+var sha3224 = coreHshAlg{
+	params: Params{
+		Name: string(SHA3224), Genus: SHA3, Family: SHA, Hash: SHA3224,
+		HashSize: 28,
+	},
+	newHash: sha3.New224,
+}
+
+// sha3256 is the SHA3-256 implementation.
+var sha3256 = coreHshAlg{
+	params: Params{
+		Name: string(SHA3256), Genus: SHA3, Family: SHA, Hash: SHA3256,
+		HashSize: 32,
+	},
+	newHash: sha3.New256,
+}
+
+// sha3384 is the SHA3-384 implementation.
+var sha3384 = coreHshAlg{
+	params: Params{
+		Name: string(SHA3384), Genus: SHA3, Family: SHA, Hash: SHA3384,
+		HashSize: 48,
+	},
+	newHash: sha3.New384,
+}
+
+// sha3512 is the SHA3-512 implementation.
+var sha3512 = coreHshAlg{
+	params: Params{
+		Name: string(SHA3512), Genus: SHA3, Family: SHA, Hash: SHA3512,
+		HashSize: 64,
+	},
+	newHash: sha3.New512,
+}
+
+// shake128 is the SHAKE128 implementation.
+// SHAKE does not satisfy Go's [hash.Hash] and uses [sha3.ShakeHash].
+var shake128 = shakeHshAlg{
+	params: Params{
+		Name: string(SHAKE128), Genus: SHA3, Family: SHA, Hash: SHAKE128,
+		HashSize: 32,
+	},
+	shake: sha3.ShakeSum128,
+}
+
+// shake256 is the SHAKE256 implementation.
+var shake256 = shakeHshAlg{
+	params: Params{
+		Name: string(SHAKE256), Genus: SHA3, Family: SHA, Hash: SHAKE256,
+		HashSize: 64,
+	},
+	shake: sha3.ShakeSum256,
+}
