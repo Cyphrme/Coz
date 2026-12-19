@@ -140,7 +140,7 @@ func ExampleKey_jsonMarshal() {
 	//{"alg":"ES256","prv":"bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA","now":1623132000,"tag":"Zami's Majuscule Key.","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"}
 }
 
-// ExampleKey_Thumbprint demonstrates recalculating `tmb` with Key.Thumbprint.
+// ExampleKey_Thumbprint demonstrates recalculating tmb with Key.Thumbprint.
 func ExampleKey_Thumbprint() {
 	gk2 := GoldenKey   // Make a copy.
 	gk2.Tmb = []byte{} // Set to empty to ensure recalculation.
@@ -159,7 +159,7 @@ func ExampleThumbprint() {
 
 // ExampleKey_Sign demonstrates signing a digest with Key.Sign.
 func ExampleKey_Sign() {
-	// Manual signing of empty Coz, `{"pay":{},"sig":"gPqXbN..."}`, is a valid
+	// Manual signing of empty Coz, {"pay":{},"sig":"gPqXbN..."}, is a valid
 	// Coz.  In this case, it would be better to use SignPayJSON.
 	d, err := Hash(GoldenKey.Alg.Hash(), []byte("{}"))
 	if err != nil {
@@ -221,7 +221,7 @@ func ExampleKey_SignPayJSON() {
 }
 
 // ExampleKey_SignPayJSON_empty demonstrates signing of empty Coz,
-// `{"pay":{},"sig":"gPqXbN..."}`, is valid.
+// {"pay":{},"sig":"gPqXbN..."}, is valid.
 func ExampleKey_SignPayJSON_empty() {
 	coz, err := GoldenKey.SignPayJSON([]byte("{}"))
 	if err != nil {
@@ -244,7 +244,7 @@ func ExampleKey_Verify_empty() {
 	// Output: true <nil>
 }
 
-// ExampleKey_unmarshal demonstrates that unmarshal generates `tmb` from pub.
+// ExampleKey_unmarshal demonstrates that unmarshal generates tmb from pub.
 func ExampleKey_unmarshal() {
 	var GoldenPukNoTmb = json.RawMessage(`{
 		"alg":"ES256",
@@ -445,7 +445,7 @@ func ExampleKey_Consistent() {
 	// true, true, true, true, true, true
 }
 
-// ExampleCanonicalHash_genCad demonstrates generating `cad` with CanonicalHash. See also ExampleCanonicalHash.
+// ExampleCanonicalHash_genCad demonstrates generating cad with CanonicalHash. See also ExampleCanonicalHash.
 func ExampleCanonicalHash_genCad() {
 	fmt.Println(CanonicalHash([]byte(GoldenPay), nil, GoldenKey.Alg.Hash()))
 

@@ -13,7 +13,7 @@ type (
 	blsPub = bls.PublicKey[bls.KeyG2SigG1]
 )
 
-// parsePrvBLS parses `prv`, the scalar d in [1, r-1]. circl ignores bytes past
+// parsePrvBLS parses prv, the scalar d in [1, r-1]. circl ignores bytes past
 // 32, so the length must be checked first.
 func parsePrvBLS(prv B64) (*blsPrv, error) {
 	if len(prv) != SEAlg(BLS12381).PrvSize() {
@@ -26,7 +26,7 @@ func parsePrvBLS(prv B64) (*blsPrv, error) {
 	return k, nil
 }
 
-// parsePubBLS parses `pub`, a compressed G2 point. circl rejects the identity
+// parsePubBLS parses pub, a compressed G2 point. circl rejects the identity
 // and points that are not on the curve or not in the order r subgroup.
 func parsePubBLS(pub B64) (*blsPub, error) {
 	if len(pub) != SEAlg(BLS12381).PubSize() {
@@ -39,8 +39,8 @@ func parsePubBLS(pub B64) (*blsPub, error) {
 	return k, nil
 }
 
-// signBLS signs `cad` with `prv` and returns the compressed G1 signature. BLS
-// hashes the message to the curve itself, so `cad` is not pre-hashed. Signing
+// signBLS signs cad with prv and returns the compressed G1 signature. BLS
+// hashes the message to the curve itself, so cad is not pre-hashed. Signing
 // is deterministic.
 func signBLS(prv, cad B64) (B64, error) {
 	k, err := parsePrvBLS(prv)
@@ -50,8 +50,8 @@ func signBLS(prv, cad B64) (B64, error) {
 	return bls.Sign(k, cad), nil
 }
 
-// verifyBLS verifies the `sig` of `cad` under `pub`. It requires an exact
-// length, and circl rejects a `sig` that is the identity or not in the order r
+// verifyBLS verifies the sig of cad under pub. It requires an exact
+// length, and circl rejects a sig that is the identity or not in the order r
 // subgroup, which would otherwise break strong unforgeability.
 func verifyBLS(pub, cad, sig B64) bool {
 	if len(sig) != BLS12381.SigSize() {
@@ -64,7 +64,7 @@ func verifyBLS(pub, cad, sig B64) bool {
 	return bls.Verify(k, cad, sig)
 }
 
-// calcPubBLS returns `pub` for `prv`, or nil if `prv` is invalid.
+// calcPubBLS returns pub for prv, or nil if prv is invalid.
 func calcPubBLS(prv B64) B64 {
 	k, err := parsePrvBLS(prv)
 	if err != nil {
@@ -77,7 +77,7 @@ func calcPubBLS(prv B64) B64 {
 	return pub
 }
 
-// newKeyBLS generates a BLS12-381 `prv` and `pub`.
+// newKeyBLS generates a BLS12-381 prv and pub.
 func newKeyBLS() (prv, pub B64, err error) {
 	// KeyGen turns 32 random bytes into a uniform scalar in [1, r-1].
 	ikm := make([]byte, 32)

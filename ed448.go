@@ -10,7 +10,7 @@ import (
 )
 
 // ed448Ctx is the RFC 8032 context for Ed448 and Ed448ph. Coz uses an empty
-// context and signs `cad` as the message, like Ed25519.
+// context and signs cad as the message, like Ed25519.
 const ed448Ctx = ""
 
 // Ed448 sizes from RFC 8032: a point encoding is 57 bytes and a signature is
@@ -50,7 +50,7 @@ func writeDomEd448(h *sha3.SHAKE, ph bool) {
 	h.Write([]byte(ed448Ctx))
 }
 
-// verifyEd448 verifies the Ed448 `sig` of `msg` under `pub`, or Ed448ph if ph,
+// verifyEd448 verifies the Ed448 sig of msg under pub, or Ed448ph if ph,
 // which signs PH(M) = SHAKE256(M, 64) with dom4's flag set. It uses the
 // cofactored equation [4]R = [4]([S]B - [k]A) from RFC 8032 section 5.2.7. It
 // rejects S >= L, accepts S = 0, and accepts low-order A and R. circl's
@@ -99,7 +99,7 @@ func verifyEd448(pub, msg, sig B64, ph bool) bool {
 	return c.Double(c.Double(lhs)).IsEqual(c.Double(c.Double(R)))
 }
 
-// signEd448 signs digest with the Ed448 seed `prv`, using Ed448ph if ph.
+// signEd448 signs digest with the Ed448 seed prv, using Ed448ph if ph.
 func signEd448(prv, digest B64, ph bool) B64 {
 	if ph {
 		return ed448.SignPh(ed448.NewKeyFromSeed(prv), digest, ed448Ctx)
@@ -107,9 +107,9 @@ func signEd448(prv, digest B64, ph bool) B64 {
 	return ed448.Sign(ed448.NewKeyFromSeed(prv), digest, ed448Ctx)
 }
 
-// newKeyEd448 generates an Ed448 `prv` (seed) and `pub`.
+// newKeyEd448 generates an Ed448 prv (seed) and pub.
 func newKeyEd448() (prv, pub B64, err error) {
-	// circl's private key is seed || pub. The 57 byte seed is `prv`.
+	// circl's private key is seed || pub. The 57 byte seed is prv.
 	p, pri, err := ed448.GenerateKey(rand.Reader)
 	if err != nil {
 		return nil, nil, err
@@ -117,7 +117,7 @@ func newKeyEd448() (prv, pub B64, err error) {
 	return []byte(pri[:ed448.SeedSize]), B64(p), nil
 }
 
-// calcPubEd448 returns `pub` for the Ed448 seed `prv`, or nil if `prv` is
+// calcPubEd448 returns pub for the Ed448 seed prv, or nil if prv is
 // not the seed size.
 func calcPubEd448(prv B64) B64 {
 	if len(prv) != ed448.SeedSize {

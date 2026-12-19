@@ -11,20 +11,20 @@ import (
 // KeyCanon is the canonical form of a Coz key.
 var KeyCanon = []string{"alg", "pub"}
 
-// Key is a Coz key. See `README.md` for details on Coz key. Fields `alg` and
-// `tmb` must be in correct relative order for thumbprint canon because JSON
+// Key is a Coz key. See README.md for details on Coz key. Fields alg and
+// tmb must be in correct relative order for thumbprint canon because JSON
 // marshal uses struct order.
 //
 // Standard Coz key Fields
 //
-//	`alg` - Specific key algorithm. E.g. "ES256" or "Ed25519".
-//	`prv` - Private component. E.g. "bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA".
-//	`now` - Unix time of when the key was created. E.g. 1626069600.
-//	`tag` - Human readable, non-programmatic label. E.g. "My Coz key".
-//	`rvk` - Unix time of key revocation. See docs on `rvk`. E.g. 1626069601.
-//	`tmb` - Key thumbprint. E.g. "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg".
-//	`typ` - Application label for key. E.g. "coz/key".
-//	`pub` - Public component. E.g. "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g".
+//	alg - Specific key algorithm. E.g. "ES256" or "Ed25519".
+//	prv - Private component. E.g. "bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA".
+//	now - Unix time of when the key was created. E.g. 1626069600.
+//	tag - Human readable, non-programmatic label. E.g. "My Coz key".
+//	rvk - Unix time of key revocation. See docs on rvk. E.g. 1626069601.
+//	tmb - Key thumbprint. E.g. "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg".
+//	typ - Application label for key. E.g. "coz/key".
+//	pub - Public component. E.g. "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g".
 type Key struct {
 	Alg SEAlg     `json:"alg,omitempty"`
 	Prv B64       `json:"prv,omitempty"`
@@ -66,14 +66,14 @@ func NewSigningKey(alg SigAlg) (c *Key, err error) {
 	return NewKey(SEAlg(alg))
 }
 
-// Thumbprint sets the key's `tmb`. On error, tmb is set to nil so an unverified
+// Thumbprint sets the key's tmb. On error, tmb is set to nil so an unverified
 // tmb is never kept.
 func (c *Key) Thumbprint() (err error) {
 	c.Tmb, err = Thumbprint(c)
 	return err
 }
 
-// Thumbprint returns `tmb`, the digest of canon [alg, pub]. Pub must be set and
+// Thumbprint returns tmb, the digest of canon [alg, pub]. Pub must be set and
 // be a valid length. On error, tmb is nil.
 func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
@@ -103,10 +103,10 @@ func thumbprint(c *Key) (tmb B64, err error) {
 	return Hash(c.Alg.Hash(), b)
 }
 
-// UnmarshalJSON unmarshals `key`, replacing any previously set fields. Errors
+// UnmarshalJSON unmarshals key, replacing any previously set fields. Errors
 // on duplicates, invalid UTF-8, and standard fields that are incorrectly typed.
-// If `alg` is present, it then runs [Key.Consistent], which checks that the
-// fields agree and sets `tmb`. A key without `alg` is only type checked.
+// If alg is present, it then runs [Key.Consistent], which checks that the
+// fields agree and sets tmb. A key without alg is only type checked.
 func (c *Key) UnmarshalJSON(b []byte) error {
 	czk2 := new(key2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, czk2, keyOptions)
@@ -125,7 +125,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 }
 
 // Sign uses a private Coz key to sign digest. Alg takes digest, typically
-// `cad`, as the message, not a prehash.
+// cad, as the message, not a prehash.
 //
 // Sign() and Verify() do not check if the Coz is correct, such as checking
 // pay.alg and pay.tmb matches with Key.  Use SignPay, SignCoz, SignPayJSON,
@@ -148,12 +148,12 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 }
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
-// SignPay checks that `pay.alg` and `key.alg` match and that `pay.tmb` is
-// correct according to `key`.
+// SignPay checks that pay.alg and key.alg match and that pay.tmb is
+// correct according to key.
 //
-// If `pay.Now` is non-zero, SignPay updates it to the current Unix timestamp
+// If pay.Now is non-zero, SignPay updates it to the current Unix timestamp
 // before signing. This is the recommended behavior for most use cases. To sign
-// without modifying `now`, use SignPayRaw.
+// without modifying now, use SignPayRaw.
 //
 // SignPay works with contextual cozies that lack pay.alg and/or pay.tmb and
 // uses key as a source of truth.
@@ -169,7 +169,7 @@ func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
 }
 
 // SignPayRaw signs coz.Pay without modifying any fields. Unlike SignPay,
-// it does not update `pay.Now`. Use this when you need exact control over
+// it does not update pay.Now. Use this when you need exact control over
 // the payload being signed.
 func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 	if p == nil {
@@ -178,7 +178,7 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 	return c.signPayJSON(p, nil)
 }
 
-// SignPayJSON signs a json `coz.pay`. If the JSON contains a non-zero `now`
+// SignPayJSON signs a json coz.pay. If the JSON contains a non-zero now
 // field, it is updated to the current Unix timestamp before signing. See
 // documentation on SignPay.
 func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
@@ -241,8 +241,8 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	return coz, nil
 }
 
-// SignCoz signs `coz.pay` and sets `coz.sig`. Since SignPayJSON may modify
-// `pay.now` if present, SignCoz also updates `cz.Pay` to match the signed
+// SignCoz signs coz.pay and sets coz.sig. Since SignPayJSON may modify
+// pay.now if present, SignCoz also updates cz.Pay to match the signed
 // payload. See documentation on SignPay.
 func (c *Key) SignCoz(cz *Coz) (err error) {
 	coz, err := c.SignPayJSON(cz.Pay)
@@ -255,7 +255,7 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 }
 
 // Verify uses a Coz key to verify sig over digest. Alg takes digest,
-// typically `cad`, as the message, not a prehash.
+// typically cad, as the message, not a prehash.
 //
 // The signature must be exactly Alg.SigSize() bytes. For example, ECDSA
 // signatures are r || s with each integer left-padded to a fixed width.
@@ -279,13 +279,13 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	return e.impl.Verify(c.Pub, digest, sig)
 }
 
-// VerifyCoz cryptographically verifies `pay` with given `sig`.
+// VerifyCoz cryptographically verifies pay with given sig.
 //
 // If set, VerifyCoz checks that:
-//   - `pay.alg` and `key.alg` match,
-//   - `pay.tmb` and `key.tmb` are the thumbprint of `key.pub`,
-//   - `cz.Cad` is the digest of `pay`,
-//   - `cz.Czd` is the digest of `cad` and `sig`.
+//   - pay.alg and key.alg match,
+//   - pay.tmb and key.tmb are the thumbprint of key.pub,
+//   - cz.Cad is the digest of pay,
+//   - cz.Czd is the digest of cad and sig.
 //
 // VerifyCoz works with contextual cozies that lack pay.alg and/or pay.tmb and
 // uses key as a source of truth.  Always returns false on error.
@@ -355,18 +355,18 @@ func (c *Key) Valid() (valid bool) {
 // Consistent checks that the given fields of a Coz key agree with each other, as
 // far as can be known from them. It answers "Is the given Coz key plausible
 // using the information provided?", so it may return no error on
-// cryptographically invalid public keys. Consistent requires `alg`, since every
-// check depends on it, and at least one of [`tmb`, `pub`, `prv`].
+// cryptographically invalid public keys. Consistent requires alg, since every
+// check depends on it, and at least one of [tmb, pub, prv].
 // Consistent is useful for sanity checking public keys without signed messages,
-// `tmb` only keys, and private keys. Use [Key.VerifyCoz] to verify a public key
+// tmb only keys, and private keys. Use [Key.VerifyCoz] to verify a public key
 // when a signed message is available. Consistent is an advanced function;
 // understand it thoroughly before use.
 //
 // Consistent:
 //
-//  1. Checks the length of `pub` and/or `tmb` against `alg`.
-//  2. If `pub` and `tmb` are present, verifies `tmb`.
-//  3. If `prv` is present, verifies `tmb` and `pub` if present, and verifies
+//  1. Checks the length of pub and/or tmb against alg.
+//  2. If pub and tmb are present, verifies tmb.
+//  3. If prv is present, verifies tmb and pub if present, and verifies
 //     the key by verifying a generated signature.
 //  4. If possible, sets tmb and/or pub.
 func (c *Key) Consistent() (err error) {
@@ -409,8 +409,8 @@ func (c *Key) Consistent() (err error) {
 		}
 	}
 
-	// tmb only key.  (Coz assumes `pub` is calculable from `prv`, so at this point
-	// `tmb` should always be set. See `checksum_and_seed.md` for exposition.
+	// tmb only key.  (Coz assumes pub is calculable from prv, so at this point
+	// tmb should always be set. See checksum_and_seed.md for exposition.
 	if len(c.Tmb) != c.Alg.Hash().Size() {
 		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
 	}
@@ -421,8 +421,8 @@ func (c *Key) Consistent() (err error) {
 // the largest classical pub.
 const revokePubMax = 132
 
-// Revoke returns a signed revoke coz and sets `rvk` on the key itself.
-// Revoke includes `pub` in `pay` when `pub` is at most 132 bytes.
+// Revoke returns a signed revoke coz and sets rvk on the key itself.
+// Revoke includes pub in pay when pub is at most 132 bytes.
 func (c *Key) Revoke() (coz *Coz, err error) {
 	err = c.Consistent()
 	if err != nil {
@@ -444,7 +444,7 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	}
 
 	// SignPayRaw, since SignCoz would set now again and now could differ from rvk.
-	// Signing refuses a revoked key, so clear `rvk` while signing, as CozJS does.
+	// Signing refuses a revoked key, so clear rvk while signing, as CozJS does.
 	rvk := c.Rvk
 	c.Rvk = 0
 	coz, err = c.SignPayRaw(r)
@@ -452,12 +452,12 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Rvk = r.Now // Sets `Key.Rvk` to the same value as the self-revoke coz.
+	c.Rvk = r.Now // Sets Key.Rvk to the same value as the self-revoke coz.
 	return coz, nil
 }
 
-// RevokeWithKey returns a signed revoke coz with the public key in `key`, for
-// keys whose `pub` is too large for a revoke `pay`.
+// RevokeWithKey returns a signed revoke coz with the public key in key, for
+// keys whose pub is too large for a revoke pay.
 func (c *Key) RevokeWithKey() (*Coz, error) {
 	cz, err := c.Revoke()
 	if err != nil {
@@ -484,7 +484,7 @@ func (c *Key) checkPub() error {
 	return nil
 }
 
-// calcPub recalculates 'pub' from 'prv' and returns 'pub'. 'pub' will not be set on the
+// calcPub recalculates pub from prv and returns pub. pub will not be set on the
 // key from here. Algorithms are constant-time.
 // https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/elliptic/elliptic.go;l=455;drc=7f9494c277a471f6f47f4af3036285c0b1419816
 func (c *Key) calcPub() B64 {

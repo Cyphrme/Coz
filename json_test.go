@@ -284,7 +284,7 @@ func TestPayMarshalStruct(t *testing.T) {
 	}
 }
 
-// TestCanonicalRaw tests that SignPayJSON updates `now` without changing other
+// TestCanonicalRaw tests that SignPayJSON updates now without changing other
 // values, such as the big integer and nested key order.
 func TestCanonicalRaw(t *testing.T) {
 	cz, err := GoldenKey.SignPayJSON([]byte(`{"alg":"ES256","now":1,"n":12345678901234567890,"z":{"b":1,"a":2}}`))

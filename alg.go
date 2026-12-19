@@ -16,8 +16,8 @@ type (
 	//  - Level 1 genus   - "GenAlg"  (e.g.: ECDSA) (genus)
 	//  - Level 2 family  - "FamAlg"  (e.g.: EC)    (family)
 	//
-	// The value for a Coz `alg` is always a specific (species) algorithm, e.g.
-	// "ES256", and never any other rank, e.g. "ECDSA". The type `Alg` in this
+	// The value for a Coz alg is always a specific (species) algorithm, e.g.
+	// "ES256", and never any other rank, e.g. "ECDSA". The type Alg in this
 	// package may be any algorithm of any rank.
 	//
 	// Cryptographic Signature/Encryption/Hashing hierarchy
@@ -65,12 +65,12 @@ type (
 	EncAlg SEAlg // Encryption Algorithm
 	HshAlg Alg   // Hashing Algorithm
 
-	Use string // The only valid values are 'sig', 'enc', and 'hsh'.
+	Use string // The only valid values are "sig", "enc", and "hsh".
 	Crv string // Curve type.  Used for EC curves.
 
 	// SEAlg is the Signing or Encryption alg. Super type of SigAlg and EncAlg and
-	// is itself not a specific algorithm and is not included in `Alg`.  It is
-	// useful for algorithms that need `pub` and/or `d` and related functions.
+	// is itself not a specific algorithm and is not included in Alg.  It is
+	// useful for algorithms that need pub and/or d and related functions.
 	SEAlg Alg
 )
 
@@ -188,8 +188,8 @@ func (a Alg) SigAlg() SigAlg {
 	return SigAlg(a)
 }
 
-// Params reports all relevant parameters for an `alg`. If a parameter is not
-// applicable for a particular `alg`, its value is be populated with the Go
+// Params reports all relevant parameters for an alg. If a parameter is not
+// applicable for a particular alg, its value is be populated with the Go
 // zero value, e.g. for the hash alg "SHA-256" Curve's value is 0 and omitted
 // from JSON marshaling.
 type Params struct {
@@ -298,7 +298,7 @@ func (se SEAlg) SigSize() int {
 	return SigAlg(se).SigSize()
 }
 
-// PubSize returns the byte size of `pub`, or 0 on an invalid algorithm.
+// PubSize returns the byte size of pub, or 0 on an invalid algorithm.
 func (se SEAlg) PubSize() int {
 	if e, ok := lookupAlgEntry(SigAlg(se)); ok {
 		return e.params.PubSize
@@ -306,7 +306,7 @@ func (se SEAlg) PubSize() int {
 	return 0
 }
 
-// PrvSize returns the byte size of `prv`, or 0 on an invalid algorithm.
+// PrvSize returns the byte size of prv, or 0 on an invalid algorithm.
 func (se SEAlg) PrvSize() int {
 	if e, ok := lookupAlgEntry(SigAlg(se)); ok {
 		return e.params.PrvSize

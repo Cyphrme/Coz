@@ -116,9 +116,9 @@ func ExamplePay_embedded() {
 	// {"pay":{"alg":"ES256","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","DisplayName":"Coz","FirstName":"Foo","LastName":"Bar"}}
 }
 
-// ExamplePay_dig demonstrates using the `dig` (digest) field in a coz payload.
-// `dig` is used to reference external content by its digest. The digest
-// algorithm must match `pay.alg`'s hash (e.g., ES256 uses SHA-256).
+// ExamplePay_dig demonstrates using the dig (digest) field in a coz payload.
+// dig is used to reference external content by its digest. The digest
+// algorithm must match pay.alg's hash (e.g., ES256 uses SHA-256).
 func ExamplePay_dig() {
 	// Content whose digest will be included in the payload.
 	content := "Coz is a cryptographic JSON messaging specification."
@@ -184,9 +184,9 @@ func ExampleParseDigest() {
 }
 
 // ExamplePay_jsonUnmarshal tests round trip unmarshalling a Pay (with "custom"
-// type `msg`, which does not appear in Pay; there is no Pay.MSG).  Round trip
+// type msg, which does not appear in Pay; there is no Pay.MSG).  Round trip
 // unmarshal, marshal, and unmarshal again. Also tests order for type Pay (not
-// type Coz);  GoldenPay's order is `msg`, `alg`, `now`, `tmb`, `typ`.
+// type Coz);  GoldenPay's order is msg, alg, now, tmb, typ.
 func ExamplePay_jsonUnmarshal() {
 	pay := &Pay{}
 	err := json.Unmarshal([]byte(GoldenPay), pay)
@@ -292,7 +292,7 @@ func ExamplePay_String_custom() {
 	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification."}
 }
 
-// ExamplePay_UnmarshalJSON_duplicate demonstrates that unmarshalling a `pay` that has duplicate field
+// ExamplePay_UnmarshalJSON_duplicate demonstrates that unmarshalling a pay that has duplicate field
 // names results in an error.
 func ExamplePay_UnmarshalJSON_duplicate() {
 	h := &Pay{}
@@ -304,7 +304,7 @@ func ExamplePay_UnmarshalJSON_duplicate() {
 	// /alg: duplicate field
 }
 
-// ExampleCoz_UnmarshalJSON_duplicate demonstrates that unmarshalling a `coz` that has duplicate field
+// ExampleCoz_UnmarshalJSON_duplicate demonstrates that unmarshalling a coz that has duplicate field
 // names results in an error.
 func ExampleCoz_UnmarshalJSON_duplicate() {
 	h := &Pay{}
@@ -316,7 +316,7 @@ func ExampleCoz_UnmarshalJSON_duplicate() {
 	// /coz/pay: duplicate field
 }
 
-// ExampleCoz_embed demonstrates how to embed a JSON `coz` into a third party
+// ExampleCoz_embed demonstrates how to embed a JSON coz into a third party
 // JSON structure.
 func ExampleCoz_embed() {
 	cz := new(Coz)
@@ -664,7 +664,7 @@ func ExampleMarshal_jsonRawMessage() {
 
 	// Incorrect usage with pointer to a zero value string.
 	// Pointer to empty string will fail Marshal since an empty string is not
-	// valid JSON., while the value `""` will pass.
+	// valid JSON., while the value """" will pass.
 	b, err := Marshal(anon)         // fails
 	fmt.Printf("%s\n%+v\n", err, b) // Error is populated and b is empty because of error.
 
@@ -677,7 +677,7 @@ func ExampleMarshal_jsonRawMessage() {
 	}
 	fmt.Printf("%s\n", b)
 
-	// Correct usage with with `nil`, which prints as the JSON "null".
+	// Correct usage with with nil, which prints as the JSON "null".
 	o = nil
 	anon.Obj = &o
 	b, err = Marshal(anon)
@@ -790,7 +790,7 @@ func ExampleTimestamp_marshal() {
 	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
-// TestTimestampJSON checks that `now` and `rvk` accept only integers from 0
+// TestTimestampJSON checks that now and rvk accept only integers from 0
 // to 2^53 - 1: not null, a string, a negative number (including "-0") or a
 // number above the max. It is exhaustive for Timestamp unmarshal.
 func TestTimestampJSON(t *testing.T) {

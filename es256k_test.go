@@ -35,7 +35,7 @@ func hexb(s string) []byte {
 // DER is malformed or whose R or S exceeds 32 bytes do not apply to Coz's raw
 // format and are omitted; overflow is covered by TestES256kRejectSig.
 //
-// Wycheproof does not require low-S, but Coz does (see registry.md), so `ok` is
+// Wycheproof does not require low-S, but Coz does (see registry.md), so ok is
 // Wycheproof's result AND S <= N/2. The "high-S" cases are valid ECDSA that Coz
 // must reject.
 var wycheproofPubs = []string{
@@ -137,7 +137,7 @@ func TestES256kWycheproof(t *testing.T) {
 	for _, c := range wycheproofCases {
 		k := &Key{Alg: SEAlg(ES256k), Pub: hexb(wycheproofPubs[c.pub])}
 		sig := append(hexb(c.r), hexb(c.s)...)
-		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // `cad` is the message.
+		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // cad is the message.
 			t.Errorf("tcId %d (%s): Verify = %t, want %t", c.tcID, c.note, got, c.ok)
 		}
 		if c.ok {

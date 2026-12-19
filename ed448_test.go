@@ -14,7 +14,7 @@ import (
 	"github.com/cloudflare/circl/sign/ed448"
 )
 
-// ed448Vector is a seed (`prv`), `pub`, message and signature, all hex. Hex
+// ed448Vector is a seed (prv), pub, message and signature, all hex. Hex
 // strings may contain whitespace.
 type ed448Vector struct {
 	name, prv, pub, msg, sig string
@@ -202,11 +202,11 @@ var ed448RFC8032 = []ed448Vector{
 }
 
 // ed448Noble are vectors generated with Paul Miller's noble-curves 2.5.0
-// (https://github.com/paulmillr/noble-curves), `ed448` from
-// `@noble/curves/ed448.js`, run on Node 24. Each seed is
+// (https://github.com/paulmillr/noble-curves), ed448 from
+// @noble/curves/ed448.js, run on Node 24. Each seed is
 // SHAKE256("coz ed448 seed <i>", 57 bytes), i = 0, 1, 2, and the message is
 // empty, "coz", and SHAKE256("coz ed448 msg", 64 bytes) (the size of a Coz
-// `cad`). `pub` is ed448.getPublicKey(seed) and `sig` is ed448.sign(msg, seed)
+// cad). pub is ed448.getPublicKey(seed) and sig is ed448.sign(msg, seed)
 // with the default empty context. Ed448 is deterministic, so Go must produce the
 // same signatures. In the other direction, noble verified Go signatures made by
 // this package.
@@ -545,7 +545,7 @@ func TestEd448Cofactored(t *testing.T) {
 	}
 }
 
-// signEd448Torsion signs msg with the seed `prv` like RFC 8032, except that
+// signEd448Torsion signs msg with the seed prv like RFC 8032, except that
 // tA and tR are added to the public key A and the nonce point R. They are
 // low-order points, so the cofactored equation still holds. It returns the
 // public key and signature. If ph, dom4 has F = 1 and PH(M) = SHAKE256(M, 64)

@@ -12,10 +12,10 @@ import (
 )
 
 // ed25519Ctx is the RFC 8032 context for Ed25519ph. Coz uses an empty context
-// and signs `cad` as the message, like Ed448 and Ed448ph.
+// and signs cad as the message, like Ed448 and Ed448ph.
 const ed25519Ctx = ""
 
-// verifyEd25519ph verifies the Ed25519ph `sig` of `msg` under `pub`, which
+// verifyEd25519ph verifies the Ed25519ph sig of msg under pub, which
 // signs PH(M) = SHA-512(M) with dom2's flag set. It uses the cofactored
 // equation [8]R = [8]([S]B - [k]A) so that it follows the same ZIP-215 rules as
 // Ed25519. It rejects S >= L, accepts S = 0, and accepts low-order and
@@ -62,7 +62,7 @@ func verifyEd25519ph(pub, msg, sig B64) bool {
 	return lhs.Equal(edwards25519.NewIdentityPoint()) == 1
 }
 
-// signEd25519 signs digest with `prv`, using Ed25519ph if ph.
+// signEd25519 signs digest with prv, using Ed25519ph if ph.
 func signEd25519(prv, digest B64, ph bool) (B64, error) {
 	pk := ed25519.NewKeyFromSeed(prv)
 	if ph {
@@ -73,10 +73,10 @@ func signEd25519(prv, digest B64, ph bool) (B64, error) {
 }
 
 // ed25519phOpts selects Ed25519ph (RFC 8032). The standard library expects the
-// SHA-512 prehash PH(M), so callers pass the SHA-512 of `cad`, the message.
+// SHA-512 prehash PH(M), so callers pass the SHA-512 of cad, the message.
 var ed25519phOpts = &ed25519.Options{Hash: crypto.SHA512}
 
-// verifyEd25519 verifies the Ed25519 `sig` of `msg` under `pub`.
+// verifyEd25519 verifies the Ed25519 sig of msg under pub.
 // ZIP-215, as required by registry.md: [8]R = [8]([S]B - [k]A),
 // reject S >= L, and accept non-canonical and low-order points.
 // crypto/ed25519.Verify checks the cofactorless equation instead.
@@ -84,7 +84,7 @@ func verifyEd25519(pub, msg, sig B64) bool {
 	return ed25519consensus.Verify(ed25519.PublicKey(pub), msg, sig)
 }
 
-// newKeyEd25519 generates an Ed25519 `prv` (seed) and `pub`.
+// newKeyEd25519 generates an Ed25519 prv (seed) and pub.
 func newKeyEd25519() (prv, pub B64, err error) {
 	p, pri, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -95,7 +95,7 @@ func newKeyEd25519() (prv, pub B64, err error) {
 	return []byte(pri[:32]), B64(p), nil
 }
 
-// calcPubEd25519 returns `pub` for the Ed25519 seed `prv`.
+// calcPubEd25519 returns pub for the Ed25519 seed prv.
 func calcPubEd25519(prv B64) B64 {
 	return []byte(ed25519.NewKeyFromSeed(prv)[32:])
 }

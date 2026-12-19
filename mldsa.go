@@ -6,7 +6,7 @@ import (
 )
 
 // MLDSA65-Ed25519 is the RFC 10073 composite id-MLDSA65-Ed25519-SHA512 with
-// `cad` as the message and an empty context. `pub`, `prv` and `sig` are the
+// cad as the message and an empty context. pub, prv and sig are the
 // ML-DSA-65 part followed by the Ed25519 part, at fixed offsets.
 const (
 	mldsaPubSize = mldsa.MLDSA65PublicKeySize // 1952
@@ -22,7 +22,7 @@ const (
 // mldsaOpts passes the label as the ML-DSA context, as RFC 10073 requires.
 var mldsaOpts = &mldsa.Options{Context: mldsaLabel}
 
-// mldsaMessage returns the RFC 10073 message representative M' for `cad`:
+// mldsaMessage returns the RFC 10073 message representative M' for cad:
 // Prefix || Label || len(ctx) || ctx || SHA-512(cad), with an empty ctx.
 func mldsaMessage(cad B64) []byte {
 	ph := sha512.Sum512(cad)
@@ -41,8 +41,8 @@ var mldsaSign = func(k *mldsa.PrivateKey, m []byte) ([]byte, error) {
 	return k.Sign(nil, m, mldsaOpts)
 }
 
-// signMLDSA signs `cad` with both halves of `prv`, each over M'. ML-DSA signing
-// is hedged, so signing the same `cad` twice gives different sigs.
+// signMLDSA signs cad with both halves of prv, each over M'. ML-DSA signing
+// is hedged, so signing the same cad twice gives different sigs.
 func signMLDSA(prv, cad B64) (B64, error) {
 	if len(prv) != SEAlg(MLDSA65Ed25519).PrvSize() {
 		return nil, errorf(ErrKey, "incorrect prv length for alg %q; expected %d, given %d", MLDSA65Ed25519, SEAlg(MLDSA65Ed25519).PrvSize(), len(prv))
@@ -63,7 +63,7 @@ func signMLDSA(prv, cad B64) (B64, error) {
 	return append(pq, ed...), nil
 }
 
-// verifyMLDSA verifies both halves of `sig` over M' and requires both to pass.
+// verifyMLDSA verifies both halves of sig over M' and requires both to pass.
 // Each half is checked on its own path and neither uses the other's result.
 func verifyMLDSA(pub, cad, sig B64) bool {
 	if len(pub) != SEAlg(MLDSA65Ed25519).PubSize() || len(sig) != MLDSA65Ed25519.SigSize() {
@@ -75,7 +75,7 @@ func verifyMLDSA(pub, cad, sig B64) bool {
 		verifyMLDSAPart(pub[:mldsaPubSize], m, sig[:mldsaSigSize])
 }
 
-// verifyMLDSAPart verifies the ML-DSA-65 half `sig` of M' under `pub`. It is
+// verifyMLDSAPart verifies the ML-DSA-65 half sig of M' under pub. It is
 // unexported so callers can't verify only one half.
 func verifyMLDSAPart(pub, m, sig []byte) bool {
 	k, err := mldsa.NewPublicKey(mldsa.MLDSA65(), pub)
@@ -85,7 +85,7 @@ func verifyMLDSAPart(pub, m, sig []byte) bool {
 	return mldsa.Verify(k, m, sig, mldsaOpts) == nil
 }
 
-// calcPubMLDSA returns `pub` for the two seeds in `prv`, or nil if `prv` is
+// calcPubMLDSA returns pub for the two seeds in prv, or nil if prv is
 // the wrong length.
 func calcPubMLDSA(prv B64) B64 {
 	if len(prv) != SEAlg(MLDSA65Ed25519).PrvSize() {
@@ -99,7 +99,7 @@ func calcPubMLDSA(prv B64) B64 {
 }
 
 // newKeyMLDSA generates independent ML-DSA-65 and Ed25519 keys and returns
-// `prv` (both seeds) and `pub` (both public keys).
+// prv (both seeds) and pub (both public keys).
 func newKeyMLDSA() (prv, pub B64, err error) {
 	k, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {

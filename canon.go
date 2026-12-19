@@ -27,7 +27,7 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 // Canonical returns the canonical form. Input canon is optional and may be nil.
 // If canon is nil, input JSON is only compactified.
 //
-// Interface "canon" may be `[]string`, `struct“, or `nil`.  If "canon" is a
+// Interface "canon" may be []string, struct, or nil.  If "canon" is a
 // struct or slice it must be properly ordered.  If canon is nil, [json.Unmarshal]
 // will place the input into a UTF-8 ordered map.
 //
