@@ -26,7 +26,7 @@ type PubChecker interface {
 }
 
 // pubSigner is an internal optimization for algorithms whose signing can reuse
-// an already-computed public key instead of deriving it from prv.
+// an already-computed public key instead of deriving it from `prv`.
 type pubSigner interface {
 	signWithPub(prv, pub, digest B64) (B64, error)
 }
@@ -152,9 +152,9 @@ func init() {
 	RegisterSigAlg(mldsaAlg{
 		params: Params{
 			Name: string(MLDSA65Ed25519), Genus: CompositeMLDSA, Family: Composite, Hash: SHA512,
-			PubSize: 1984, // ML-DSA-65 pub (1952) || Ed25519 pub (32).
+			PubSize: 1984, // ML-DSA-65 `pub` (1952) || Ed25519 `pub` (32).
 			PrvSize: 64,   // ML-DSA-65 seed (32) || Ed25519 seed (32).
-			SigSize: 3373, // ML-DSA-65 sig (3309) || Ed25519 sig (64).
+			SigSize: 3373, // ML-DSA-65 `sig` (3309) || Ed25519 `sig` (64).
 		},
 	})
 }

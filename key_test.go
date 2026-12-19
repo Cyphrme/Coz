@@ -171,7 +171,7 @@ func ExampleKey_Sign() {
 	}
 	fmt.Println(GoldenKey.Verify(d, sig))
 
-	// Signing a previously known cad.
+	// Signing a previously known `cad`.
 	cad := MustDecode(GoldenCad)
 	sig, err = GoldenKey.Sign(cad)
 	if err != nil {
@@ -571,8 +571,8 @@ func TestVerifySigLength(t *testing.T) {
 	}
 }
 
-// TestThumbprintOffCurve tests that Thumbprint errors on a [Key.Pub] that is not a
-// valid point, such as an all-zero ECDSA [Key.Pub], so a hand-built key gets no [Key.Tmb].
+// TestThumbprintOffCurve tests that Thumbprint errors on a `pub` that is not a
+// valid point, such as an all-zero ECDSA `pub`, so a hand-built key gets no `tmb`.
 func TestThumbprintOffCurve(t *testing.T) {
 	for _, alg := range []SigAlg{ES224, ES256, ES384, ES512, ES256k} {
 		k := &Key{Alg: SEAlg(alg), Pub: make(B64, SEAlg(alg).PubSize())}
@@ -646,8 +646,8 @@ func TestThumbprintMatchesCanonical(t *testing.T) {
 	}
 }
 
-// TestThumbprintErrors tests that Thumbprint errors, with a nil [Key.Tmb], on keys
-// whose [Key.Alg] or [Key.Pub] is unusable.
+// TestThumbprintErrors tests that Thumbprint errors, with a nil `tmb`, on keys
+// whose `alg` or `pub` is unusable.
 func TestThumbprintErrors(t *testing.T) {
 	validPub := GoldenKey.Pub
 	for name, k := range map[string]*Key{
@@ -687,7 +687,7 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// A key labeled with V's [Key.Tmb] signs a [Coz.Pay] that claims V's [Pay.Tmb].
+			// A key labeled with V's `tmb` signs a `pay` that claims V's `tmb`.
 			signer := *A
 			signer.Tmb = V.Tmb
 			czA, err := A.SignPayJSON([]byte(fmt.Sprintf(`{"alg":%q,"msg":"hi","tmb":%q}`, alg, A.Tmb)))
@@ -724,8 +724,8 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 	}
 }
 
-// TestRevokePub checks that Revoke puts [Key.Pub] in [Coz.Pay] for a classical key, and
-// that RevokeWithKey attaches the public key without [Key.Prv].
+// TestRevokePub checks that Revoke puts `pub` in `pay` for a classical key, and
+// that RevokeWithKey attaches the public key without `prv`.
 func TestRevokePub(t *testing.T) {
 	gk := GoldenKey // Make a copy
 	cz, err := gk.RevokeWithKey()

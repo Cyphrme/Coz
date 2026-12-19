@@ -193,7 +193,7 @@ func TestRegisterSigAlgEndToEnd(t *testing.T) {
 		t.Fatalf("VerifyCoz(revoke) = %v, %v", ok, err)
 	}
 
-	// PubChecker rejects an all-zero pub in Thumbprint and Consistent.
+	// PubChecker rejects an all-zero `pub` in Thumbprint and Consistent.
 	bad := &Key{Alg: SEAlg(name), Pub: make(B64, 32)}
 	if _, err := Thumbprint(bad); err == nil {
 		t.Error("Thumbprint accepted key rejected by PubChecker")

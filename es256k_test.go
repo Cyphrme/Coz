@@ -137,7 +137,7 @@ func TestES256kWycheproof(t *testing.T) {
 	for _, c := range wycheproofCases {
 		k := &Key{Alg: SEAlg(ES256k), Pub: hexb(wycheproofPubs[c.pub])}
 		sig := append(hexb(c.r), hexb(c.s)...)
-		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // [Coz.Cad] is the message.
+		if got := k.Verify(hexb(c.msg), sig); got != c.ok { // `cad` is the message.
 			t.Errorf("tcId %d (%s): Verify = %t, want %t", c.tcID, c.note, got, c.ok)
 		}
 		if c.ok {
@@ -151,7 +151,7 @@ func TestES256kWycheproof(t *testing.T) {
 	}
 }
 
-// TestES256kKnownKey checks prv = 1, whose public key is the generator G.
+// TestES256kKnownKey checks `prv` = 1, whose public key is the generator G.
 func TestES256kKnownKey(t *testing.T) {
 	prv := make(B64, 32)
 	prv[31] = 1
@@ -268,7 +268,7 @@ func TestES256kRejectSig(t *testing.T) {
 	}
 }
 
-// TestES256kRejectPub checks that ES256k rejects pub with X or Y >= the field prime or of the wrong length.
+// TestES256kRejectPub checks that ES256k rejects `pub` with X or Y >= the field prime or of the wrong length.
 func TestES256kRejectPub(t *testing.T) {
 	good, err := NewKey(SEAlg(ES256k))
 	if err != nil {
@@ -303,7 +303,7 @@ func TestES256kRejectPub(t *testing.T) {
 	}
 }
 
-// TestES256kRejectPrv checks that ES256k rejects prv outside [1, N-1] or of the wrong length, and accepts N-1.
+// TestES256kRejectPrv checks that ES256k rejects `prv` outside [1, N-1] or of the wrong length, and accepts N-1.
 func TestES256kRejectPrv(t *testing.T) {
 	one := make(B64, 32)
 	one[31] = 1
@@ -330,7 +330,7 @@ func TestES256kRejectPrv(t *testing.T) {
 		}
 	}
 
-	// N-1 is the largest valid prv.
+	// N-1 is the largest valid `prv`.
 	nm1 := hexb("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364140")
 	if k := (&Key{Alg: SEAlg(ES256k), Prv: nm1}); k.Consistent() != nil || !k.Valid() {
 		t.Error("prv = N-1 should be valid")
@@ -338,11 +338,11 @@ func TestES256kRejectPrv(t *testing.T) {
 }
 
 // TestES256kNoCrossVerify checks that ES256k and ES256 signatures do not
-// verify under the other alg, even with the same prv and digest.
+// verify under the other alg, even with the same `prv` and digest.
 func TestES256kNoCrossVerify(t *testing.T) {
 	d := sha256.Sum256([]byte("msg"))
 
-	// Same prv bytes, different curves.
+	// Same `prv` bytes, different curves.
 	prv := make(B64, 32)
 	prv[31] = 7
 	k1 := &Key{Alg: SEAlg(ES256k), Prv: prv}

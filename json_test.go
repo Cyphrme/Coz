@@ -284,7 +284,7 @@ func TestPayMarshalStruct(t *testing.T) {
 	}
 }
 
-// TestCanonicalRaw tests that SignPayJSON updates [Pay.Now] without changing other
+// TestCanonicalRaw tests that SignPayJSON updates `now` without changing other
 // values, such as the big integer and nested key order.
 func TestCanonicalRaw(t *testing.T) {
 	cz, err := GoldenKey.SignPayJSON([]byte(`{"alg":"ES256","now":1,"n":12345678901234567890,"z":{"b":1,"a":2}}`))
@@ -296,8 +296,8 @@ func TestCanonicalRaw(t *testing.T) {
 	}
 }
 
-// TestCompactPay checks that [Coz.Cad] is the hash of the compact [Coz.Pay] as given, and
-// that SignPayJSON signs the compact pay.
+// TestCompactPay checks that `cad` is the hash of the compact `pay` as given, and
+// that SignPayJSON signs the compact `pay`.
 func TestCompactPay(t *testing.T) {
 	for _, pay := range []string{
 		`{"alg":"ES256","n":1e2}`,
@@ -398,7 +398,7 @@ func TestPointerError(t *testing.T) {
 	}
 }
 
-// TestMissingPay checks that a Coz without [Coz.Pay], such as a wrapped coz
+// TestMissingPay checks that a Coz without `pay`, such as a wrapped coz
 // unmarshaled as a Coz, errors with a clear message.
 func TestMissingPay(t *testing.T) {
 	cz := new(Coz)
@@ -480,7 +480,7 @@ func FuzzUnmarshal(f *testing.F) {
 			})
 			k.Valid()
 			k.Consistent()
-			k.Thumbprint() // On error, Thumbprint clears [Key.Tmb].
+			k.Thumbprint() // On error, Thumbprint clears `tmb`.
 		} else if CodeOf(err) == "" {
 			t.Fatalf("Key unmarshal error without code for %q: %v", b, err)
 		}

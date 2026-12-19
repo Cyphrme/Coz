@@ -106,7 +106,7 @@ func ExamplePay_embedded() {
 		panic(err)
 	}
 
-	// Set sig to nil for deterministic printout
+	// Set `sig` to nil for deterministic printout
 	coz.Sig = nil
 	fmt.Println(v)
 	fmt.Printf("%+v\n", coz)
@@ -124,13 +124,13 @@ func ExamplePay_dig() {
 	content := "Coz is a cryptographic JSON messaging specification."
 
 	// Calculate the SHA-256 digest of the content.
-	// ES256's hash algorithm is SHA-256, so the algorithm of "dig" matches [Pay.Alg].
+	// ES256's hash algorithm is SHA-256, so the algorithm of `dig` matches `alg`.
 	dig, err := Hash(SHA256, []byte(content))
 	if err != nil {
 		panic(err)
 	}
 
-	// Custom struct with a "dig" field for the digest.
+	// Custom struct with a `dig` field for the digest.
 	type PayWithDig struct {
 		Dig B64 `json:"dig,omitempty"`
 	}
@@ -152,7 +152,7 @@ func ExamplePay_dig() {
 		panic(err)
 	}
 
-	// Set sig to nil for deterministic printout
+	// Set `sig` to nil for deterministic printout
 	coz.Sig = nil
 	fmt.Println(v)
 	fmt.Println(coz)
@@ -353,10 +353,10 @@ func ExampleCoz_String() {
 func TestParseDigest(t *testing.T) {
 	for _, s := range []string{ // All are expected to fail.
 		"",            // A missing value is not a digest.
-		"coz:ES256",   // The "coz:" prefix still needs both an alg and a digest.
+		"coz:ES256",   // The "coz:" prefix still needs both an `alg` and a digest.
 		"SHA-512:",    // Labeled form with the digest omitted.
 		"nope:AAAA",   // The label is not a Coz alg. AAAA is valid b64ut, so this rejects the alg.
-		"SHA-256:!!!", // The alg is known, and the digest is not b64ut.
+		"SHA-256:!!!", // The `alg` is known, and the digest is not b64ut.
 	} {
 		if _, _, err := ParseDigest(s); err == nil {
 			t.Errorf("ParseDigest(%q) accepted an invalid digest", s)
@@ -364,7 +364,7 @@ func TestParseDigest(t *testing.T) {
 	}
 }
 
-// TestPay_digestLabel signs a bare digest and a labeled digest in pay. Both
+// TestPay_digestLabel signs a bare digest and a labeled digest in `pay`. Both
 // values must survive unchanged. Signing does not interpret the label.
 func TestPay_digestLabel(t *testing.T) {
 	// ES256's hash is SHA-256, so an aligned digest is bare b64ut.
@@ -444,7 +444,7 @@ func TestPay_SignPayJSON_CustomFields(t *testing.T) {
 		t.Errorf("Custom field was dropped or modified: %v", payMap)
 	}
 
-	// Verify [Pay.Now] was updated.
+	// Verify `now` was updated.
 	if now, ok := payMap["now"].(float64); !ok || int64(now) <= 1000 {
 		t.Errorf("Now field was not updated correctly: %v", payMap["now"])
 	}
@@ -496,28 +496,28 @@ func ExampleCoz_MetaWithAlg() {
 		panic(err)
 	}
 
-	// coz.pay.alg given and parameter alg given.
+	// coz.pay.alg given and parameter `alg` given.
 	err = cz.MetaWithAlg(SEAlg(ES256))
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("%s\n", cz)
 
-	// coz.pay.alg given and parameter alg not given.  (Alg is parsed from pay).
+	// coz.pay.alg given and parameter `alg` not given.  (Alg is parsed from `pay`).
 	err = cz.MetaWithAlg("")
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("%s\n", cz)
 
-	// Test mismatch alg, which must error.
+	// Test mismatch `alg`, which must error.
 	err = cz.MetaWithAlg(SEAlg(ES224))
 	if err == nil {
 		fmt.Println("Test must error")
 	}
 
-	// Test no coz.pay.alg or alg given, which must error.
-	// Will error with MetaWithAlg: pay.alg or alg parameter must be set
+	// Test no coz.pay.alg or `alg` given, which must error.
+	// Will error with MetaWithAlg: pay.alg or `alg` parameter must be set
 	cz2 := new(Coz)
 	err = json.Unmarshal(GoldenCozNoAlg, cz2)
 	if err != nil {
@@ -528,14 +528,14 @@ func ExampleCoz_MetaWithAlg() {
 		fmt.Println("Test must error")
 	}
 
-	// Test no coz.pay.alg but alg is given (contextual coz)
+	// Test no coz.pay.alg but `alg` is given (contextual coz)
 	err = cz2.MetaWithAlg(SEAlg(ES256))
 	if err != nil {
 		panic(err)
 	}
 	fmt.Printf("%s\n", cz2)
 
-	// Test no coz.pay.alg or coz.sig, so czd should not be calculated
+	// Test no coz.pay.alg or coz.sig, so `czd` should not be calculated
 	cz3 := new(Coz)
 	err = json.Unmarshal(GoldenPayNoAlg, &cz3.Pay)
 	if err != nil {
@@ -556,13 +556,13 @@ func ExampleCoz_MetaWithAlg() {
 
 // ExampleCoz_MetaWithAlg_contextual demonstrates MetaWithAlg when [Coz.Sig] or "pay.alg" is missing.
 func ExampleCoz_MetaWithAlg_contextual() {
-	// Test MetaWithAlg using no sig, which should calc what it can.
+	// Test MetaWithAlg using no `sig`, which should calc what it can.
 	cz := new(Coz)
 	err := json.Unmarshal([]byte(GoldenCoz), cz)
 	if err != nil {
 		panic(err)
 	}
-	cz.Sig = []byte{} // set sig to nothing.
+	cz.Sig = []byte{} // set `sig` to nothing.
 	err = cz.MetaWithAlg("")
 	if err != nil {
 		panic(err)
@@ -790,7 +790,7 @@ func ExampleTimestamp_marshal() {
 	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
-// TestTimestampJSON checks that [Pay.Now] and [Pay.Rvk] accept only integers from 0
+// TestTimestampJSON checks that `now` and `rvk` accept only integers from 0
 // to 2^53 - 1: not null, a string, a negative number (including "-0") or a
 // number above the max. It is exhaustive for Timestamp unmarshal.
 func TestTimestampJSON(t *testing.T) {
@@ -829,8 +829,8 @@ func TestTimestampJSON(t *testing.T) {
 	}
 }
 
-// TestPayStrictTypes checks that a null [Pay.Typ], or a null or empty [Pay.Alg] or [Pay.Tmb], is
-// an error in Meta and VerifyCoz, since standard pay fields are strictly typed.
+// TestPayStrictTypes checks that a null `typ`, or a null or empty `alg` or `tmb`, is
+// an error in Meta and VerifyCoz, since standard `pay` fields are strictly typed.
 func TestPayStrictTypes(t *testing.T) {
 	for _, tt := range []struct {
 		name, in string
@@ -904,8 +904,8 @@ func TestMetaNoAlg(t *testing.T) {
 	}
 }
 
-// TestMetaMissingSig checks that Meta and MetaWithAlg allow a missing [Coz.Sig] and
-// return [Coz.Cad] with an empty [Coz.Czd].
+// TestMetaMissingSig checks that Meta and MetaWithAlg allow a missing `sig` and
+// return `cad` with an empty `czd`.
 func TestMetaMissingSig(t *testing.T) {
 	for _, in := range []string{
 		`{"pay":{"alg":"ES256"}}`,
@@ -932,7 +932,7 @@ func TestMetaMissingSig(t *testing.T) {
 			t.Errorf("%s: Meta cad %s != MetaWithAlg cad %s", in, cads[0], cads[1])
 		}
 	}
-	// A missing pay is still an error.
+	// A missing `pay` is still an error.
 	cz := new(Coz)
 	if err := json.Unmarshal([]byte(`{"sig":"AA"}`), cz); err != nil {
 		t.Fatal(err)
@@ -942,8 +942,8 @@ func TestMetaMissingSig(t *testing.T) {
 	}
 }
 
-// TestCozUnmarshalNull checks that a JSON null [Coz.Pay], [Coz.Cad], [Coz.Sig], or [Coz.Czd] is an
-// error, as is a null [Coz.Key] or [Coz.Can], and a null inside [Coz.Pay] is not an error.
+// TestCozUnmarshalNull checks that a JSON null `pay`, `cad`, `sig`, or `czd` is an
+// error, as is a null `key` or `can`, and a null inside `pay` is not an error.
 func TestCozUnmarshalNull(t *testing.T) {
 	for _, tt := range []struct {
 		in      string
@@ -965,7 +965,7 @@ func TestCozUnmarshalNull(t *testing.T) {
 }
 
 // TestMetaWithAlgHashAlg checks that MetaWithAlg accepts a hash alg and computes
-// [Coz.Cad] and [Coz.Czd] with it.
+// `cad` and `czd` with it.
 func TestMetaWithAlgHashAlg(t *testing.T) {
 	for _, h := range HshAlgs[1:] { // Skip UnknownHshAlg.
 		cz := &Coz{Pay: GoldenPayNoAlg, Sig: []byte("sig")}
@@ -973,7 +973,7 @@ func TestMetaWithAlgHashAlg(t *testing.T) {
 			t.Errorf("%s: %v", h, err)
 			continue
 		}
-		cp, err := compact(GoldenPayNoAlg, false) // [Coz.Cad] is the digest of compact [Coz.Pay].
+		cp, err := compact(GoldenPayNoAlg, false) // `cad` is the digest of compact `pay`.
 		if err != nil {
 			t.Fatal(err)
 		}

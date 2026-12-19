@@ -79,15 +79,15 @@ func Thumbprint(c *Key) (tmb B64, err error) {
 	if len(c.Pub) != c.Alg.PubSize() {
 		return nil, errorf(ErrKey, "Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
-	// ECDSA and Ed448 [Key.Pub] must be a valid point.
+	// ECDSA and Ed448 `pub` must be a valid point.
 	if err := c.checkPub(); err != nil {
 		return nil, errorf(ErrKey, "Thumbprint: %w", err)
 	}
 	return thumbprint(c)
 }
 
-// thumbprint hashes canon [Key.Alg] and [Key.Pub], built directly instead of marshaling the
-// whole key and reordering it. The caller must have checked [Key.Pub].
+// thumbprint hashes canon `alg` and `pub`, built directly instead of marshaling the
+// whole key and reordering it. The caller must have checked `pub`.
 func thumbprint(c *Key) (tmb B64, err error) {
 	// The order is KeyCanon.
 	// Performance: size b once so appends never regrow it. 20 covers the keys
@@ -121,7 +121,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 	if c.Alg == "" {
 		return nil
 	}
-	return c.Consistent() // Consistent sets [Key.Tmb].
+	return c.Consistent() // Consistent sets `tmb`.
 }
 
 // Sign uses a private Coz key to sign digest. Alg takes digest, typically
@@ -161,7 +161,7 @@ func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
 	if p == nil {
 		return nil, errorf(ErrMissingPay, "Coz: missing pay")
 	}
-	// Auto-update [Pay.Now] if present (non-zero).
+	// Auto-update `now` if present (non-zero).
 	if p.Now != 0 {
 		p.Now = Now()
 	}
@@ -187,10 +187,10 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	if err != nil {
 		return nil, err
 	}
-	if names == nil { // A null [Coz.Pay] unmarshals without error.
+	if names == nil { // A null `pay` unmarshals without error.
 		return nil, errorf(ErrType, "/pay: must not be null")
 	}
-	// Auto-update [Pay.Now] if present (non-zero).
+	// Auto-update `now` if present (non-zero).
 	if p.Now != 0 {
 		p.Now = Now() // Use Now() per existing code logic.
 		return c.signPayJSON(p, nil)
@@ -249,7 +249,7 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 	if err != nil {
 		return err
 	}
-	cz.Pay = coz.Pay // Pay may have been modified (e.g., [Pay.Now] updated).
+	cz.Pay = coz.Pay // Pay may have been modified (e.g., `now` updated).
 	cz.Sig = coz.Sig
 	return nil
 }
@@ -270,7 +270,7 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 	if len(c.Pub) != e.params.PubSize {
 		return false
 	}
-	// Exact length for canonical [Coz.Czd]. The [Key.Pub] and [Coz.Sig] length checks also keep
+	// Exact length for canonical `czd`. The `pub` and `sig` length checks also keep
 	// algs of different sizes, such as Ed448 and Ed25519, from verifying each
 	// other's signatures.
 	if len(sig) != e.params.SigSize {
@@ -297,7 +297,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return false, errorf(ErrAlgMismatch, "VerifyCoz: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
-	// Compute [Key.Tmb] from [Key.Pub] so a hand-built key can't claim another key's [Key.Tmb].
+	// Compute `tmb` from `pub` so a hand-built key can't claim another key's `tmb`.
 	tmb, err := Thumbprint(c)
 	if err != nil {
 		return false, fmt.Errorf("VerifyCoz: %w", err)
@@ -321,7 +321,7 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	if len(cz.Cad) != 0 && !bytes.Equal(cz.Cad, d) {
 		return false, errorf(ErrCadMismatch, "VerifyCoz: coz cad %q does not match pay", cz.Cad)
 	}
-	// Check [Coz.Czd] when given.
+	// Check `czd` when given.
 	if len(cz.Czd) != 0 {
 		czd, err := GenCzd(c.Alg.Hash(), d, cz.Sig)
 		if err != nil {
@@ -377,8 +377,8 @@ func (c *Key) Consistent() (err error) {
 		return errorf(ErrKey, "Consistent: at least one of [pub, tmb, prv] must be set")
 	}
 
-	// [Key.Prv] is set.
-	// Calculate [Key.Pub] from [Key.Prv] and compare with given value.
+	// `prv` is set.
+	// Calculate `pub` from `prv` and compare with given value.
 	if len(c.Prv) != 0 {
 		givenPub := c.Pub
 		c.Pub = c.calcPub()
@@ -390,8 +390,8 @@ func (c *Key) Consistent() (err error) {
 		}
 	}
 
-	// [Key.Pub] is set.
-	// Calculate [Key.Tmb] from [Key.Pub] and compare with given value.
+	// `pub` is set.
+	// Calculate `tmb` from `pub` and compare with given value.
 	if len(c.Pub) != 0 {
 		if len(c.Pub) != c.Alg.PubSize() {
 			return errorf(ErrKey, "Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
@@ -400,7 +400,7 @@ func (c *Key) Consistent() (err error) {
 			return errorf(ErrKey, "Consistent: %w", err)
 		}
 		givenTmb := c.Tmb
-		c.Tmb, err = thumbprint(c) // Thumbprint's checks of [Key.Pub] were just done.
+		c.Tmb, err = thumbprint(c) // Thumbprint's checks of `pub` were just done.
 		if err != nil {
 			return err
 		}
@@ -409,16 +409,16 @@ func (c *Key) Consistent() (err error) {
 		}
 	}
 
-	// [Key.Tmb] only key.  (Coz assumes [Key.Pub] is calculable from [Key.Prv], so at this point
-	// [Key.Tmb] should always be set. See checksum_and_seed.md for exposition.
+	// `tmb` only key.  (Coz assumes `pub` is calculable from `prv`, so at this point
+	// `tmb` should always be set. See `checksum_and_seed.md` for exposition.
 	if len(c.Tmb) != c.Alg.Hash().Size() {
 		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
 	}
 	return nil
 }
 
-// revokePubMax is the largest [Key.Pub] that Revoke puts in [Coz.Pay]: ES512's 132 bytes,
-// the largest classical [Key.Pub].
+// revokePubMax is the largest `pub` that Revoke puts in `pay`: ES512's 132 bytes,
+// the largest classical `pub`.
 const revokePubMax = 132
 
 // Revoke returns a signed revoke coz and sets [Key.Rvk] on the key itself.
@@ -434,17 +434,17 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	r.Now = Now()
 	r.Rvk = r.Now
 	r.Tmb = c.Tmb
-	// If needing [Pay.Typ] populated, use Sign.
-	// Classical keys carry [Key.Pub] in [Coz.Pay] so the revoke is self-contained; larger
-	// post-quantum keys go in the coz's [Coz.Key] instead (see RevokeWithKey).
+	// If needing `typ` populated, use Sign.
+	// Classical keys carry `pub` in `pay` so the revoke is self-contained; larger
+	// post-quantum keys go in the coz's `key` instead (see RevokeWithKey).
 	if len(c.Pub) <= revokePubMax {
 		r.Struct = struct {
 			Pub B64 `json:"pub"`
 		}{c.Pub}
 	}
 
-	// SignPayRaw, since SignCoz would set [Pay.Now] again and [Pay.Now] could differ from [Pay.Rvk].
-	// Signing refuses a revoked key, so clear [Key.Rvk] while signing, as CozJS does.
+	// SignPayRaw, since SignCoz would set `now` again and `now` could differ from `rvk`.
+	// Signing refuses a revoked key, so clear `rvk` while signing, as CozJS does.
 	rvk := c.Rvk
 	c.Rvk = 0
 	coz, err = c.SignPayRaw(r)
@@ -452,7 +452,7 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Rvk = r.Now // Sets [Key.Rvk] to the same value as the self-revoke coz.
+	c.Rvk = r.Now // Sets `rvk` to the same value as the self-revoke coz.
 	return coz, nil
 }
 
@@ -463,7 +463,7 @@ func (c *Key) RevokeWithKey() (*Coz, error) {
 	if err != nil {
 		return nil, err
 	}
-	cz.Key = &Key{Alg: c.Alg, Pub: c.Pub, Tmb: c.Tmb} // Never [Key.Prv].
+	cz.Key = &Key{Alg: c.Alg, Pub: c.Pub, Tmb: c.Tmb} // Never `prv`.
 	return cz, nil
 }
 
@@ -472,7 +472,7 @@ func (c Key) IsRevoked() bool {
 	return isRevoke(c.Rvk)
 }
 
-// checkPub runs the [PubChecker] of [Key.Alg], if it implements one.
+// checkPub runs the [PubChecker] of `alg`, if it implements one.
 func (c *Key) checkPub() error {
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
 	if !ok {
@@ -484,7 +484,7 @@ func (c *Key) checkPub() error {
 	return nil
 }
 
-// calcPub recalculates [Key.Pub] from [Key.Prv] and returns [Key.Pub]. [Key.Pub] will not be set on the
+// calcPub recalculates `pub` from `prv` and returns `pub`. `pub` will not be set on the
 // key from here. Algorithms are constant-time.
 // https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/elliptic/elliptic.go;l=455;drc=7f9494c277a471f6f47f4af3036285c0b1419816
 func (c *Key) calcPub() B64 {

@@ -111,7 +111,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	if alg == "" {
 		alg = cz.Parsed.Alg
 	}
-	// No alg given, so there is no hash to calculate [Coz.Cad] with.
+	// No `alg` given, so there is no hash to calculate `cad` with.
 	if alg == "" {
 		return errorf(ErrUnknownAlg, "MetaWithAlg: pay.alg or alg parameter must be set")
 	}
@@ -132,7 +132,7 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 		return errorf(ErrNotObject, "Canon: JSON value is not an object")
 	}
 	cz.Can = can
-	cz.Czd = nil // Zero [Coz.Czd] in case [Coz.Sig] is not set.
+	cz.Czd = nil // Zero `czd` in case `sig` is not set.
 	if len(cz.Sig) != 0 {
 		cz.Czd, err = GenCzd(h, cz.Cad, cz.Sig)
 		return err
@@ -278,7 +278,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
-	// Struct tag order is canonical for typed structs, so don't set [Coz.Can].
+	// Struct tag order is canonical for typed structs, so don't set `can`.
 	// A map from a prior, Case 2, unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
 	typed := p.Struct != nil && !isMap
@@ -362,7 +362,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via [Coz.Can] for correct remarshal.
+		// Preserve input JSON key order via `can` for correct remarshal.
 		if len(names) > 0 {
 			p2.can = names
 		}
@@ -380,7 +380,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	return names, nil
 }
 
-// checkMsgDig errors if the standard fields "msg" and "dig" are not a string and a
+// checkMsgDig errors if the standard fields `msg` and `dig` are not a string and a
 // non-empty b64ut string, respectively.
 func checkMsgDig(name string, v jsontext.Value) error {
 	switch {
@@ -558,10 +558,10 @@ func (p *Pay) IsRevoke() bool {
 	return isRevoke(p.Rvk)
 }
 
-// isRevoke reports whether rvk is a positive timestamp no larger than MaxSafeTimestamp.
+// isRevoke reports whether `rvk` is a positive timestamp no larger than MaxSafeTimestamp.
 func isRevoke(rvk Timestamp) bool {
-	// rvk is not allowed to be larger than 2^53 -1.  This library assumes that
-	// Unmarshal will error on [Pay.Rvk] values that do not meet the specification
+	// `rvk` is not allowed to be larger than 2^53 -1.  This library assumes that
+	// Unmarshal will error on `rvk` values that do not meet the specification
 	// requirements, so no error is needed here.
 	if rvk > MaxSafeTimestamp {
 		return false
@@ -653,7 +653,7 @@ func ptrErr(me *json.SemanticError, err error) error {
 	}
 	msg = strings.TrimSuffix(msg, ` within "`+string(p)+"\"")
 	if strings.HasPrefix(msg, string(p)+"/") {
-		return err // Already prefixed with p, as for a can element.
+		return err // Already prefixed with p, as for a `can` element.
 	}
 	if strings.HasPrefix(msg, "/") {
 		msg = string(p) + msg
@@ -668,7 +668,7 @@ func ptrErr(me *json.SemanticError, err error) error {
 // are typed.
 var stringOnly = json.WithUnmarshalers(stringFunc)
 
-// cozOptions is stringOnly plus unmarshalers that error on a null key or can,
+// cozOptions is stringOnly plus unmarshalers that error on a null key or `can`,
 // which json/v2 otherwise reads as nil, like missing.
 var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 	json.UnmarshalFromFunc(unmarshalKey),
@@ -684,11 +684,11 @@ func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 	if err != nil {
 		return err
 	}
-	*key = new(Key) // Key.UnmarshalJSON runs Consistent when alg is present.
+	*key = new(Key) // Key.UnmarshalJSON runs Consistent when `alg` is present.
 	return (*key).UnmarshalJSON(v)
 }
 
-// unmarshalCan unmarshals can, erroring on null, which json/v2 otherwise reads
+// unmarshalCan unmarshals `can`, erroring on null, which json/v2 otherwise reads
 // as nil, like missing.
 func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	if d.PeekKind() == 'n' {
@@ -703,7 +703,7 @@ func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	}
 	err = json.Unmarshal(v, can, stringOnly) // stringOnly rejects null elements.
 	if err = jsonErr(err); err != nil && strings.HasPrefix(err.Error(), "/") {
-		err = fmt.Errorf("/can%w", err) // Element pointers are relative to can.
+		err = fmt.Errorf("/can%w", err) // Element pointers are relative to `can`.
 	}
 	return err
 }
@@ -719,7 +719,7 @@ var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) err
 })
 
 // keyOptions is stringOnly, and also errors on a null, non-string, or empty
-// [Key.Alg], since a [Key.Alg] that is present must name an algorithm.
+// `alg`, since an `alg` that is present must name an algorithm.
 var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.UnmarshalFromFunc(func(d *jsontext.Decoder, a *SEAlg) error {
 	if d.PeekKind() != '"' {
 		return errorf(ErrType, "must be a string")
@@ -810,7 +810,7 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 
 	// "-0" decodes to 0, so it was silently accepted. It is a non-canonical
 	// second spelling of 0: "now":-0 and "now":0 are different bytes and
-	// give a different [Coz.Cad], signature, and [Coz.Czd], yet decode to the same value,
+	// give a different `cad`, signature, and `czd`, yet decode to the same value,
 	// a malleable alternate form. Reject any negative token on the raw bytes,
 	// since Valid sees only the decoded value.
 	if b := bytes.TrimSpace(data); i == 0 && len(b) > 0 && b[0] == '-' {

@@ -52,9 +52,9 @@ func ExampleECDSAToLowSSig() {
 	// {"pay":{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg"},"sig":"ZJMjyp3jKXdzrGU_1J511t1VxUEWxZLh8K2nTh7HHqoSMo02j5RUvS7GdXZnCAVUswyU01AWCd7mHxC9Yp-awA"}
 }
 
-// TestECDSACadIsMessage checks that a standard ECDSA verifier, with [Coz.Cad] as
+// TestECDSACadIsMessage checks that a standard ECDSA verifier, with `cad` as
 // the message, verifies a Coz ES256 signature, and that Coz rejects a pre-1.0
-// signature over the raw [Coz.Cad].
+// signature over the raw `cad`.
 func TestECDSACadIsMessage(t *testing.T) {
 	cad, pub := MustDecode(GoldenCad), GoldenKey.ToPubEcdsa()
 	sig := MustDecode(GoldenSig)
@@ -64,7 +64,7 @@ func TestECDSACadIsMessage(t *testing.T) {
 	}
 
 	// v08GoldenSig is GoldenSig from Coz 0.8 (pre-1.0), when ECDSA signed the raw
-	// cad instead of H(cad).
+	// `cad` instead of H(`cad`).
 	v08GoldenSig := MustDecode("OJ4_timgp-wxpLF3hllrbe55wdjhzGOLgRYsGO1BmIMYbo4VKAdgZHnYyIU907ZTJkVr8B81A2K8U4nQA6ONEg")
 	if !ecdsa.Verify(pub, cad, new(big.Int).SetBytes(v08GoldenSig[:32]), new(big.Int).SetBytes(v08GoldenSig[32:])) {
 		t.Fatal("v0.8 GoldenSig should be over raw cad")
@@ -226,7 +226,7 @@ func TestECDSAInvalidPub(t *testing.T) {
 		})
 	}
 
-	// Sign errors with KEY on a zero or out-of-range ECDSA prv.
+	// Sign errors with KEY on a zero or out-of-range ECDSA `prv`.
 	for _, alg := range []SigAlg{ES256, ES384, ES512} {
 		for name, prv := range map[string]B64{
 			"zero":     make(B64, SEAlg(alg).PrvSize()),

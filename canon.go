@@ -101,7 +101,7 @@ func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error)
 }
 
 // compact compactifies JSON. If check is true, it errors on duplicates and
-// invalid UTF-8. If false, msg was already checked, e.g. by [Pay.unmarshal].
+// invalid UTF-8. If false, `msg` was already checked, e.g. by [Pay.unmarshal].
 func compact(msg jsontext.Value, check bool) ([]byte, error) {
 	v := slices.Clone(msg)
 	err := v.Compact(jsontext.AllowDuplicateNames(!check), jsontext.AllowInvalidUTF8(!check))

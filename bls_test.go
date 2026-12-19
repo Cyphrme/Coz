@@ -17,7 +17,7 @@ const (
 )
 
 // TestBLSKnown checks Go against @noble/curves' min-signature BLS12-381 with
-// the basic ciphersuite. prv = 1 has the G2 generator as its pub.
+// the basic ciphersuite. `prv` = 1 has the G2 generator as its `pub`.
 func TestBLSKnown(t *testing.T) {
 	for _, tt := range []struct{ prv, pub, sig string }{
 		{
@@ -46,7 +46,7 @@ func TestBLSKnown(t *testing.T) {
 	}
 }
 
-// TestBLSReject checks that BLS12-381 rejects prv, pub and sig of the wrong
+// TestBLSReject checks that BLS12-381 rejects `prv`, `pub` and `sig` of the wrong
 // length, outside [1, r-1], the identity, outside the subgroup, not compressed
 // or with x >= p.
 func TestBLSReject(t *testing.T) {

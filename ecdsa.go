@@ -11,7 +11,7 @@ import (
 
 // ecdsaAlg implements [SigAlgImpl], [PubChecker], and pubSigner for a stdlib
 // ECDSA curve.
-// For ECDSA pub is the concatenation of X and Y.
+// For ECDSA `pub` is the concatenation of X and Y.
 type ecdsaAlg struct {
 	params Params
 	curve  elliptic.Curve
@@ -25,39 +25,39 @@ func (a ecdsaAlg) Generate() (prv, pub B64, err error) {
 	return newKeyECDSA(SEAlg(a.params.Name))
 }
 
-// Pub implements [SigAlgImpl], returning pub (X || Y) for prv, or nil if prv
+// Pub implements [SigAlgImpl], returning `pub` (X || Y) for `prv`, or nil if `prv`
 // is invalid.
 func (a ecdsaAlg) Pub(prv B64) B64 {
 	return calcPubECDSA(SEAlg(a.params.Name), prv)
 }
 
-// CheckPub implements [PubChecker], erroring if pub is not a valid point on
+// CheckPub implements [PubChecker], erroring if `pub` is not a valid point on
 // the curve.
 func (a ecdsaAlg) CheckPub(pub B64) error {
 	_, err := ecdsa.ParseUncompressedPublicKey(a.curve, append([]byte{4}, pub...))
 	return err
 }
 
-// Sign implements [SigAlgImpl]. It hashes digest and signs it with prv,
+// Sign implements [SigAlgImpl]. It hashes digest and signs it with `prv`,
 // returning a low-S R || S signature.
 func (a ecdsaAlg) Sign(prv, digest B64) (B64, error) {
 	return a.signWithPub(prv, nil, digest)
 }
 
-// signWithPub implements pubSigner. It hashes digest and signs it with prv,
-// reusing pub when provided to avoid recomputing the public key from prv.
+// signWithPub implements pubSigner. It hashes digest and signs it with `prv`,
+// reusing `pub` when provided to avoid recomputing the public key from `prv`.
 func (a ecdsaAlg) signWithPub(prv, pub, digest B64) (B64, error) {
-	// [Coz.Cad] is the message, so ECDSA signs H(cad), as standard ECDSA APIs do.
+	// `cad` is the message, so ECDSA signs H(`cad`), as standard ECDSA APIs do.
 	hashed, err := Hash(a.params.Hash, digest)
 	if err != nil {
 		return nil, err
 	}
 	var prk *ecdsa.PrivateKey
 	if len(pub) == a.params.PubSize {
-		// Performance: reuse the stored pub, since ecdsa.ParseRawPrivateKey
+		// Performance: reuse the stored `pub`, since ecdsa.ParseRawPrivateKey
 		// recomputes it. See https://github.com/Cyphrme/Coz/pull/128
 		// Go 1.24+ requires PublicKey.X and PublicKey.Y to be populated.
-		// Extract X and Y from existing pub (stored as X||Y concatenation).
+		// Extract X and Y from existing `pub` (stored as X||Y concatenation).
 		half := a.params.PubSize / 2
 		prk = &ecdsa.PrivateKey{
 			PublicKey: ecdsa.PublicKey{
@@ -68,14 +68,14 @@ func (a ecdsaAlg) signWithPub(prv, pub, digest B64) (B64, error) {
 			D: new(big.Int).SetBytes(prv),
 		}
 	} else {
-		// No pub, so ParseRawPrivateKey computes it from prv.
+		// No `pub`, so ParseRawPrivateKey computes it from `prv`.
 		if prk, err = ecdsa.ParseRawPrivateKey(a.curve, prv); err != nil {
 			return nil, withCode(ErrKey, err)
 		}
 	}
 	r, s, err := ecdsa.Sign(rand.Reader, prk, hashed)
 	if err != nil {
-		return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range prv.
+		return nil, withCode(ErrKey, err) // e.g. a zero or out-of-range `prv`.
 	}
 
 	// S canonicalization generates signature with low-S.
@@ -89,9 +89,9 @@ func (a ecdsaAlg) signWithPub(prv, pub, digest B64) (B64, error) {
 }
 
 // Verify implements [SigAlgImpl]. It hashes digest and verifies the low-S
-// R || S signature under pub.
+// R || S signature under `pub`.
 func (a ecdsaAlg) Verify(pub, digest, sig B64) bool {
-	// [Coz.Cad] is the message, so ECDSA verifies over H(cad).
+	// `cad` is the message, so ECDSA verifies over H(`cad`).
 	hashed, err := Hash(a.params.Hash, digest)
 	if err != nil {
 		return false
@@ -112,7 +112,7 @@ func (a ecdsaAlg) Verify(pub, digest, sig B64) bool {
 	return ecdsa.Verify(pk, hashed, r, s)
 }
 
-// newKeyECDSA generates a prv and pub for a stdlib ECDSA curve.
+// newKeyECDSA generates a `prv` and `pub` for a stdlib ECDSA curve.
 func newKeyECDSA(alg SEAlg) (prv, pub B64, err error) {
 	eck, err := ecdsa.GenerateKey(alg.Curve().EllipticCurve(), rand.Reader)
 	if err != nil {
@@ -129,7 +129,7 @@ func newKeyECDSA(alg SEAlg) (prv, pub B64, err error) {
 	return prv, pub[1:], nil
 }
 
-// calcPubECDSA returns pub (X || Y) for the given prv, or nil if prv is invalid.
+// calcPubECDSA returns `pub` (X || Y) for the given `prv`, or nil if `prv` is invalid.
 func calcPubECDSA(alg SEAlg, prv B64) B64 {
 	prk, err := ecdsa.ParseRawPrivateKey(alg.Curve().EllipticCurve(), prv)
 	if err != nil {

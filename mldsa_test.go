@@ -31,7 +31,7 @@ func useDeterministicMLDSA(t *testing.T) {
 }
 
 // TestMLDSAKnown checks Go against the RFC 10073 test vector and pins the
-// deterministic sig of its message by the SHA-256 of the sig.
+// deterministic `sig` of its message by the SHA-256 of the `sig`.
 func TestMLDSAKnown(t *testing.T) {
 	useDeterministicMLDSA(t)
 	m, pk, s := []byte(mldsaRFC.m), hexb(mldsaRFC.pk), hexb(mldsaRFC.s)
@@ -76,8 +76,8 @@ func TestMLDSAHedged(t *testing.T) {
 	}
 }
 
-// TestMLDSAReject checks that MLDSA65-Ed25519 rejects a sig unless both halves
-// verify over the labeled message, and rejects wrong length prv and pub.
+// TestMLDSAReject checks that MLDSA65-Ed25519 rejects a `sig` unless both halves
+// verify over the labeled message, and rejects wrong length `prv` and `pub`.
 func TestMLDSAReject(t *testing.T) {
 	k, err := NewKey(SEAlg(MLDSA65Ed25519))
 	if err != nil {
@@ -96,7 +96,7 @@ func TestMLDSAReject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// part signs msg with each half, with ML-DSA context ctx.
+	// part signs `msg` with each half, with ML-DSA context ctx.
 	part := func(msg []byte, ctx string) B64 {
 		a, _ := pq.SignDeterministic(msg, &mldsa.Options{Context: ctx})
 		b, _ := signEd25519(k.Prv[mldsaPrvSize:], msg, false)
@@ -136,7 +136,7 @@ func TestMLDSAReject(t *testing.T) {
 }
 
 // TestMLDSARevoke checks that a revoke carries the large key in the coz's key,
-// outside pay, under RVK_MAX_SIZE, and that pub in pay is over the limit.
+// outside `pay`, under RVK_MAX_SIZE, and that `pub` in `pay` is over the limit.
 func TestMLDSARevoke(t *testing.T) {
 	k, err := NewKey(SEAlg(MLDSA65Ed25519))
 	if err != nil {
@@ -195,7 +195,7 @@ func mldsaVectors() (jsontext.Value, map[string]string, error) {
 			Pub B64   `json:"pub"`
 		}{k.Alg, k.Pub})
 	}
-	// cozJSON writes pay, sig, then key, the order of the stored revoke case.
+	// cozJSON writes `pay`, `sig`, then key, the order of the stored revoke case.
 	cozJSON := func(pay string, sig B64, key *Key) (string, error) {
 		cz := struct {
 			Pay jsontext.Value `json:"pay"`
@@ -227,7 +227,7 @@ func mldsaVectors() (jsontext.Value, map[string]string, error) {
 		return nil, nil, err
 	}
 	flip := func(b B64, i int) B64 { b = bytes.Clone(b); b[i] ^= 1; return b }
-	// Both halves sign the bare [Coz.Cad], without the label, so neither may verify.
+	// Both halves sign the bare `cad`, without the label, so neither may verify.
 	pq, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), prv[:mldsaPrvSize])
 	if err != nil {
 		return nil, nil, err
