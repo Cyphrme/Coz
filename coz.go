@@ -42,7 +42,7 @@ import (
 //	  See: https://github.com/golang/go/issues/11939.
 //	Can: "Canon" Pay's fields in order of appearance.
 //	Cad: "Canonical Digest" Pay's compactified form digest.
-//	Sig: Signature over "cad".
+//	Sig: Signature over `cad`.
 //	Czd: "Coz digest" with canon ["cad","sig"].
 //	Parsed: The standard Coz pay fields ["alg","now","tmb","typ"] parsed
 //	  from Pay.  Parsed is populated by Meta() and is JSON ignored.
@@ -84,7 +84,7 @@ func (cz *Coz) Meta() (err error) {
 
 // MetaWithAlg is for contextual cozies that may be lacking [Pay.Alg] in [Coz.Pay], but
 // [Pay.Alg] in otherwise known.  MetaWithAlg recalculates [Coz.Can], [Coz.Cad], and [Coz.Czd] and sets
-// Coz.Parsed ("alg","now","tmb","typ") from Pay.  Does not calculate [Coz.Czd]
+// Coz.Parsed (`alg`, `now`, `tmb`, `typ`) from Pay.  Does not calculate [Coz.Czd]
 // if Coz.Sig is empty.
 //
 // MetaWithAlg does not fill custom fields in Parsed.Struct, because Meta only
@@ -92,8 +92,8 @@ func (cz *Coz) Meta() (err error) {
 //
 // Errors on
 // 1. Invalid JSON.
-// 2. No alg is given. (both "coz.pay.alg" and alg are empty).
-// 3. Mismatched Pay.Alg and parameter alg if both are set.
+// 2. No `alg` is given. (both `coz.pay.alg` and `alg` are empty).
+// 3. Mismatched Pay.Alg and parameter `alg` if both are set.
 //
 // MetaWithAlg does no cryptographic verification.
 func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
@@ -495,7 +495,7 @@ func MarshalPretty(i any) ([]byte, error) {
 	return json.Marshal(i, marshalOptions, jsontext.WithIndent("    "))
 }
 
-// Hash hashes msg and returns the digest. Returns nil on error. Errors on
+// Hash hashes `msg` and returns the digest. Returns nil on error. Errors on
 // invalid HshAlg or if the resulting digest is empty (as a sanity check).
 //
 // For algorithms that support arbitrary sized digests, Hash only returns a
@@ -516,11 +516,11 @@ func Hash(h HshAlg, msg []byte) (digest B64, err error) {
 	return digest, nil
 }
 
-// ParseDigest parses a digest serialized as bare b64ut or as "<alg>:<b64ut>".
-// An optional "coz:" prefix is accepted, as in "coz:ES256:<b64ut>".
+// ParseDigest parses a digest serialized as bare b64ut or as `<alg>:<b64ut>`.
+// An optional `coz:` prefix is accepted, as in `coz:ES256:<b64ut>`.
 //
-// A bare digest returns an empty alg. Inside [Coz.Pay], the caller uses "pay.alg" for
-// that value. The returned alg is the label itself: "ES256" is not rewritten
+// A bare digest returns an empty `alg`. Inside [Coz.Pay], the caller uses `pay.alg` for
+// that value. The returned `alg` is the label itself: "ES256" is not rewritten
 // to "SHA-256". Use [Alg.Hash] for the hash that label implies.
 func ParseDigest(s string) (alg Alg, digest B64, err error) {
 	if s == "" {
@@ -664,7 +664,7 @@ func ptrErr(me *json.SemanticError, err error) error {
 }
 
 // stringOnly makes a string member error on null or a non-string, which json/v2
-// otherwise reads as an unchanged value, so "key.tag" and "can" elements
+// otherwise reads as an unchanged value, so `key.tag` and `can` elements
 // are typed.
 var stringOnly = json.WithUnmarshalers(stringFunc)
 

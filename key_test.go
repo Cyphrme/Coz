@@ -360,7 +360,7 @@ func ExampleNewSigningKey() {
 	// MLDSA65-Ed25519, true
 }
 
-// ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing alg.
+// ExampleNewSigningKey_bad demonstrates that NewSigningKey rejects a non-signing `alg`.
 func ExampleNewSigningKey_bad() {
 	fmt.Println(NewSigningKey(SigAlg(SHA256))) // Invalid signing alg, fails.
 

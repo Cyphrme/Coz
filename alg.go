@@ -68,7 +68,7 @@ type (
 	Use string // The only valid values are "sig", "enc", and "hsh".
 	Crv string // Curve type.  Used for EC curves.
 
-	// SEAlg is the Signing or Encryption alg. Super type of SigAlg and EncAlg and
+	// SEAlg is the Signing or Encryption `alg`. Super type of SigAlg and EncAlg and
 	// is itself not a specific algorithm and is not included in Alg.  It is
 	// useful for algorithms that need [Key.Pub] and/or [Key.Prv] and related functions.
 	SEAlg Alg
@@ -133,14 +133,14 @@ var HshAlgs = []HshAlg{
 	UnknownHshAlg,
 }
 
-// Parse returns the Alg named s, or UnknownAlg if s is not a known alg.
+// Parse returns the Alg named s, or UnknownAlg if s is not a known `alg`.
 func Parse(s string) Alg {
 	a := new(Alg)
 	a.Parse(s)
 	return *a
 }
 
-// Parse parses the name s into Alg, or UnknownAlg if s is not a known alg.
+// Parse parses the name s into Alg, or UnknownAlg if s is not a known `alg`.
 func (a *Alg) Parse(s string) {
 	s = strings.Trim(s, `"`)
 	if alg, ok := Algs[s]; ok {
@@ -188,9 +188,9 @@ func (a Alg) SigAlg() SigAlg {
 	return SigAlg(a)
 }
 
-// Params reports all relevant parameters for an alg. If a parameter is not
-// applicable for a particular alg, its value is be populated with the Go
-// zero value, e.g. for the hash alg "SHA-256" Curve's value is 0 and omitted
+// Params reports all relevant parameters for an `alg`. If a parameter is not
+// applicable for a particular `alg`, its value is populated with the Go
+// zero value, e.g. for the hash `alg` "SHA-256" Curve's value is 0 and omitted
 // from JSON marshaling.
 type Params struct {
 	Name        string
@@ -256,7 +256,7 @@ const (
 	SEAlgUnknown SEAlg = "UnknownSEAlg"
 )
 
-// SigAlg returns SEAlg as type SigAlg, or UnknownSigAlg if SEAlg is not a signature alg.
+// SigAlg returns SEAlg as type SigAlg, or UnknownSigAlg if SEAlg is not a signature `alg`.
 func (se SEAlg) SigAlg() SigAlg {
 	if _, ok := lookupAlgEntry(SigAlg(se)); ok {
 		return SigAlg(se)

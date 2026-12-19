@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 )
 
-// SigAlgImpl implements a signing algorithm. Coz checks prv, pub, and sig lengths
+// SigAlgImpl implements a signing algorithm. Coz checks `prv`, `pub`, and `sig` lengths
 // against Params before calling its methods.
 type SigAlgImpl interface {
 	Params() Params

@@ -17,14 +17,14 @@ var KeyCanon = []string{"alg", "pub"}
 //
 // Standard Coz key Fields
 //
-//	"alg" - Specific key algorithm. E.g. "ES256" or "Ed25519".
-//	"prv" - Private component. E.g. "bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA".
-//	"now" - Unix time of when the key was created. E.g. 1626069600.
-//	"tag" - Human readable, non-programmatic label. E.g. "My Coz key".
-//	"rvk" - Unix time of key revocation. See docs on "rvk". E.g. 1626069601.
-//	"tmb" - Key thumbprint. E.g. "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg".
-//	"typ" - Application label for key. E.g. "coz/key".
-//	"pub" - Public component. E.g. "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g".
+//	`alg` - Specific key algorithm. E.g. "ES256" or "Ed25519".
+//	`prv` - Private component. E.g. "bNstg4_H3m3SlROufwRSEgibLrBuRq9114OvdapcpVA".
+//	`now` - Unix time of when the key was created. E.g. 1626069600.
+//	`tag` - Human readable, non-programmatic label. E.g. "My Coz key".
+//	`rvk` - Unix time of key revocation. See docs on `rvk`. E.g. 1626069601.
+//	`tmb` - Key thumbprint. E.g. "U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg".
+//	`typ` - Application label for key. E.g. "coz/key".
+//	`pub` - Public component. E.g. "2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g".
 type Key struct {
 	Alg SEAlg     `json:"alg,omitempty"`
 	Prv B64       `json:"prv,omitempty"`
@@ -128,7 +128,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 // [Coz.Cad], as the message, not a prehash.
 //
 // Sign() and Verify() do not check if the Coz is correct, such as checking
-// "pay.alg" and "pay.tmb" matches with Key.  Use SignPay, SignCoz, SignPayJSON,
+// `pay.alg` and `pay.tmb` matches with Key.  Use SignPay, SignCoz, SignPayJSON,
 // and/or VerifyCoz if needing Coz validation.
 func (c *Key) Sign(digest B64) (sig B64, err error) {
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
@@ -148,14 +148,14 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 }
 
 // SignPay signs coz.Pay and returns a new Coz with coz.Sig populated. If set,
-// SignPay checks that "pay.alg" and "key.alg" match and that "pay.tmb" is
+// SignPay checks that `pay.alg` and `key.alg` match and that `pay.tmb` is
 // correct according to key.
 //
 // If [Pay.Now] is non-zero, SignPay updates it to the current Unix timestamp
 // before signing. This is the recommended behavior for most use cases. To sign
 // without modifying [Pay.Now], use SignPayRaw.
 //
-// SignPay works with contextual cozies that lack "pay.alg" and/or "pay.tmb" and
+// SignPay works with contextual cozies that lack `pay.alg` and/or `pay.tmb` and
 // uses key as a source of truth.
 func (c *Key) SignPay(p *Pay) (coz *Coz, err error) {
 	if p == nil {
@@ -178,7 +178,7 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 	return c.signPayJSON(p, nil)
 }
 
-// SignPayJSON signs a json "coz.pay". If the JSON contains a non-zero [Pay.Now]
+// SignPayJSON signs a json `coz.pay`. If the JSON contains a non-zero [Pay.Now]
 // field, it is updated to the current Unix timestamp before signing. See
 // documentation on SignPay.
 func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
@@ -202,7 +202,7 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 // SignPayJSON. Parameter p must be given and b is optional.  If b is nil, b is
 // generated from p. If b is not nil b is compacted.
 func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
-	// A revoked key must not sign, as in CozJS. Revoke clears "key.rvk" while it
+	// A revoked key must not sign, as in CozJS. Revoke clears `key.rvk` while it
 	// signs, so revoking still works.
 	if c.IsRevoked() {
 		return nil, errorf(ErrRevoked, "Coz: key is revoked")
@@ -241,8 +241,8 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	return coz, nil
 }
 
-// SignCoz signs "coz.pay" and sets "coz.sig". Since SignPayJSON may modify
-// "pay.now" if present, SignCoz also updates [Coz.Pay] to match the signed
+// SignCoz signs `coz.pay` and sets `coz.sig`. Since SignPayJSON may modify
+// `pay.now` if present, SignCoz also updates [Coz.Pay] to match the signed
 // payload. See documentation on SignPay.
 func (c *Key) SignCoz(cz *Coz) (err error) {
 	coz, err := c.SignPayJSON(cz.Pay)
@@ -254,7 +254,7 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 	return nil
 }
 
-// Verify uses a Coz key to verify sig over digest. Alg takes digest,
+// Verify uses a Coz key to verify `sig` over digest. Alg takes digest,
 // typically [Coz.Cad], as the message, not a prehash.
 //
 // The signature must be exactly Alg.SigSize() bytes. For example, ECDSA
@@ -282,12 +282,12 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 // VerifyCoz cryptographically verifies [Coz.Pay] with given [Coz.Sig].
 //
 // If set, VerifyCoz checks that:
-//   - "pay.alg" and "key.alg" match,
-//   - "pay.tmb" and "key.tmb" are the thumbprint of "key.pub",
+//   - `pay.alg` and `key.alg` match,
+//   - `pay.tmb` and `key.tmb` are the thumbprint of `key.pub`,
 //   - [Coz.Cad] is the digest of [Coz.Pay],
 //   - [Coz.Czd] is the digest of [Coz.Cad] and [Coz.Sig].
 //
-// VerifyCoz works with contextual cozies that lack "pay.alg" and/or "pay.tmb" and
+// VerifyCoz works with contextual cozies that lack `pay.alg` and/or `pay.tmb` and
 // uses key as a source of truth.  Always returns false on error.
 func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	p := new(Pay)

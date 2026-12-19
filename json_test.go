@@ -190,7 +190,7 @@ func TestJSONStrict(t *testing.T) {
 }
 
 // TestJSONCaseSensitive tests that field names are case-sensitive, so that a
-// name like "ALG" or "Alg" cannot be parsed as "alg".
+// name like "ALG" or "Alg" cannot be parsed as `alg`.
 func TestJSONCaseSensitive(t *testing.T) {
 	for in, alg := range map[string]SEAlg{
 		`{"alg":"ES256","ALG":"ES384"}`: SEAlg(ES256),
