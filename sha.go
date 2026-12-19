@@ -114,8 +114,10 @@ var sha3512 = coreHshAlg{
 	newHash: sha3.New512,
 }
 
-// shake128 is the SHAKE128 implementation.
-// SHAKE does not satisfy Go's [hash.Hash] and uses [sha3.ShakeHash].
+// shake128 is the SHAKE128 implementation. SHAKE does not satisfy Go's
+// [hash.Hash] and uses [sha3.ShakeHash]. Although SHAKE permits arbitrary
+// output sizes, Coz fixes SHAKE128 at 32 bytes (128 bits of pre-collision
+// resistance, capacity 256).
 var shake128 = shakeHshAlg{
 	params: Params{
 		Name: string(SHAKE128), Genus: SHA3, Family: SHA, Hash: SHAKE128,
@@ -124,7 +126,8 @@ var shake128 = shakeHshAlg{
 	shake: sha3.ShakeSum128,
 }
 
-// shake256 is the SHAKE256 implementation.
+// shake256 is the SHAKE256 implementation. Coz fixes SHAKE256 at 64 bytes (256
+// bits of pre-collision resistance, capacity 512).
 var shake256 = shakeHshAlg{
 	params: Params{
 		Name: string(SHAKE256), Genus: SHA3, Family: SHA, Hash: SHAKE256,

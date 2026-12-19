@@ -376,10 +376,7 @@ func ParseHashAlg(s string) HshAlg {
 	return h
 }
 
-// Size returns the digest size in bytes of HshAlg. SHAKE128 and SHAKE256 return
-// the static sizes 32 and 64, which [Hash] produces, although SHAKE permits any
-// output size. SHAKE128 and SHAKE256 have 128 and 256 bits of pre-collision
-// resistance, with capacities of 256 and 512.
+// Size returns the digest size in bytes of HshAlg.
 func (h HshAlg) Size() int {
 	if e, ok := lookupHshAlgEntry(h); ok {
 		return e.params.HashSize
