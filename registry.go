@@ -2,16 +2,11 @@ package coz
 
 import (
 	"crypto/elliptic"
-	"crypto/sha256"
-	"crypto/sha512"
 	"fmt"
-	"hash"
 	"maps"
 	"math"
 	"sync"
 	"sync/atomic"
-
-	"golang.org/x/crypto/sha3"
 )
 
 // SigAlgImpl implements a signing algorithm. Coz checks prv, pub, and sig lengths
@@ -64,77 +59,16 @@ type hshAlgEntry struct {
 // core signing algorithms in canonical SigAlgs order. Hash algs must be
 // registered first because RegisterSigAlg checks that Params.Hash is known.
 func init() {
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA224), Genus: SHA2, Family: SHA, Hash: SHA224,
-			HashSize: 28,
-		},
-		newHash: sha256.New224, // There is no 224 package. 224 is in the 256 package.
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA256), Genus: SHA2, Family: SHA, Hash: SHA256,
-			HashSize: 32,
-		},
-		newHash: sha256.New,
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA384), Genus: SHA2, Family: SHA, Hash: SHA384,
-			HashSize: 48,
-		},
-		newHash: sha512.New384, // There is no 384 package. 384 is in the 512 package.
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA512), Genus: SHA2, Family: SHA, Hash: SHA512,
-			HashSize: 64,
-		},
-		newHash: sha512.New,
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA3224), Genus: SHA3, Family: SHA, Hash: SHA3224,
-			HashSize: 28,
-		},
-		newHash: sha3.New224,
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA3256), Genus: SHA3, Family: SHA, Hash: SHA3256,
-			HashSize: 32,
-		},
-		newHash: sha3.New256,
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA3384), Genus: SHA3, Family: SHA, Hash: SHA3384,
-			HashSize: 48,
-		},
-		newHash: sha3.New384,
-	})
-	RegisterHshAlg(coreHshAlg{
-		params: Params{
-			Name: string(SHA3512), Genus: SHA3, Family: SHA, Hash: SHA3512,
-			HashSize: 64,
-		},
-		newHash: sha3.New512,
-	})
-	// SHAKE does not satisfy Go's [hash.Hash] and uses [sha3.ShakeHash].
-	RegisterHshAlg(shakeHshAlg{
-		params: Params{
-			Name: string(SHAKE128), Genus: SHA3, Family: SHA, Hash: SHAKE128,
-			HashSize: 32,
-		},
-		shake: sha3.ShakeSum128,
-	})
-	RegisterHshAlg(shakeHshAlg{
-		params: Params{
-			Name: string(SHAKE256), Genus: SHA3, Family: SHA, Hash: SHAKE256,
-			HashSize: 64,
-		},
-		shake: sha3.ShakeSum256,
-	})
+	RegisterHshAlg(sha224)
+	RegisterHshAlg(sha256Alg)
+	RegisterHshAlg(sha384)
+	RegisterHshAlg(sha512Alg)
+	RegisterHshAlg(sha3224)
+	RegisterHshAlg(sha3256)
+	RegisterHshAlg(sha3384)
+	RegisterHshAlg(sha3512)
+	RegisterHshAlg(shake128)
+	RegisterHshAlg(shake256)
 
 	RegisterSigAlg(ecdsaAlg{
 		params: Params{
@@ -317,40 +251,6 @@ func b64Size(sizeInBytes int) int {
 type HshAlgImpl interface {
 	Params() Params
 	Hash(msg []byte) (digest B64, err error)
-}
-
-// coreHshAlg implements [HshAlgImpl] for a core hash alg that returns a Go
-// [hash.Hash].
-type coreHshAlg struct {
-	params  Params
-	newHash func() hash.Hash
-}
-
-// Params implements [HshAlgImpl].
-func (h coreHshAlg) Params() Params { return h.params }
-
-// Hash implements [HshAlgImpl].
-func (h coreHshAlg) Hash(msg []byte) (B64, error) {
-	d := h.newHash()
-	d.Write(msg)
-	return d.Sum(nil), nil
-}
-
-// shakeHshAlg implements [HshAlgImpl] for SHAKE, producing HashSize bytes.
-type shakeHshAlg struct {
-	params Params
-	shake  func(out, msg []byte)
-}
-
-// Params implements [HshAlgImpl].
-func (h shakeHshAlg) Params() Params { return h.params }
-
-// Hash implements [HshAlgImpl]. SHAKE permits any output size; Hash returns
-// the static size HashSize.
-func (h shakeHshAlg) Hash(msg []byte) (B64, error) {
-	digest := make([]byte, h.params.HashSize)
-	h.shake(digest, msg)
-	return digest, nil
 }
 
 // RegisterHshAlg registers the hash algorithm impl under impl.Params().Name.
