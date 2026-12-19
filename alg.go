@@ -154,7 +154,7 @@ func (a *Alg) Parse(s string) {
 	}
 }
 
-// Genus returns the genus of Alg.
+// Genus returns the genus of Alg, such as ECDSA, EdDSA, SHA-2, or SHA-3.
 func (a Alg) Genus() GenAlg {
 	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
 		return e.params.Genus
@@ -165,7 +165,7 @@ func (a Alg) Genus() GenAlg {
 	return UnknownGenAlg
 }
 
-// Family returns the family of Alg.
+// Family returns the family of Alg, such as EC, SHA, or BLAKE.
 func (a Alg) Family() FamAlg {
 	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
 		return e.params.Family
@@ -376,9 +376,7 @@ func ParseHashAlg(s string) HshAlg {
 	return h
 }
 
-// Size returns the digest size in bytes of HshAlg. SHAKE128 and SHAKE256 return
-// the static sizes 32 and 64, which [Hash] produces, although SHAKE permits any
-// output size.
+// Size returns the digest size in bytes of HshAlg.
 func (h HshAlg) Size() int {
 	if e, ok := lookupHshAlgEntry(h); ok {
 		return e.params.HashSize
