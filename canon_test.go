@@ -54,7 +54,7 @@ func ExampleCanonicalHash_invalidAlg() {
 // ExampleCanonicalHash_permutations demonstrates CanonicalHash for every hash `alg`.
 func ExampleCanonicalHash_permutations() {
 	canon := []string{"alg", "now", "msg", "tmb", "typ"}
-	algs := []string{"SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "SHAKE128", "SHAKE256"}
+	algs := []string{"SHA-224", "SHA-256", "SHA-384", "SHA-512", "SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512", "SHAKE128", "SHAKE256", "BLAKE3"}
 	for _, alg := range algs {
 		cad, err := CanonicalHash([]byte(GoldenPay), canon, ParseHashAlg(alg))
 		if err != nil {
@@ -74,6 +74,7 @@ func ExampleCanonicalHash_permutations() {
 	// QYVGov9WI70pNA2BOBnjjfvKCkd3zdEzPz2CT2DDK-SB-BHA1BQpnPg3SSaFJKCGhdyt7UEe5Z1FYIn4Y130SA
 	// YRDuoRUrYgU-yt1-FrJEz2yRCVfZtgRDxOUvubtC5ok
 	// E69mg44guTRhPqoO1AVXnzV0gQQTWZ9C_UZAY_wxyoWI93WI-OaVNd0mqTur1KfH5oBeTklnauBd0o4iBOhKHg
+	// US_UQAEn4j8eVM5CpIm0HXzS6gGvWWcDnFBNlICM8NA
 }
 
 // ExampleCanonical demonstrates Canonical with a nil canon and with a struct canon.

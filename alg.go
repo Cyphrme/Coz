@@ -52,6 +52,9 @@ type (
 	//      - SHA3-512
 	//      - SHAKE128
 	//      - SHAKE256
+	//  - BLAKE
+	//    - BLAKE3
+	//      - BLAKE3
 	//
 	// "SE" (singing, encryption) is the super type of signing and encryption and
 	// excludes hashing.
@@ -104,6 +107,7 @@ const (
 	SHA3512        HshAlg = "SHA3-512"
 	SHAKE128       HshAlg = "SHAKE128"
 	SHAKE256       HshAlg = "SHAKE256"
+	BLAKE3         HshAlg = "BLAKE3"
 )
 
 // Algs includes all algs, including unknown algs, SigAlg, EncAlg, HshAlg, and
@@ -237,6 +241,7 @@ const (
 	CompositeMLDSA GenAlg = "CompositeMLDSA" // A post-quantum ML-DSA and classical signature hybrid.
 	SHA2           GenAlg = "SHA2"
 	SHA3           GenAlg = "SHA3"
+	BLAKE3Gen      GenAlg = "BLAKE3"
 )
 
 // FamAlg "Family".
@@ -244,6 +249,7 @@ const (
 	UnknownFamAlg FamAlg = "UnknownFamAlg"
 	EC            FamAlg = "EC"
 	SHA           FamAlg = "SHA"
+	BLAKE         FamAlg = "BLAKE"
 	RSA           FamAlg = "RSA"
 	Composite     FamAlg = "Composite" // Algs that combine two or more component algs.
 )

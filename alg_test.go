@@ -1,6 +1,8 @@
 package coz
 
 import (
+	"bytes"
+	"encoding/hex"
 	"fmt"
 	"testing"
 )
@@ -58,6 +60,7 @@ func TestAlgParse(t *testing.T) {
 		{"SHA3-512", "SHA3-512"},
 		{"SHAKE128", "SHAKE128"},
 		{"SHAKE256", "SHAKE256"},
+		{"BLAKE3", "BLAKE3"},
 		{"UnknownAlg", "UnknownAlg"},
 		{"UnknownSigAlg", "UnknownSigAlg"},
 		{"UnknownEncAlg", "UnknownEncAlg"},
@@ -143,7 +146,7 @@ func ExampleAlg_Params() {
 	algs := []Alg{
 		Alg(ES224), Alg(ES256), Alg(ES384), Alg(ES512), Alg(ES256k), Alg(Ed25519), Alg(Ed25519ph),
 		Alg(Ed448), Alg(Ed448ph), Alg(BLS12381), Alg(MLDSA65Ed25519), Alg(SHA224), Alg(SHA256), Alg(SHA384), Alg(SHA512), Alg(SHA3224),
-		Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256),
+		Alg(SHA3256), Alg(SHA3384), Alg(SHA3512), Alg(SHAKE128), Alg(SHAKE256), Alg(BLAKE3),
 	}
 	fmt.Println(algs)
 
@@ -155,7 +158,7 @@ func ExampleAlg_Params() {
 	}
 
 	// Output:
-	// [ES224 ES256 ES384 ES512 ES256k Ed25519 Ed25519ph Ed448 Ed448ph BLS12-381 MLDSA65-Ed25519 SHA-224 SHA-256 SHA-384 SHA-512 SHA3-224 SHA3-256 SHA3-384 SHA3-512 SHAKE128 SHAKE256]
+	// [ES224 ES256 ES384 ES512 ES256k Ed25519 Ed25519ph Ed448 Ed448ph BLS12-381 MLDSA65-Ed25519 SHA-224 SHA-256 SHA-384 SHA-512 SHA3-224 SHA3-256 SHA3-384 SHA3-512 SHAKE128 SHAKE256 BLAKE3]
 	// {"Name":"ES224","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-224","HashSize":28,"HashSizeB64":38,"PubSize":56,"PubSizeB64":75,"PrvSize":28,"PrvSizeB64":38,"Curve":"P-224","SigSize":56,"SigSizeB64":75}
 	// {"Name":"ES256","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":64,"PubSizeB64":86,"PrvSize":32,"PrvSizeB64":43,"Curve":"P-256","SigSize":64,"SigSizeB64":86}
 	// {"Name":"ES384","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-384","HashSize":48,"HashSizeB64":64,"PubSize":96,"PubSizeB64":128,"PrvSize":48,"PrvSizeB64":64,"Curve":"P-384","SigSize":96,"SigSizeB64":128}
@@ -177,6 +180,7 @@ func ExampleAlg_Params() {
 	// {"Name":"SHA3-512","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-512","HashSize":64,"HashSizeB64":86}
 	// {"Name":"SHAKE128","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE128","HashSize":32,"HashSizeB64":43}
 	// {"Name":"SHAKE256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86}
+	// {"Name":"BLAKE3","Genus":"BLAKE3","Family":"BLAKE","Use":"hsh","Hash":"BLAKE3","HashSize":32,"HashSizeB64":43}
 }
 
 // TestParseTypedUnknown checks that SEAlg.Parse, HshAlg.Parse and ParseHashAlg
@@ -203,5 +207,42 @@ func TestParseTypedUnknown(t *testing.T) {
 	h.Parse("SHA-256")
 	if h != SHA256 || ParseHashAlg("SHA-256") != h {
 		t.Errorf("HshAlg.Parse(%q) = %q, want SHA-256", "SHA-256", h)
+	}
+}
+
+// TestBLAKE3 checks BLAKE3 against the official BLAKE3 test vectors and that
+// BLAKE3 is registered with its genus, family, and size.
+func TestBLAKE3(t *testing.T) {
+	for _, tt := range []struct {
+		n    int
+		want string
+	}{
+		{0, "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"},
+		{1024, "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7"},
+		{1025, "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444"},
+	} {
+		msg := make([]byte, tt.n)
+		for i := range msg {
+			msg[i] = byte(i % 251) // The official vectors repeat bytes 0 to 250.
+		}
+		got, err := Hash(BLAKE3, msg)
+		if err != nil || hex.EncodeToString(got) != tt.want {
+			t.Errorf("BLAKE3 of %d bytes = %x, %v, want %s", tt.n, got, err, tt.want)
+		}
+	}
+
+	var h HshAlg
+	h.Parse("BLAKE3")
+	p := Alg(BLAKE3).Params()
+	if h != BLAKE3 || ParseHashAlg("BLAKE3") != BLAKE3 || HshAlgs[len(HshAlgs)-1] != BLAKE3 ||
+		p.Genus != BLAKE3Gen || p.Family != BLAKE || p.Use != HshUse || BLAKE3.Size() != 32 {
+		t.Errorf("BLAKE3 Parse/Params = %q, %+v", h, p)
+	}
+	d, err := Hash(BLAKE3, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alg, dig, err := ParseDigest("BLAKE3:" + d.String()); err != nil || alg != Alg(BLAKE3) || !bytes.Equal(dig, d) {
+		t.Errorf("ParseDigest = %q, %s, %v", alg, dig, err)
 	}
 }

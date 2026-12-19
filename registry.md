@@ -32,6 +32,7 @@ This registry defines the normative parameters for each `alg` in Coz.
 | SHA3-512 | SHA3  | SHA    | hsh | 64       | 86          |
 | SHAKE128 | SHA3  | SHA    | hsh | 32       | 43          |
 | SHAKE256 | SHA3  | SHA    | hsh | 64       | 86          |
+| BLAKE3   | BLAKE3 | BLAKE  | hsh | 32       | 43          |
 
 ### Notes
 
@@ -40,6 +41,8 @@ This registry defines the normative parameters for each `alg` in Coz.
   brevity.
 - Variable length hashes, like SHAKE128/SHAKE256, have defined fixed defaults;
   both permit arbitrary output length.
+- BLAKE3 is an extendable-output function with a default output of 32 bytes.
+  Coz uses that default.
 - `BLS12-381` is BLS over the BLS12-381 pairing curve, with small signatures.
   `pub` is a compressed G2 point (96 bytes) and `sig` is a compressed G1 point
   (48 bytes), in the ZCash serialization. `prv` is the scalar d, 32 bytes
