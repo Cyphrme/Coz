@@ -47,10 +47,10 @@ func (c Key) String() string {
 	return string(b)
 }
 
-// NewKey generates a new Coz key. For a symmetric signing
-// `alg`, NewKey draws a random secret into [Key.Prv] and leaves [Key.Pub]
-// empty.
+// NewKey generates a new Coz key.
 func NewKey(alg SEAlg) (c *Key, err error) {
+	// Symmetric signing: draw a random secret into [Key.Prv] and leave
+	// [Key.Pub] empty.
 	if isSymmetric(alg) {
 		c = &Key{Alg: alg, Prv: make(B64, alg.PrvSize()), Now: Now()}
 		if _, err := rand.Read(c.Prv); err != nil {
@@ -119,13 +119,20 @@ func thumbprint(c *Key) (tmb B64, err error) {
 
 // symThumbprint returns the symmetric `tmb` of c: the HMAC, keyed with
 // `prv`, of the canonical JSON `{"alg":"<alg>"}`, using the partner hash
-// of [Key.Alg]. It errors if `prv` is the wrong length or `pub` is set.
+// of [Key.Alg]. It errors if `prv` is the wrong length, shorter than
+// [minSymPrvSize], or `pub` is set. Symmetric `prv` must be high entropy
+// (generated with a CSPRNG); symmetric `tmb` is not suitable for
+// low-entropy keys like passwords.
 func symThumbprint(c *Key, fn string) (tmb B64, err error) {
 	if len(c.Pub) != 0 {
 		return nil, errorf(ErrKey, "%s: symmetric key must not have pub", fn)
 	}
 	if len(c.Prv) != c.Alg.PrvSize() {
 		return nil, errorf(ErrKey, "%s: incorrect prv length for alg %q; expected %d, given %d", fn, c.Alg, c.Alg.PrvSize(), len(c.Prv))
+	}
+	// Defense in depth: registration already requires PrvSize >= minSymPrvSize.
+	if len(c.Prv) < minSymPrvSize {
+		return nil, errorf(ErrKey, "%s: symmetric prv must be at least %d bytes, given %d", fn, minSymPrvSize, len(c.Prv))
 	}
 	h := c.Alg.Hash()
 	if h.NewStreamHash() == nil {
@@ -136,6 +143,8 @@ func symThumbprint(c *Key, fn string) (tmb B64, err error) {
 		return nil, err
 	}
 	b = append(b, '}')
+	// crypto/hmac needs a hash.Hash constructor, for BlockSize,
+	// which NewStreamHash provides.
 	m := hmac.New(h.NewStreamHash, c.Prv)
 	m.Write(b)
 	return m.Sum(nil), nil
@@ -169,6 +178,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 // `pay.alg` and `pay.tmb` matches with Key.  Use SignPay, SignCoz, SignPayJSON,
 // and/or VerifyCoz if needing Coz validation.
 func (c *Key) Sign(digest B64) (sig B64, err error) {
+	// Symmetric signing algs sign with the secret `prv`.
 	if se, ok := lookupSymSigEntry(SigAlg(c.Alg)); ok {
 		if len(c.Pub) != 0 {
 			return nil, errorf(ErrKey, "Sign: symmetric key must not have pub")
@@ -310,8 +320,8 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 //
 // Like [Key.Sign], Verify does not check the coz. Use [Key.VerifyCoz] for that.
 func (c *Key) Verify(digest, sig B64) (valid bool) {
+	// Symmetric signing algs verify with the secret `prv` and reject `pub`.
 	if se, ok := lookupSymSigEntry(SigAlg(c.Alg)); ok {
-		// Symmetric verification uses the secret `prv`, and `pub` must be empty.
 		if len(c.Pub) != 0 || len(c.Prv) != se.params.PrvSize || len(sig) != se.params.SigSize {
 			return false
 		}

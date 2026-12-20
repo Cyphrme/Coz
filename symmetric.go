@@ -7,12 +7,14 @@ import (
 
 // SymSigAlgParams gives the parameters of a symmetric signing `alg`. Unlike
 // asymmetric signing algs, symmetric signing algs have no `pub`, so there is
-// no PubSize.
+// no PubSize. Symmetric `prv` must be high entropy (generated with a
+// CSPRNG); Coz's symmetric signing is not suitable for low-entropy keys like
+// passwords.
 type SymSigAlgParams struct {
 	Family  FamAlg
 	Genus   GenAlg
 	Hash    HshAlg // Hash that computes `cad` and the symmetric `tmb`.
-	PrvSize int    // Size of the secret `prv` in bytes.
+	PrvSize int    // Size of the secret `prv` in bytes, at least minSymPrvSize.
 	SigSize int    // Size of `sig` in bytes.
 }
 
@@ -32,14 +34,22 @@ type symSigEntry struct {
 
 var symSigSnapshot atomic.Pointer[map[SigAlg]symSigEntry]
 
+// minSymPrvSize is the smallest symmetric `prv` Coz accepts, 16 bytes
+// (128 bits). A length check cannot detect a low-entropy secret, so `prv`
+// must still be generated with a CSPRNG.
+const minSymPrvSize = 16
+
 // RegisterSymSigAlg registers the symmetric signing algorithm impl under alg.
 // Call it from init, like [RegisterSigAlg], because it mutates the exported
 // [Algs] and [SigAlgs] globals.
 //
 // RegisterSymSigAlg panics if impl is nil, if alg is empty, reserved, or
-// already registered, or if params has an unknown Hash whose
-// [HshAlg.NewStreamHash] is nil, a non-positive PrvSize or SigSize, or an
-// empty or unknown Genus or Family.
+// already registered, or if params has an unknown Hash, a Hash whose
+// [HshAlg.NewStreamHash] is nil, a PrvSize below [minSymPrvSize], a
+// non-positive SigSize, or an empty or unknown Genus or Family.
+//
+// Symmetric `prv` must be high entropy (generated with a CSPRNG); Coz's
+// symmetric signing is not suitable for low-entropy keys like passwords.
 func RegisterSymSigAlg(alg SigAlg, params SymSigAlgParams, impl SymSigAlgImpl) {
 	name := string(alg)
 	if impl == nil {
@@ -47,8 +57,11 @@ func RegisterSymSigAlg(alg SigAlg, params SymSigAlgParams, impl SymSigAlgImpl) {
 	}
 	checkSymName("RegisterSymSigAlg", name)
 	checkSymHash("RegisterSymSigAlg", name, params.Hash)
-	if params.PrvSize <= 0 || params.SigSize <= 0 {
-		panic(fmt.Sprintf("RegisterSymSigAlg: %q must have positive PrvSize and SigSize", name))
+	if params.PrvSize < minSymPrvSize {
+		panic(fmt.Sprintf("RegisterSymSigAlg: %q PrvSize must be at least %d bytes, given %d", name, minSymPrvSize, params.PrvSize))
+	}
+	if params.SigSize <= 0 {
+		panic(fmt.Sprintf("RegisterSymSigAlg: %q must have positive SigSize", name))
 	}
 	checkGenusFamily("RegisterSymSigAlg", name, params.Genus, params.Family)
 

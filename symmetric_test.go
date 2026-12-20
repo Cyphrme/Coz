@@ -136,4 +136,11 @@ func TestSymSign(t *testing.T) {
 	if _, err := k.SignPay(&Pay{}); !errors.Is(err, ErrRevoked) {
 		t.Errorf("revoked key signed: %v", err)
 	}
+
+	defer func() {
+		if recover() == nil {
+			t.Error("RegisterSymSigAlg accepted PrvSize 15")
+		}
+	}()
+	RegisterSymSigAlg("TEST-SHORT", SymSigAlgParams{Family: "TestFam", Genus: "TestHMAC", Hash: SHA256, PrvSize: 15, SigSize: 32}, testHMAC{})
 }
