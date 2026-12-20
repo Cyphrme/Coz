@@ -157,8 +157,8 @@ func (a *Alg) Parse(s string) {
 
 // Genus returns the genus of Alg, such as ECDSA, EdDSA, SHA-2, or SHA-3.
 func (a Alg) Genus() GenAlg {
-	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
-		return e.params.Genus
+	if p, ok := lookupSEParams(SEAlg(a)); ok {
+		return p.Genus
 	}
 	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
 		return e.params.Genus
@@ -168,8 +168,8 @@ func (a Alg) Genus() GenAlg {
 
 // Family returns the family of Alg, such as EC, SHA, or BLAKE.
 func (a Alg) Family() FamAlg {
-	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
-		return e.params.Family
+	if p, ok := lookupSEParams(SEAlg(a)); ok {
+		return p.Family
 	}
 	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
 		return e.params.Family
@@ -218,8 +218,8 @@ type Params struct {
 func (a Alg) Params() Params {
 	// Performance: registration caches the full Params, so one lookup returns
 	// it without rebuilding it from each getter.
-	if e, ok := lookupAlgEntry(SigAlg(a)); ok {
-		return e.params
+	if p, ok := lookupSEParams(SEAlg(a)); ok {
+		return p
 	}
 	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
 		return e.params
@@ -268,6 +268,9 @@ func (se SEAlg) SigAlg() SigAlg {
 	if _, ok := lookupAlgEntry(SigAlg(se)); ok {
 		return SigAlg(se)
 	}
+	if _, ok := lookupSymSigEntry(SigAlg(se)); ok {
+		return SigAlg(se)
+	}
 	return UnknownSigAlg
 }
 
@@ -296,8 +299,10 @@ func (se SEAlg) Family() FamAlg {
 
 // Hash returns the hash algorithm of SEAlg.
 func (se SEAlg) Hash() HshAlg {
-	// Only SigAlgs support .Hash() at the moment.
-	return se.SigAlg().Hash()
+	if p, ok := lookupSEParams(se); ok {
+		return p.Hash
+	}
+	return UnknownHshAlg
 }
 
 // SigSize returns the signature size in bytes for SEAlg.
@@ -307,16 +312,16 @@ func (se SEAlg) SigSize() int {
 
 // PubSize returns the byte size of [Key.Pub], or 0 on an invalid algorithm.
 func (se SEAlg) PubSize() int {
-	if e, ok := lookupAlgEntry(SigAlg(se)); ok {
-		return e.params.PubSize
+	if p, ok := lookupSEParams(se); ok {
+		return p.PubSize
 	}
 	return 0
 }
 
 // PrvSize returns the byte size of [Key.Prv], or 0 on an invalid algorithm.
 func (se SEAlg) PrvSize() int {
-	if e, ok := lookupAlgEntry(SigAlg(se)); ok {
-		return e.params.PrvSize
+	if p, ok := lookupSEParams(se); ok {
+		return p.PrvSize
 	}
 	return 0
 }
@@ -330,12 +335,18 @@ func (s SigAlg) FamAlg() FamAlg {
 	if e, ok := lookupAlgEntry(s); ok {
 		return e.params.Family
 	}
+	if e, ok := lookupSymSigEntry(s); ok {
+		return e.params.Family
+	}
 	return UnknownFamAlg
 }
 
 // Genus returns the genus of SigAlg.
 func (s SigAlg) Genus() GenAlg {
 	if e, ok := lookupAlgEntry(s); ok {
+		return e.params.Genus
+	}
+	if e, ok := lookupSymSigEntry(s); ok {
 		return e.params.Genus
 	}
 	return UnknownGenAlg
@@ -346,6 +357,9 @@ func (s SigAlg) Hash() HshAlg {
 	if e, ok := lookupAlgEntry(s); ok {
 		return e.params.Hash
 	}
+	if e, ok := lookupSymSigEntry(s); ok {
+		return e.params.Hash
+	}
 	return UnknownHshAlg
 }
 
@@ -353,6 +367,9 @@ func (s SigAlg) Hash() HshAlg {
 // algorithm.
 func (s SigAlg) SigSize() int {
 	if e, ok := lookupAlgEntry(s); ok {
+		return e.params.SigSize
+	}
+	if e, ok := lookupSymSigEntry(s); ok {
 		return e.params.SigSize
 	}
 	return 0
@@ -413,6 +430,9 @@ const (
 // Use returns the use of Alg.
 func (a Alg) Use() Use {
 	if _, ok := lookupAlgEntry(SigAlg(a)); ok {
+		return SigUse
+	}
+	if _, ok := lookupSymSigEntry(SigAlg(a)); ok {
 		return SigUse
 	}
 	if _, ok := lookupHshAlgEntry(HshAlg(a)); ok {

@@ -420,6 +420,30 @@ never use the character `:`.
 
 ---
 
+## Symmetric Signing
+A symmetric signing `alg`, such as HMAC, signs and verifies with `prv`. Its
+`sig` is verified with the same secret that signed it. Signing and verification
+otherwise follow Coz signing, including `cad`, `czd`, and revoke. Symmetric
+`prv` must be generated with a CSPRNG.
+
+## Symmetric Keys
+A symmetric key is a key for a symmetric signing `alg`, such as HMAC. The
+secret is `prv`, and `pub` is always empty. A symmetric key with `pub` set
+is invalid.
+
+### Symmetric `tmb`
+The thumbprint of a symmetric key is
+
+```
+tmb = HMAC(prv, {"alg":"<alg>"})
+```
+
+where HMAC uses the hashing algorithm of `alg`. Like the asymmetric `tmb`, it
+binds `tmb` to `alg`. `tmb` is optional in `pay`. Because `tmb` is derived from
+the secret, `prv` must be generated with a CSPRNG.
+
+---
+
 ## End of Coz Specification
 The above sections starting at [# Coz](#coz) constitute the Coz specification.
 The following sections contain additional guidance, examples, philosophy, and
