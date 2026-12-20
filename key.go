@@ -2,6 +2,8 @@ package coz
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -45,8 +47,17 @@ func (c Key) String() string {
 	return string(b)
 }
 
-// NewKey generates a new Coz key.
+// NewKey generates a new Coz key. For a symmetric signing
+// `alg`, NewKey draws a random secret into [Key.Prv] and leaves [Key.Pub]
+// empty.
 func NewKey(alg SEAlg) (c *Key, err error) {
+	if isSymmetric(alg) {
+		c = &Key{Alg: alg, Prv: make(B64, alg.PrvSize()), Now: Now()}
+		if _, err := rand.Read(c.Prv); err != nil {
+			return nil, err
+		}
+		return c, c.Thumbprint()
+	}
 	e, ok := lookupAlgEntry(SigAlg(alg))
 	if !ok {
 		return nil, errorf(ErrUnknownAlg, "NewKey: unsupported alg %q", alg)
@@ -76,6 +87,9 @@ func (c *Key) Thumbprint() (err error) {
 // Thumbprint returns [Key.Tmb], the digest of canon [Key.Alg] and [Key.Pub]. Pub must be set and
 // be a valid length. On error, [Key.Tmb] is nil.
 func Thumbprint(c *Key) (tmb B64, err error) {
+	if isSymmetric(c.Alg) {
+		return symThumbprint(c, "Thumbprint")
+	}
 	if len(c.Pub) != c.Alg.PubSize() {
 		return nil, errorf(ErrKey, "Thumbprint: incorrect pub length for alg %q; expected %d; given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
 	}
@@ -101,6 +115,30 @@ func thumbprint(c *Key) (tmb B64, err error) {
 	b = base64.RawURLEncoding.AppendEncode(b, c.Pub)
 	b = append(b, `"}`...)
 	return Hash(c.Alg.Hash(), b)
+}
+
+// symThumbprint returns the symmetric `tmb` of c: the HMAC, keyed with
+// `prv`, of the canonical JSON `{"alg":"<alg>"}`, using the partner hash
+// of [Key.Alg]. It errors if `prv` is the wrong length or `pub` is set.
+func symThumbprint(c *Key, fn string) (tmb B64, err error) {
+	if len(c.Pub) != 0 {
+		return nil, errorf(ErrKey, "%s: symmetric key must not have pub", fn)
+	}
+	if len(c.Prv) != c.Alg.PrvSize() {
+		return nil, errorf(ErrKey, "%s: incorrect prv length for alg %q; expected %d, given %d", fn, c.Alg, c.Alg.PrvSize(), len(c.Prv))
+	}
+	h := c.Alg.Hash()
+	if h.NewStreamHash() == nil {
+		return nil, errorf(ErrUnknownAlg, "%s: hash %q does not support streaming", fn, h)
+	}
+	b, err := jsontext.AppendQuote(append(make([]byte, 0, 10+len(c.Alg)), `{"alg":`...), string(c.Alg))
+	if err != nil {
+		return nil, err
+	}
+	b = append(b, '}')
+	m := hmac.New(h.NewStreamHash, c.Prv)
+	m.Write(b)
+	return m.Sum(nil), nil
 }
 
 // UnmarshalJSON unmarshals key, replacing any previously set fields. Errors
@@ -131,6 +169,15 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 // `pay.alg` and `pay.tmb` matches with Key.  Use SignPay, SignCoz, SignPayJSON,
 // and/or VerifyCoz if needing Coz validation.
 func (c *Key) Sign(digest B64) (sig B64, err error) {
+	if se, ok := lookupSymSigEntry(SigAlg(c.Alg)); ok {
+		if len(c.Pub) != 0 {
+			return nil, errorf(ErrKey, "Sign: symmetric key must not have pub")
+		}
+		if len(c.Prv) != se.params.PrvSize {
+			return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected %d, given %d", c.Alg, se.params.PrvSize, len(c.Prv))
+		}
+		return se.impl.Sign(c.Prv, digest)
+	}
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
 	if !ok {
 		if len(c.Prv) != 0 {
@@ -263,6 +310,13 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 //
 // Like [Key.Sign], Verify does not check the coz. Use [Key.VerifyCoz] for that.
 func (c *Key) Verify(digest, sig B64) (valid bool) {
+	if se, ok := lookupSymSigEntry(SigAlg(c.Alg)); ok {
+		// Symmetric verification uses the secret `prv`, and `pub` must be empty.
+		if len(c.Pub) != 0 || len(c.Prv) != se.params.PrvSize || len(sig) != se.params.SigSize {
+			return false
+		}
+		return se.impl.Verify(c.Prv, digest, sig)
+	}
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
 	if !ok {
 		return false
@@ -297,7 +351,8 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return false, errorf(ErrAlgMismatch, "VerifyCoz: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
-	// Compute `tmb` from `pub` so a hand-built key can't claim another key's `tmb`.
+	// Compute `tmb` from `pub`, or from `prv` for a symmetric key, so a
+	// hand-built key can't claim another key's `tmb`.
 	tmb, err := Thumbprint(c)
 	if err != nil {
 		return false, fmt.Errorf("VerifyCoz: %w", err)
@@ -373,6 +428,9 @@ func (c *Key) Consistent() (err error) {
 	if c.Alg == "" {
 		return errorf(ErrKey, "Consistent: alg must be set")
 	}
+	if isSymmetric(c.Alg) {
+		return c.symConsistent()
+	}
 	if len(c.Tmb) == 0 && len(c.Pub) == 0 && len(c.Prv) == 0 {
 		return errorf(ErrKey, "Consistent: at least one of [pub, tmb, prv] must be set")
 	}
@@ -417,6 +475,35 @@ func (c *Key) Consistent() (err error) {
 	return nil
 }
 
+// symConsistent checks a symmetric key: `pub` must be empty, `prv` must have
+// the `alg` size, and `tmb`, if set, must be the symmetric thumbprint. If
+// `prv` is set, symConsistent sets `tmb`. A key with only `tmb` can only be
+// checked for length, since the thumbprint depends on the secret.
+func (c *Key) symConsistent() error {
+	if len(c.Pub) != 0 {
+		return errorf(ErrKey, "Consistent: symmetric key must not have pub")
+	}
+	if len(c.Tmb) == 0 && len(c.Prv) == 0 {
+		return errorf(ErrKey, "Consistent: at least one of [tmb, prv] must be set")
+	}
+	if len(c.Prv) != 0 {
+		given := c.Tmb
+		tmb, err := symThumbprint(c, "Consistent")
+		if err != nil {
+			return err
+		}
+		if len(given) != 0 && !bytes.Equal(given, tmb) {
+			return errorf(ErrTmbMismatch, "Consistent: incorrect tmb; expected %q, given %q", tmb, given)
+		}
+		c.Tmb = tmb
+		return nil
+	}
+	if len(c.Tmb) != c.Alg.Hash().Size() {
+		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
+	}
+	return nil
+}
+
 // revokePubMax is the largest `pub` that Revoke puts in `pay`: ES512's 132 bytes,
 // the largest classical `pub`.
 const revokePubMax = 132
@@ -437,7 +524,8 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	// If needing `typ` populated, use Sign.
 	// Classical keys carry `pub` in `pay` so the revoke is self-contained; larger
 	// post-quantum keys go in the coz's `key` instead (see RevokeWithKey).
-	if len(c.Pub) <= revokePubMax {
+	// A symmetric key has no `pub`, so its revoke `pay` carries none.
+	if !isSymmetric(c.Alg) && len(c.Pub) <= revokePubMax {
 		r.Struct = struct {
 			Pub B64 `json:"pub"`
 		}{c.Pub}
@@ -464,6 +552,9 @@ func (c *Key) RevokeWithKey() (*Coz, error) {
 		return nil, err
 	}
 	cz.Key = &Key{Alg: c.Alg, Pub: c.Pub, Tmb: c.Tmb} // Never `prv`.
+	if isSymmetric(c.Alg) {
+		cz.Key.Pub = nil
+	}
 	return cz, nil
 }
 
