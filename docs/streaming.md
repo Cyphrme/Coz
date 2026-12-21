@@ -26,15 +26,12 @@ if _, err := io.Copy(h, r); err != nil {
 	panic(err)
 }
 
-// `dig` is not a field of `Pay`, so carry it in `Pay.Struct`.
-type payDig struct {
-	Dig B64 `json:"dig,omitempty"`
-}
+// Put the digest in `pay.dig`.
 pay := Pay{
-	Alg:    key.Alg,
-	Tmb:    key.Tmb,
-	Typ:    "cyphr.me/file/create",
-	Struct: &payDig{Dig: h.Sum(nil)},
+	Alg: key.Alg,
+	Tmb: key.Tmb,
+	Typ: "cyphr.me/file/create",
+	Dig: h.Sum(nil),
 }
 cz, err := key.SignPay(&pay)
 ```
@@ -50,7 +47,7 @@ the received content through a new hasher and compare the digests.
 ```go
 ok, err := key.VerifyCoz(cz)
 
-var p payDig
+var p Pay
 if err := json.Unmarshal(cz.Pay, &p); err != nil {
 	panic(err)
 }

@@ -172,15 +172,12 @@ func ExampleHshAlg_NewStreamHash() {
 		panic(err)
 	}
 
-	// `dig` is not a field of [Pay], so carry it in [Pay.Struct].
-	type payDig struct {
-		Dig B64 `json:"dig,omitempty"`
-	}
+	// Put the digest in [Pay.Dig].
 	pay := Pay{
-		Alg:    GoldenKey.Alg,
-		Tmb:    GoldenKey.Tmb,
-		Typ:    "cyphr.me/file/create",
-		Struct: &payDig{Dig: h.Sum(nil)},
+		Alg: GoldenKey.Alg,
+		Tmb: GoldenKey.Tmb,
+		Typ: "cyphr.me/file/create",
+		Dig: h.Sum(nil),
 	}
 	cz, err := GoldenKey.SignPay(&pay)
 	if err != nil {
@@ -193,7 +190,7 @@ func ExampleHshAlg_NewStreamHash() {
 	if err != nil {
 		panic(err)
 	}
-	var p payDig
+	var p Pay
 	if err := json.Unmarshal(cz.Pay, &p); err != nil {
 		panic(err)
 	}
