@@ -495,14 +495,14 @@ Repository structure:
   algorithms (Not a code repository).
 - [CozGoX][CozGoX] Go implementation of extended features.
 - [CozJSX][CozJSX] Javascript implementation of extended.
-- [CozCLI][CozCLI]
-- [Boz]
+- [CozCLI][CozCLI] Coz CLI tool
+- [Boz][Boz] Binary envelope for Coz
 - etc...
 
 ## Boz
-[Boz][Boz] is Coz's binary envelope. Boz keeps the
-exact same `pay`, `cad`, `sig`, `czd`, and `tmb` values as Coz while dropping
-base64url overhead on binary fields. 
+[Boz][Boz] is Coz's binary envelope. Boz keeps the exact same `pay`, `cad`,
+`sig`, `czd`, and `tmb` values as Coz while dropping base64url overhead on
+binary fields. 
 
 Coz's thesis still holds: well-built human-readable Coz is close to binary
 efficiency for small classical messages. Boz earns its place mostly with large
