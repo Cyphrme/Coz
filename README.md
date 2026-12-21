@@ -35,15 +35,19 @@ See also [the Coz philosophy](#the-coz-philosophy-of-abstraction)
 
 ### Coz Fields
 Coz defines standard fields for the objects `pay`, `key`, and `coz`.
-Applications may include additional fields as desired. While all fields are
-optional, omitting standard fields may limit compatibility. Binary values are
-encoded as [RFC 4648 base 64 URI canonical with padding truncated][RFC4648]
-(b64ut). JSON components are serialized into UTF-8 for signing, verification,
-and hashing. All JSON fields must be unique, and unmarshalling JSON with
-duplicate fields must result in an error. All timestamp values should be UTC
-Unix time. Standard fields are typed and wrong types error. `alg` and every
-entropic value (`sig`, `cad`, `czd`, `tmb`, `dig`, `pub`, `prv`) must not be
-empty, and any other field may be.
+Applications may include additional fields as desired.
+
+JSON components are serialized into UTF-8 for signing, verification, and
+hashing. All Coz objects must be valid UTF-8 JSON with unique fields. Binary
+values are encoded as [RFC 4648 base 64 URI canonical with padding
+truncated][RFC4648] (b64ut). Unmarshaling invalid UTF-8, JSON, or b64ut must
+error. Standard fields are typed and wrong types error. All standard field
+timestamp values are UTC Unix time.
+
+While all fields are optional, omitting standard fields may limit compatibility.
+If the JSON label is present, `alg` and every entropic value (`sig`, `cad`,
+`czd`, `tmb`, `dig`, `pub`, `prv`) must not be empty, i.e. "". The hash
+algorithm for `tmb`, `cad`, `czd`, and `dig` must align with the key's `alg`.
 
 #### Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.png)
@@ -91,8 +95,8 @@ empty, and any other field may be.
 </details>
 
 ## Pay
-`pay` contains the fields `alg`, `now`, `tmb`, and `typ` and optionally any
-additional application fields.
+`pay` contains the fields `alg`, `now`, `tmb`, `typ`, `msg`, and `dig` and
+optionally any additional application fields.
 
 ### `pay` Standard Fields
 - `alg` - Specific cryptographic algorithm. E.g. `"ES256"`
@@ -103,10 +107,9 @@ additional application fields.
   specification."`
 - `dig` - Digest of external content. E.g. `"LSgWE4v..."`
 
-`typ`'s value may be used by applications as desired. The value is recommended
-to denote API information such as versioning, expected fields, and/or other
-application defined programmatic functions. In the first example,
-`"typ":"cyphr.me/msg/create"` denotes a `pay` with the fields
+`typ`'s value is recommended to denote API information such as versioning,
+expected fields, and/or other application defined programmatic functions. In the
+first example, `"typ":"cyphr.me/msg/create"` denotes a `pay` with the fields
 `["msg","alg","now","tmb","typ"]` as defined by an application.
 
 ## Coz Key
@@ -140,11 +143,11 @@ application defined programmatic functions. In the first example,
 - `prv` - Private component. E.g. `"bNstg4..."`
 - `pub` - Public component. E.g. `"2nTOaF..."`
 - `tmb` - Thumbprint. E.g. `"U5XUZ..."`
+- `tag` - Non-programmatic label. E.g. `"My Cyphr.me Key"`
 - `typ` - Application defined programmatic type. E.g. `"cyphr.me/key"`
 - `rvk` - Key revocation Unix time. E.g. `1623132000`
 
-The private component `prv` is not included in `tmb` generation. Also note that
-`tag` must not be used programmatically while `typ` may be used
+Note that `tag` must not be used programmatically while `typ` may be used
 programmatically.
 
 ## Coz object
@@ -173,25 +176,21 @@ The JSON name `coz` may be used to wrap a coz.
 - `pay` "Payload" Signed payload. E.g. `"pay":{"msg":...,"alg":...}`
 - `sig` "Signature" Signature over `cad`. E.g. `"sig":"6PGc7F..."`
 
-`sig` is the signature over the raw bytes of `cad` (the b64ut-decoded digest).
-`alg` takes `cad` as the message. `czd`'s hashing algorithm must align with
-`alg` in `pay`. `czd` refers to a particular signed message just as `cad` refers
-to a particular payload. `cad` and `czd` are calculated from brace to brace,
-including the braces. `cad` and `czd` are recalculatable and are recommended to
-be omitted from cozies, although they may be useful for reference.
+`sig` is the signature over the raw bytes of `cad` (the b64ut-decoded digest)
+and has a size per `alg` (see the [registry](registry.md)). As an added
+technical constraint, because `sig` and `czd` are used as identifiers, `sig`
+must be non-malleable. Malleable schemes like ECDSA must perform signature
+canonicalization that constrains signatures to a non-malleable form.
 
-As an added technical constraint, because `sig` and `czd` are used as
-identifiers, `sig` must be non-malleable. Malleable schemes like ECDSA must
-perform signature canonicalization that constrains signatures to a non-malleable
-form. `sig` has a fixed size per `alg` (see the [registry](registry.md));
-other lengths are invalid, since a variable-length `sig` would be malleable.
+`czd` refers to a particular signed message just as `cad` refers to a particular
+payload. `cad` and `czd` are calculated from brace to brace, including the
+braces.
 
 ### Verbose `coz`
-Including unnecessary labels is not recommended. For example, the JSON object
-`{"pay":{...},"sig":...}` doesn't need the label `coz` if implicitly known by
-applications. The following may generally be omitted: `key` may be looked up
-by applications by using `tmb`, the fields `can`, `cad`, and `czd` are
-recalculatable, and the label `coz` may be inferred.
+Labels that may be known through implicit context or recalculation are generally
+recommended to be omitted. The label `coz` may be implicitly known for a given
+API endpoint, `key` may be looked up by `tmb`, and the fields `can`, `cad`, and
+`czd` are recalculatable.
 
 A tautologic coz:
 
@@ -260,10 +259,11 @@ A **canonical digest** is generated by hashing the UTF-8 serialized canonical
 form using the hashing algorithm specified by `alg`. For example, `"ES256"`'s
 hashing algorithm is `"SHA-256"`.
 
-The key thumbprint, `tmb`, is the canonical digest of `key` using the canon
-`["alg","pub"]` and hashing algorithm specified by `key.alg`. For example, a key
-`alg` of `ES256` corresponds to the hashing algorithm `SHA-256`. The canonical
-form of the example key is:
+For asymmetric keys, the thumbprint, `tmb`, is the canonical digest of `key`
+using the canon `["alg","pub"]` and hashing algorithm specified by `key.alg`.
+The private component `prv` is not included in `tmb` generation. For example, a
+key `alg` of `ES256` corresponds to the hashing algorithm `SHA-256`. The
+canonical form of the example key is:
 
 ```JSON
 {"alg":"ES256","pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g"}
@@ -329,19 +329,14 @@ When Coz digest values (such as `tmb`, `dig`, `cad`, or `czd`) are stored
 outside of a coz and `alg` is not otherwise available, implementations should
 use the following self-describing, non-JSON format in order to preserve the
 cryptographic binding: the name of the algorithm, followed by the delimiter `:`,
-followed by the b64ut value.
+followed by the b64ut value. Optionally, for additional disambiguation, the
+prefix `coz:` may be prepended to the serialized form:
 
 Examples:
 
 ```text
 ES256:U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
 SHA-256:oDBDAg4xplHQby6iQ2lZMS1Jz4Op0bNoD5LK3KxEUZo
-```
-
-Optionally, for additional disambiguation, the prefix `coz:` may be prepended to
-the serialized form:
-
-```text
 coz:ES256:U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
 ```
 
@@ -896,7 +891,7 @@ Applications must verify each signature independently and enforce thresholds
 
 3. **Compact map of signatures**: If all keys use the same `alg` and `now` is
    implicit/shared, and `tmb` is implicit or known out-of-band, use a single
-   `cad` (canonical digest) with a map of thumbprints to signatures.   This is
+   `cad` (canonical digest) with a map of thumbprints to signatures.  This is
    the most compact option and ideal for bandwidth-constrained apps, but
    requires app-level logic to verify all `sig`s against `cad`.
 
