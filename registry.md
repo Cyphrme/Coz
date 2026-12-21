@@ -67,8 +67,8 @@ Coz.
 ### ECDSA
 - `cad` is the message, so `sig` is over H(`cad`), where H is the alg's hash.
   Standard ECDSA APIs, such as WebCrypto, verify with `cad` as the message.
-- Reject signatures where \(S > n/2\) (low-S required).
-- Reject \(R = 0\), \(S = 0\), or values \(\ge n\).
+- Reject signatures where $S > n/2$ (low-S required).
+- Reject $R = 0$, $S = 0$, or values $\ge n$.
 - Reject public keys that are not on the curve (this includes (0, 0)).
 
 ### BLS
@@ -82,9 +82,9 @@ Coz.
   are not compatible with Ethereum's.
 - Signing is deterministic and a valid `sig` is unique, so there is no
   malleability rule like ECDSA's low-S.
-- Reject `prv` that is 0 or \(\ge r\), where \(r\) is the group order.
+- Reject `prv` that is 0 or $\ge r$, where $r$ is the group order.
 - Reject `pub` or `sig` that is the point at infinity, is uncompressed, has a
-  coordinate \(\ge p\), is not on the curve, or is not in the order \(r\)
+  coordinate $\ge p$, is not on the curve, or is not in the order $r$
   subgroup. The subgroup check on `sig` is required, since skipping it makes
   signatures malleable.
 - Aggregate signatures are not defined by Coz.
@@ -92,8 +92,8 @@ Coz.
 ### EdDSA
 - For `Ed25519` and `Ed25519ph`, verify per
   [ZIP-215](https://zips.z.cash/zip-0215): use
-  \([8]R = [8]([s]B - [k]A)\). For `Ed448` and `Ed448ph`, use
-  \([4]R = [4]([s]B - [k]A)\).
+  $[8]R = [8]([s]B - [k]A)$. For `Ed448` and `Ed448ph`, use
+  $[4]R = [4]([s]B - [k]A)$.
 - Coz deliberately verifies `Ed25519` and `Ed25519ph` per ZIP-215, not RFC 8032,
   which rejects non-canonical encodings and leaves the equation open. So
   conforming verifiers, or single versus batch verification, can disagree.
@@ -104,9 +104,9 @@ Coz.
 - `Ed448` is pure RFC 8032 Ed448 with an empty context; `cad` is the message.
 - `Ed448ph` is RFC 8032 Ed448ph with an empty context; `cad` is the message.
   It is verified like `Ed448`.
-- `Ed25519`, `Ed25519ph`, `Ed448`, and `Ed448ph` reject \(S \ge L\) and accept
-  \(S = 0\).
-- For all four: accept low-order points for both \(A\) and \(R\).
+- `Ed25519`, `Ed25519ph`, `Ed448`, and `Ed448ph` reject $S \ge L$ and accept
+  $S = 0$.
+- For all four: accept low-order points for both $A$ and $R$.
 - For `Ed25519` and `Ed25519ph`: accept non-canonical point encodings.
   `Ed448` and `Ed448ph` reject them.
 
