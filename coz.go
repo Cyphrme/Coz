@@ -236,8 +236,8 @@ func (p Pay) String() string {
 // MarshalJSON promotes the embedded field "Struct" to top level JSON.
 // Solution from Jonathan Hall:
 // https://jhall.io/posts/go-json-tricks-embedded-marshaler
-func (p *Pay) MarshalJSON() ([]byte, error) {
-	pay, err := Marshal((*pay2)(p)) // Break infinite Marshal loop
+func (p Pay) MarshalJSON() ([]byte, error) {
+	pay, err := Marshal((*pay2)(&p)) // Break infinite Marshal loop
 	if err != nil {
 		return nil, err
 	}
