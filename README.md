@@ -421,26 +421,18 @@ never use the character `:`.
 ---
 
 ## Symmetric Signing
-A symmetric signing `alg`, such as HMAC, signs and verifies with `prv`. Its
-`sig` is verified with the same secret that signed it. Signing and verification
-otherwise follow Coz signing, including `cad`, `czd`, and revoke. Symmetric
-`prv` must be generated with a CSPRNG.
-
-## Symmetric Keys
-A symmetric key is a key for a symmetric signing `alg`, such as HMAC. The
-secret is `prv`, and `pub` is always empty. A symmetric key with `pub` set
-is invalid.
-
-### Symmetric `tmb`
-The thumbprint of a symmetric key is
+Unlike public key signing, symmetric signing is verified with the same secret
+that signed it. A symmetric `alg`, such as HMAC, signs and verifies `sig` with
+`prv`. `pub` is always empty and a symmetric key with `pub` set is invalid. The
+thumbprint of a symmetric key is
 
 ```
 tmb = HMAC(prv, {"alg":"<alg>"})
 ```
 
-where HMAC uses the hashing algorithm of `alg`. Like the asymmetric `tmb`, it
-binds `tmb` to `alg`. `tmb` is optional in `pay`. Because `tmb` is derived from
-the secret, `prv` must be generated with a CSPRNG.
+where HMAC uses the hashing algorithm of `alg`. Because `tmb` is derived from
+the secret, `prv` must be generated with a CSPRNG with a 128-bit minimum.
+Signing and verification otherwise follow Coz signing.
 
 ---
 
@@ -469,7 +461,6 @@ Verifier][Verifier_simple] that has the minimal
 amount of code needed for a basic Coz application.
 Its [codebase is in the CozJS repo][CozJSVerifier] and may be locally hosted.
 
-
 ## Current Coz Implementations
 - [Coz Go][Coz] (this repo)
 - [Coz Rust][CozRust] Official Rust implementation.
@@ -478,7 +469,6 @@ Its [codebase is in the CozJS repo][CozJSVerifier] and may be locally hosted.
 - [CozCLI][CozCLI]: command line `coz` using Go Coz. Install with `go install github.com/cyphrme/cozcli/cmd/coz@latest`.
 
 See [`docs/development.md`](docs/development.md) for the development guide.
-
 
 ## Coz Core and Coz X
 The main Coz specification is "Coz core".
@@ -505,8 +495,18 @@ Repository structure:
   algorithms (Not a code repository).
 - [CozGoX][CozGoX] Go implementation of extended features.
 - [CozJSX][CozJSX] Javascript implementation of extended.
+- [CozCLI][CozCLI]
+- [Boz]
 - etc...
 
+## Boz
+[Boz][Boz] is Coz's binary envelope. Boz keeps the
+exact same `pay`, `cad`, `sig`, `czd`, and `tmb` values as Coz while dropping
+base64url overhead on binary fields. 
+
+Coz's thesis still holds: well-built human-readable Coz is close to binary
+efficiency for small classical messages. Boz earns its place mostly with large
+signatures, large keys, and inline or streamed binary content.
 
 # FAQ
 #### Pronunciation? What does "Coz" mean? "Coz" vs "coz"?
@@ -1069,6 +1069,7 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [CozPy]: https://github.com/Cyphrme/Cozpy
 [CozJS]: https://github.com/Cyphrme/CozJS
 [CozCLI]: https://github.com/Cyphrme/CozCLI
+[Boz]: https://github.com/Cyphrme/Boz
 [CozX]: https://github.com/Cyphrme/CozX
 [CozGoX]: https://github.com/Cyphrme/CozGoX
 [CozJSX]: https://github.com/Cyphrme/CozJS
