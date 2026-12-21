@@ -2,10 +2,9 @@ package coz
 
 import (
 	"crypto/sha256"
+	"crypto/sha3"
 	"crypto/sha512"
 	"hash"
-
-	"golang.org/x/crypto/sha3"
 )
 
 // coreHshAlg implements [HshAlgImpl] for a core hash alg that returns a Go
@@ -32,7 +31,7 @@ func (h coreHshAlg) Hash(msg []byte) (B64, error) {
 type shakeHshAlg struct {
 	params Params
 	shake  func(out, msg []byte)
-	newXOF func() sha3.ShakeHash
+	newXOF func() *sha3.SHAKE
 }
 
 // Params implements [HshAlgImpl].
@@ -54,18 +53,21 @@ func (h shakeHshAlg) Hash(msg []byte) (B64, error) {
 
 // shakeHash adapts a SHAKE XOF to [hash.Hash] with a fixed output size.
 type shakeHash struct {
-	xof  sha3.ShakeHash
+	xof  *sha3.SHAKE
 	size int
 }
 
 // Write implements [hash.Hash].
 func (s *shakeHash) Write(p []byte) (int, error) { return s.xof.Write(p) }
 
-// Sum implements [hash.Hash]. Sum clones the XOF state before reading size
+// Sum implements [hash.Hash]. Sum copies the XOF state before reading size
 // bytes, so Sum does not change the state, matching the [hash.Hash] contract.
+// Stdlib [*sha3.SHAKE] has no Clone, but a copy is a clone: its state holds no
+// pointers that Read mutates through.
 func (s *shakeHash) Sum(b []byte) []byte {
 	out := make([]byte, s.size)
-	s.xof.Clone().Read(out)
+	xof := *s.xof // Copy the XOF so Read does not change s.xof.
+	xof.Read(out)
 	return append(b, out...)
 }
 
@@ -120,7 +122,7 @@ var sha3224 = coreHshAlg{
 		Name: string(SHA3224), Genus: SHA3, Family: SHA, Hash: SHA3224,
 		HashSize: 28,
 	},
-	newHash: sha3.New224,
+	newHash: func() hash.Hash { return sha3.New224() },
 }
 
 // sha3256 is the SHA3-256 implementation.
@@ -129,7 +131,7 @@ var sha3256 = coreHshAlg{
 		Name: string(SHA3256), Genus: SHA3, Family: SHA, Hash: SHA3256,
 		HashSize: 32,
 	},
-	newHash: sha3.New256,
+	newHash: func() hash.Hash { return sha3.New256() },
 }
 
 // sha3384 is the SHA3-384 implementation.
@@ -138,7 +140,7 @@ var sha3384 = coreHshAlg{
 		Name: string(SHA3384), Genus: SHA3, Family: SHA, Hash: SHA3384,
 		HashSize: 48,
 	},
-	newHash: sha3.New384,
+	newHash: func() hash.Hash { return sha3.New384() },
 }
 
 // sha3512 is the SHA3-512 implementation.
@@ -147,11 +149,11 @@ var sha3512 = coreHshAlg{
 		Name: string(SHA3512), Genus: SHA3, Family: SHA, Hash: SHA3512,
 		HashSize: 64,
 	},
-	newHash: sha3.New512,
+	newHash: func() hash.Hash { return sha3.New512() },
 }
 
 // shake128 is the SHAKE128 implementation. SHAKE does not satisfy Go's
-// [hash.Hash] and uses [sha3.ShakeHash]. Although SHAKE permits arbitrary
+// [hash.Hash] and uses [*sha3.SHAKE]. Although SHAKE permits arbitrary
 // output sizes, Coz fixes SHAKE128 at 32 bytes (128 bits of pre-collision
 // resistance, capacity 256).
 var shake128 = shakeHshAlg{
@@ -159,8 +161,8 @@ var shake128 = shakeHshAlg{
 		Name: string(SHAKE128), Genus: SHA3, Family: SHA, Hash: SHAKE128,
 		HashSize: 32,
 	},
-	shake:  sha3.ShakeSum128,
-	newXOF: sha3.NewShake128,
+	shake:  shakeSum128,
+	newXOF: sha3.NewSHAKE128,
 }
 
 // shake256 is the SHAKE256 implementation. Coz fixes SHAKE256 at 64 bytes (256
@@ -170,6 +172,14 @@ var shake256 = shakeHshAlg{
 		Name: string(SHAKE256), Genus: SHA3, Family: SHA, Hash: SHAKE256,
 		HashSize: 64,
 	},
-	shake:  sha3.ShakeSum256,
-	newXOF: sha3.NewShake256,
+	shake:  shakeSum256,
+	newXOF: sha3.NewSHAKE256,
 }
+
+// shakeSum128 writes SHAKE128(msg) of len(out) bytes to out, matching the
+// (out, msg) argument order of [shakeHshAlg.shake].
+func shakeSum128(out, msg []byte) { copy(out, sha3.SumSHAKE128(msg, len(out))) }
+
+// shakeSum256 writes SHAKE256(msg) of len(out) bytes to out, matching the
+// (out, msg) argument order of [shakeHshAlg.shake].
+func shakeSum256(out, msg []byte) { copy(out, sha3.SumSHAKE256(msg, len(out))) }
