@@ -2,14 +2,14 @@
 Package coz, see the README at https://github.com/Cyphrme/Coz
 
 This library exports some functions that may be helpful for other applications,
-but should not be considered apart of the Coz specification API.
+but should not be considered part of the Coz specification API.
 
   - [ECDSAToLowSSig]
   - [IsLowS]
   - [ToLowS]
   - [Marshal]
   - [MarshalPretty]
-  - [ParseDigest]
+  - [PadInts]
 
 Other auxiliary types and functions, like [B64], are reasonable exports for
 package coz, especially since compatible implementations are absent from the Go
@@ -200,6 +200,10 @@ type Pay struct {
 	// Rvk is only for revoke messages.
 	Rvk Timestamp `json:"rvk,omitempty"` // e.g. 1623132000
 
+	Msg string `json:"msg,omitempty"` // e.g. "Coz is a cryptographic JSON messaging specification."
+	// Dig is a bare b64ut digest of external content.
+	Dig string `json:"dig,omitempty"` // e.g. "YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"
+
 	// Custom arbitrary struct given by application. Really wish this could be
 	// type Struct, but it appears the only way in Go for this to be compile
 	// time checked is generics, which pollutes the outer struct as a generic
@@ -237,6 +241,10 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if p.Struct == nil {
+		// `can` keeps the input order, such as `msg` before `alg`.
+		if p.can != nil {
+			return Canonical(pay, p.can)
+		}
 		return pay, nil
 	}
 
@@ -246,6 +254,15 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 	}
 	if s[0] != '{' {
 		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+	}
+	// A caller-provided struct may still carry `msg` or `dig`. Write them
+	// where they appear in Struct, as before these became [Pay] fields.
+	if merged, moved, err := p.moveMsgDig(pay, s); err != nil {
+		return nil, err
+	} else if moved && p.can != nil {
+		return Canonical(merged, p.can)
+	} else if moved {
+		return merged, nil
 	}
 	// Concatenate the two, without a comma if either object is empty:
 	bytes := pay[:len(pay)-1] // Remove "}"
@@ -308,10 +325,17 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			name := t.String()
 			names = append(names, name)
 			// Standard fields, if present, must have the type Coz specifies.
-			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
+			if (name == "alg" || name == "tmb" || name == "typ" || name == "msg") && d.PeekKind() == 'n' {
 				return nil, errorf(ErrType, "/%s: must be a string", name)
 			}
 			switch name {
+			case "msg":
+				err = decodeString(d, &p2.Msg)
+			case "dig":
+				err = decodeString(d, &p2.Dig)
+				if err == nil {
+					err = checkDig(p2.Dig)
+				}
 			case "alg":
 				err = decodeString(d, &p2.Alg)
 				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
@@ -331,9 +355,6 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			default:
 				var v jsontext.Value
 				v, err = d.ReadValue()
-				if err == nil {
-					err = checkMsgDig(name, v)
-				}
 				if err == nil && custom && !typed {
 					if m == nil {
 						m = make(map[string]jsontext.Value)
@@ -379,22 +400,61 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	return names, nil
 }
 
-// checkMsgDig errors if the standard fields `msg` and `dig` are not a string and a
-// non-empty b64ut string, respectively.
-func checkMsgDig(name string, v jsontext.Value) error {
-	switch {
-	case name == "msg" && v.Kind() != '"':
-		return errorf(ErrType, "/msg: must be a string")
-	case name == "dig":
-		var dig B64
-		if err := dig.UnmarshalJSON(v); err != nil {
-			return fmt.Errorf("/dig: %w", err)
-		}
-		if len(dig) == 0 {
-			return errorf(ErrEmpty, "/dig: must not be empty")
-		}
+// checkDig errors if `dig` is not a non-empty b64ut string.
+func checkDig(dig string) error {
+	var b B64
+	// Quote dig as JSON so escapes in dig stay inside the string.
+	q, _ := json.Marshal(dig)
+	if err := b.UnmarshalJSON(q); err != nil {
+		return fmt.Errorf("/dig: %w", err)
+	}
+	if len(b) == 0 {
+		return errorf(ErrEmpty, "/dig: must not be empty")
 	}
 	return nil
+}
+
+// sameString reports whether v is the JSON string want.
+func sameString(v jsontext.Value, want string) bool {
+	var s string
+	return json.Unmarshal(v, &s) == nil && s == want
+}
+
+// moveMsgDig merges pay, the marshaled standard fields of p, with s, the
+// marshaled [Pay.Struct]. If Struct has `msg` or `dig`, as caller structs did
+// before these became [Pay] fields, moveMsgDig drops them from pay so they
+// stay where Struct puts them, and reports moved. If [Pay.Msg] or [Pay.Dig]
+// is also set to a different value, moveMsgDig errors, since `msg` or `dig`
+// would appear twice.
+func (p *Pay) moveMsgDig(pay, s []byte) (out []byte, moved bool, err error) {
+	var fields map[string]jsontext.Value
+	if err := json.Unmarshal(s, &fields); err != nil {
+		return nil, false, err
+	}
+	_, hasMsg := fields["msg"]
+	_, hasDig := fields["dig"]
+	if !hasMsg && !hasDig {
+		return nil, false, nil
+	}
+	// A typed struct filled by unmarshal repeats `msg` and `dig` from [Pay].
+	// Keep Struct's copy. A different value would write the field twice.
+	if (hasMsg && p.Msg != "" && !sameString(fields["msg"], p.Msg)) ||
+		(hasDig && p.Dig != "" && !sameString(fields["dig"], p.Dig)) {
+		return nil, false, errorf(ErrJSON, "Pay.MarshalJSON: duplicate object member name")
+	}
+	// Remarshal the standard fields without `msg` and `dig`, keeping their
+	// order.
+	p2 := *p
+	p2.Msg, p2.Dig = "", ""
+	if pay, err = Marshal((*pay2)(&p2)); err != nil { // Break infinite Marshal loop
+		return nil, false, err
+	}
+	// Concatenate the two, without a comma if either object is empty:
+	out = pay[:len(pay)-1] // Remove "}"
+	if len(pay) > 2 && len(s) > 2 {
+		out = append(out, ',')
+	}
+	return append(out, s[1:]...), true, nil
 }
 
 // decodeString decodes a JSON string into s.  It is equivalent to

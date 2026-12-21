@@ -130,16 +130,11 @@ func ExamplePay_dig() {
 		panic(err)
 	}
 
-	// Custom struct with a `dig` field for the digest.
-	type PayWithDig struct {
-		Dig B64 `json:"dig,omitempty"`
-	}
-
 	pay := Pay{
-		Alg:    GoldenKey.Alg,
-		Tmb:    GoldenKey.Tmb,
-		Typ:    "cyphr.me/file",
-		Struct: &PayWithDig{Dig: dig},
+		Alg: GoldenKey.Alg,
+		Tmb: GoldenKey.Tmb,
+		Typ: "cyphr.me/file",
+		Dig: dig.String(),
 	}
 
 	coz, err := GoldenKey.SignPay(&pay)
@@ -183,8 +178,7 @@ func ExampleParseDigest() {
 	// "ES256" SHA-256 U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
 }
 
-// ExamplePay_jsonUnmarshal tests round trip unmarshalling a Pay (with "custom"
-// type "msg", which does not appear in Pay; there is no Pay.MSG).  Round trip
+// ExamplePay_jsonUnmarshal tests round trip unmarshalling a [Pay] with `msg`:
 // unmarshal, marshal, and unmarshal again. Also tests order for type Pay (not
 // type Coz);  GoldenPay's order is `msg`, `alg`, `now`, `tmb`, `typ`.
 func ExamplePay_jsonUnmarshal() {
@@ -1258,6 +1252,66 @@ func addVectorSeeds(f *testing.F, pairs bool) {
 			f.Add([]byte(key), coz)
 		default:
 			f.Add([]byte(`{}`), coz)
+		}
+	}
+}
+
+// TestPay_msgDig checks that [Pay.Msg] and [Pay.Dig] round trip in input
+// order, that a typed [Pay.Struct] carrying `msg` still marshals as before,
+// and that incorrectly typed `msg` and empty or invalid `dig` are rejected.
+func TestPay_msgDig(t *testing.T) {
+	dig, err := Hash(SHA256, []byte("content"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Marshal(&Pay{Alg: SEAlg(ES256), Msg: "hi", Dig: dig.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"alg":"ES256","msg":"hi","dig":"` + dig.String() + `"}`; string(b) != want {
+		t.Errorf("Marshal = %s, want %s", b, want)
+	}
+
+	in := `{"msg":"hi","dig":"` + dig.String() + `","alg":"ES256","note":"n"}`
+	var p Pay
+	if err := p.UnmarshalJSON([]byte(in)); err != nil {
+		t.Fatal(err)
+	}
+	if p.Msg != "hi" || p.Dig != dig.String() {
+		t.Errorf("Unmarshal: msg %q, dig %q", p.Msg, p.Dig)
+	}
+	if b, err = Marshal(&p); err != nil || string(b) != in {
+		t.Errorf("round trip = %s, %v; want %s", b, err, in)
+	}
+
+	type withMsg struct {
+		Msg string `json:"msg"`
+	}
+	p = Pay{Struct: &withMsg{}}
+	if err := p.UnmarshalJSON([]byte(`{"alg":"ES256","msg":"hi"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if p.Struct.(*withMsg).Msg != "hi" {
+		t.Errorf("typed Struct msg = %q", p.Struct.(*withMsg).Msg)
+	}
+	if b, err = Marshal(&p); err != nil || string(b) != `{"alg":"ES256","msg":"hi"}` {
+		t.Errorf("typed Struct marshal = %s, %v", b, err)
+	}
+
+	for _, c := range []struct {
+		in   string
+		code error
+	}{
+		{`{"msg":5}`, ErrType},
+		{`{"msg":null}`, ErrType},
+		{`{"dig":""}`, ErrEmpty},
+		{`{"dig":"!!"}`, ErrType},
+		{`{"dig":5}`, ErrType},
+		{`{"dig":"SHA-256:` + dig.String() + `"}`, ErrType},
+	} {
+		var p Pay
+		if err := p.UnmarshalJSON([]byte(c.in)); !errors.Is(err, c.code) {
+			t.Errorf("Unmarshal(%s) = %v, want %v", c.in, err, c.code)
 		}
 	}
 }
