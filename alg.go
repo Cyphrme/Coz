@@ -57,7 +57,7 @@ type (
 	//    - BLAKE3
 	//      - BLAKE3
 	//
-	// "SE" (singing, encryption) is the super type of signing and encryption and
+	// "SE" (signing, encryption) is the super type of signing and encryption and
 	// excludes hashing.
 	//
 	// See the main Coz README for Coz supported and unsupported things.

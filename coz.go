@@ -82,7 +82,7 @@ func (cz *Coz) Meta() (err error) {
 }
 
 // MetaWithAlg is for contextual cozies that may be lacking [Pay.Alg] in [Coz.Pay], but
-// [Pay.Alg] in otherwise known.  MetaWithAlg recalculates [Coz.Can], [Coz.Cad], and [Coz.Czd] and sets
+// [Pay.Alg] is otherwise known.  MetaWithAlg recalculates [Coz.Can], [Coz.Cad], and [Coz.Czd] and sets
 // Coz.Parsed (`alg`, `now`, `tmb`, `typ`) from Pay.  Does not calculate [Coz.Czd]
 // if Coz.Sig is empty.
 //
@@ -182,7 +182,7 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 // third party applications.  This allows embedding third party structs into Pay
 // for creating custom cozies (see example ExampleKey_SignPay).
 //
-// The JSON tags on [Alg, Iat, Tmb, Typ, Rvk, Struct] are ineffective due to the
+// The JSON tags on [Alg, Now, Tmb, Typ, Rvk, Msg, Dig, Struct] are ineffective due to the
 // custom MarshalJSON(), however they are present for documentation
 // completeness.
 //
