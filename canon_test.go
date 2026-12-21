@@ -2,6 +2,7 @@ package coz
 
 import (
 	"fmt"
+	"testing"
 )
 
 // ExampleCanon demonstrates listing the top-level names of a JSON object.
@@ -155,4 +156,35 @@ func ExampleCanonical_slice() {
 	fmt.Println(dig)
 
 	// Output: U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
+}
+
+// TestCanonicalStruct checks that Canonical keeps struct field order for both a
+// struct value and a struct pointer, and errors on an invalid canon.
+func TestCanonicalStruct(t *testing.T) {
+	type canonBA struct {
+		B string `json:"b"`
+		A string `json:"a"`
+	}
+	in := []byte(`{"a":"a","b":"b"}`)
+	for _, tt := range []struct {
+		name  string
+		canon any
+		want  string
+	}{
+		{"value", canonBA{}, `{"b":"b","a":"a"}`},
+		{"pointer", &canonBA{}, `{"b":"b","a":"a"}`},
+		{"int", 123, ""},
+		{"nil pointer", (*canonBA)(nil), ""},
+	} {
+		got, err := Canonical(in, tt.canon)
+		if tt.want == "" {
+			if err == nil {
+				t.Errorf("%s: expected error, got %s", tt.name, got)
+			}
+			continue
+		}
+		if err != nil || string(got) != tt.want {
+			t.Errorf("%s: got %s, %v; want %s", tt.name, got, err, tt.want)
+		}
+	}
 }

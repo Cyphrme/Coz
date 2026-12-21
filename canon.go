@@ -3,6 +3,7 @@ package coz
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"reflect"
 	"slices"
 )
 
@@ -24,12 +25,11 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 	return can, nil
 }
 
-// Canonical returns the canonical form. Input canon is optional and may be nil.
-// If canon is nil, input JSON is only compactified.
+// Canonical returns the canonical form of input.
 //
-// Interface "canon" may be []string, struct, or nil.  If "canon" is a
-// struct or slice it must be properly ordered.  If canon is nil, [json.Unmarshal]
-// will place the input into a UTF-8 ordered map.
+// canon may be a []string, a struct, a non-nil pointer, or nil. If canon is a
+// []string or struct, it must be properly ordered. If canon is nil, input JSON
+// is only compactified. Canonical errors if canon is any other type.
 //
 // In the Go version of Coz, the canonical form of a struct is (currently)
 // achieved by unmarshalling and remarshalling.
@@ -58,7 +58,18 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 	}
 
 	// Unmarshal the given bytes into the given canonical format.
-	err = json.Unmarshal(input, &canon)
+	v := reflect.ValueOf(canon)
+	switch {
+	case v.Kind() == reflect.Struct:
+		// Unmarshal needs a pointer, so unmarshal into a pointer to a copy.
+		canon = reflect.New(v.Type()).Interface()
+	case v.Kind() == reflect.Ptr && !v.IsNil():
+	default:
+		return nil, errorf(ErrType,
+			"Canonical: canon must be a []string, struct, or non-nil pointer; given %T",
+			canon)
+	}
+	err = json.Unmarshal(input, canon)
 	if err != nil {
 		return nil, jsonErr(err)
 	}
