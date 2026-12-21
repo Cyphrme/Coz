@@ -471,7 +471,7 @@ The main Coz specification is "Coz core".
 "[Coz X][CozX]", Coz eXtended, includes discussion on new or extended algorithm
 support, additional documentation, extra features, and draft proposals not yet
 adopted in Coz core. Such discussions, including git issues, belong in that
-repository.  See [Coz_go_x/normal][Normal] for an example of a Coz X feature not
+repository.  See [CozGoX/normal][Normal] for an example of a Coz X feature not
 included in Coz core.
 
 There are no plans to substantively increase Coz core's scope or features other
@@ -1032,7 +1032,7 @@ Coz was created by [Cyphr.me](https://cyphr.me).
 
 #### Other Resources
 - This README as a page: https://cyphrme.github.io/Coz
-- [Coz go.pkg.dev](https://pkg.go.dev/github.com/cyphrme/coz#section-readme)
+- [Coz pkg.go.dev](https://pkg.go.dev/github.com/cyphrme/coz#section-readme)
 - CozJSON.com (which is currently pointed to the [Coz verifier](https://cyphr.me/coz))
 - Coz Table links: https://docs.google.com/document/d/15_1R7qwfCf-Y3rTamtYS_QXuoTSNrOwbIRopwmv4KOc
 
@@ -1051,7 +1051,7 @@ Coz is released under The 3-Clause BSD License.
 "Cyphr.me" is a trademark of Cypherpunk, LLC. The Cyphr.me logo is all rights
 reserved Cypherpunk, LLC and may not be used without permission.
 
-[GoBadge]: https://pkg.go.dev/badge/github.com/github.com/cyphrme/coz
+[GoBadge]: https://pkg.go.dev/badge/github.com/cyphrme/coz
 [GoDoc]: https://pkg.go.dev/github.com/cyphrme/coz
 [CozLogo]: docs/img/coz_logo_zami_white_450x273.png
 [Presentation]: https://docs.google.com/presentation/d/1bVojfkDs7K9hRwjr8zMW-AoHv5yAZjKL9Z3Bicz5Too
