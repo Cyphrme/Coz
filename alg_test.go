@@ -212,6 +212,37 @@ func TestParseTypedUnknown(t *testing.T) {
 	}
 }
 
+// TestParseAlgCategory checks that SEAlg.Parse and HshAlg.Parse accept only
+// algs of their own category, and that [Alg.SigAlg] returns UnknownSigAlg for
+// an `alg` that is not a signature `alg`.
+func TestParseAlgCategory(t *testing.T) {
+	for _, tt := range []struct {
+		in  string
+		se  SEAlg
+		h   HshAlg
+		sig SigAlg
+	}{
+		{"ES256", SEAlg(ES256), UnknownHshAlg, ES256},
+		{`"Ed25519"`, SEAlg(Ed25519), UnknownHshAlg, Ed25519},
+		{"SHA-256", SEAlgUnknown, SHA256, UnknownSigAlg},
+		{"BLAKE3", SEAlgUnknown, BLAKE3, UnknownSigAlg},
+		{"UnknownSigAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownEncAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownHshAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownSEAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"foo", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+	} {
+		var se SEAlg
+		se.Parse(tt.in)
+		var h HshAlg
+		h.Parse(tt.in)
+		if se != tt.se || h != tt.h || ParseHashAlg(tt.in) != tt.h || Parse(tt.in).SigAlg() != tt.sig {
+			t.Errorf("Parse(%q): SEAlg %q, HshAlg %q, SigAlg %q; want %q, %q, %q",
+				tt.in, se, h, Parse(tt.in).SigAlg(), tt.se, tt.h, tt.sig)
+		}
+	}
+}
+
 // TestBLAKE3 checks BLAKE3 against the official BLAKE3 test vectors and that
 // BLAKE3 is registered with its genus, family, and size.
 func TestBLAKE3(t *testing.T) {
