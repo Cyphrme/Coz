@@ -165,11 +165,15 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 		return errorf(ErrEmpty, "/%s: must not be empty", []string{"pub", "prv", "tmb"}[i])
 	}
 
-	*c = *(*Key)(czk2)
-	if c.Alg == "" {
-		return nil
+	k := *(*Key)(czk2)
+	// Check consistency before assigning, so *c is unchanged on error.
+	if k.Alg != "" {
+		if err := k.Consistent(); err != nil { // Consistent sets `tmb`.
+			return err
+		}
 	}
-	return c.Consistent() // Consistent sets `tmb`.
+	*c = k
+	return nil
 }
 
 // Sign uses a private Coz key to sign digest. Alg takes digest, typically
@@ -257,8 +261,8 @@ func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 // SignPayJSON. Parameter p must be given and b is optional.  If b is nil, b is
 // generated from p. If b is not nil b is compacted.
 func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
-	// A revoked key must not sign, as in CozJS. Revoke clears `key.rvk` while it
-	// signs, so revoking still works.
+	// A revoked key must not sign, as in CozJS. Revoke signs with a copy whose
+	// `rvk` is cleared, so revoking still works.
 	if c.IsRevoked() {
 		return nil, errorf(ErrRevoked, "Coz: key is revoked")
 	}
@@ -452,44 +456,54 @@ func (c *Key) Consistent() (err error) {
 	if len(c.Tmb) == 0 && len(c.Pub) == 0 && len(c.Prv) == 0 {
 		return errorf(ErrKey, "Consistent: at least one of [pub, tmb, prv] must be set")
 	}
+	// Work on locals, and set [Key.Pub] and [Key.Tmb] on c only once every check
+	// passes, so c is unchanged on error.
+	pub, tmb := c.Pub, c.Tmb
 
 	// `prv` is set.
 	// Calculate `pub` from `prv` and compare with given value.
 	if len(c.Prv) != 0 {
-		givenPub := c.Pub
-		c.Pub = c.calcPub()
-		if len(givenPub) != 0 && !bytes.Equal(c.Pub, givenPub) {
-			return errorf(ErrKeyInconsistent, "Consistent: incorrect Pub; expected %q, given %q", c.Pub, givenPub)
+		pub = c.calcPub()
+		if len(pub) == 0 {
+			return errorf(ErrKeyInconsistent, "Consistent: invalid prv")
 		}
-		if !c.Valid() {
+		if len(c.Pub) != 0 && !bytes.Equal(pub, c.Pub) {
+			return errorf(ErrKeyInconsistent, "Consistent: incorrect Pub; expected %q, given %q", pub, c.Pub)
+		}
+		// Valid needs `pub` set, so check a copy.
+		k := *c
+		k.Pub = pub
+		if !k.Valid() {
 			return errorf(ErrKeyInconsistent, "Consistent: key is invalid")
 		}
 	}
 
 	// `pub` is set.
 	// Calculate `tmb` from `pub` and compare with given value.
-	if len(c.Pub) != 0 {
-		if len(c.Pub) != c.Alg.PubSize() {
-			return errorf(ErrKey, "Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(c.Pub))
+	if len(pub) != 0 {
+		if len(pub) != c.Alg.PubSize() {
+			return errorf(ErrKey, "Consistent: incorrect pub length for alg %q; expected %d, given %d", c.Alg, c.Alg.PubSize(), len(pub))
 		}
-		if err := c.checkPub(); err != nil {
+		k := *c // Copy, so a calculated `pub` is checked without setting it on c.
+		k.Pub = pub
+		if err := k.checkPub(); err != nil {
 			return errorf(ErrKey, "Consistent: %w", err)
 		}
-		givenTmb := c.Tmb
-		c.Tmb, err = thumbprint(c) // Thumbprint's checks of `pub` were just done.
+		tmb, err = thumbprint(&k) // Thumbprint's checks of `pub` were just done.
 		if err != nil {
 			return err
 		}
-		if len(givenTmb) != 0 && !bytes.Equal(c.Tmb, givenTmb) {
-			return errorf(ErrTmbMismatch, "Consistent: incorrect tmb; expected %q, given %q", c.Tmb, givenTmb)
+		if len(c.Tmb) != 0 && !bytes.Equal(tmb, c.Tmb) {
+			return errorf(ErrTmbMismatch, "Consistent: incorrect tmb; expected %q, given %q", tmb, c.Tmb)
 		}
 	}
 
 	// `tmb` only key.  (Coz assumes `pub` is calculable from `prv`, so at this point
 	// `tmb` should always be set. See `checksum_and_seed.md` for exposition.
-	if len(c.Tmb) != c.Alg.Hash().Size() {
-		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(c.Tmb))
+	if len(tmb) != c.Alg.Hash().Size() {
+		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(tmb))
 	}
+	c.Pub, c.Tmb = pub, tmb
 	return nil
 }
 
@@ -550,11 +564,11 @@ func (c *Key) Revoke() (coz *Coz, err error) {
 	}
 
 	// SignPayRaw, since SignCoz would set `now` again and `now` could differ from `rvk`.
-	// Signing refuses a revoked key, so clear `rvk` while signing, as CozJS does.
-	rvk := c.Rvk
-	c.Rvk = 0
-	coz, err = c.SignPayRaw(r)
-	c.Rvk = rvk
+	// Signing refuses a revoked key, so sign with a copy whose `rvk` is cleared,
+	// as CozJS does, without changing c while signing.
+	k := *c
+	k.Rvk = 0
+	coz, err = k.SignPayRaw(r)
 	if err != nil {
 		return nil, err
 	}

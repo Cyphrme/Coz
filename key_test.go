@@ -3,7 +3,9 @@ package coz
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -736,7 +738,7 @@ func TestSignVerifyCozNil(t *testing.T) {
 	}{
 		{"sign nil coz", true, nil, ErrMissingPay},
 		{"verify nil coz", false, nil, ErrMissingPay},
-		{"verify null pay", false, &Coz{Pay: []byte("null"), Sig: cz.Sig}, ErrType},
+		{"verify null pay", false, &Coz{Pay: []byte("null"), Sig: cz.Sig}, ErrNotObject},
 	} {
 		var err error
 		if tt.sign {
@@ -867,5 +869,57 @@ func TestKeyUnmarshalTopLevelNull(t *testing.T) {
 		if err := json.Unmarshal([]byte(in), &k); CodeOf(err) != ErrNotObject || k.Tag != "keep" {
 			t.Errorf("Key %q: err = %v, [Key.Tag] = %q", in, err, k.Tag)
 		}
+	}
+}
+
+// TestKeyStateOnError checks that Key.UnmarshalJSON and Key.Consistent leave a
+// key unchanged when they error, and that a failed Key.Revoke leaves `rvk` set.
+func TestKeyStateOnError(t *testing.T) {
+	invalidPrv := make(B64, len(GoldenKey.Prv)).String() // The zero scalar.
+
+	// UnmarshalJSON leaves an existing key unchanged when Consistent fails.
+	k := GoldenKey
+	err := k.UnmarshalJSON([]byte(`{"alg":"ES256","pub":"` + GoldenKey.Pub.String() +
+		`","prv":"` + invalidPrv + `"}`))
+	if err == nil || k.Tag != GoldenKey.Tag || !bytes.Equal(k.Prv, GoldenKey.Prv) {
+		t.Errorf("UnmarshalJSON on inconsistent key: %v, key %v", err, k)
+	}
+
+	// Consistent on invalid `prv` keeps `pub` and blames `prv`.
+	k = GoldenKey
+	k.Prv = make(B64, len(k.Prv))
+	if err := k.Consistent(); !errors.Is(err, ErrKeyInconsistent) ||
+		!strings.Contains(err.Error(), "invalid prv") || !bytes.Equal(k.Pub, GoldenKey.Pub) {
+		t.Errorf("Consistent with invalid prv: %v, pub kept %v", err, bytes.Equal(k.Pub, GoldenKey.Pub))
+	}
+
+	// Consistent keeps `pub` and `tmb` when they do not match `prv`.
+	k = GoldenKeyBadD
+	if err := k.Consistent(); err == nil || !bytes.Equal(k.Pub, GoldenKey.Pub) ||
+		!bytes.Equal(k.Tmb, GoldenKey.Tmb) {
+		t.Errorf("Consistent on GoldenKeyBadD: %v", err)
+	}
+	k = GoldenKey
+	k.Tmb = bytes.Clone(k.Tmb)
+	k.Tmb[0] ^= 1
+	if err := k.Consistent(); !errors.Is(err, ErrTmbMismatch) || k.Tmb[0] == GoldenKey.Tmb[0] {
+		t.Errorf("Consistent with mismatched tmb: %v, tmb %s", err, k.Tmb)
+	}
+
+	// Revoke on a key without `prv` fails and leaves `rvk` set.
+	k = Key{Alg: GoldenKey.Alg, Pub: GoldenKey.Pub, Rvk: 1}
+	if _, err := k.Revoke(); err == nil || k.Rvk != 1 {
+		t.Errorf("Revoke without prv: %v, rvk %d", err, k.Rvk)
+	}
+
+	// Revoke works on an already revoked key and sets `rvk` to the revoke `now`.
+	k = GoldenKey
+	k.Rvk = 1
+	cz, err := k.Revoke()
+	if err != nil || !k.IsRevoked() || k.Rvk == 1 {
+		t.Fatalf("Revoke on revoked key: %v, rvk %d", err, k.Rvk)
+	}
+	if ok, err := GoldenKey.VerifyCoz(cz); !ok {
+		t.Errorf("revoke coz does not verify: %v", err)
 	}
 }
