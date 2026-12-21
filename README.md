@@ -90,8 +90,8 @@ algorithm for `tmb`, `cad`, `czd`, and `dig` must align with the key's `alg`.
 | key  | "key":{"alg":...}                     |
 | can  | ["msg","alg","now","tmb","typ"]       |
 | cad  | "XzrXMG..."                           |
-| czd  | "xrYMu8..."                           |
-| sig  | "OJ4_ti..."                           |
+| czd  | "pLJPWG..."                           |
+| sig  | "6PGc7F..."                           |
 </details>
 
 ## Pay
@@ -169,10 +169,10 @@ The JSON name `coz` may be used to wrap a coz.
 ```
 
 ### `coz` Standard Fields
-- `coz` "Coz" Coz object. E.g. `{"coz":{"pay":..., sig:...}}`
+- `coz` "Coz" Coz object. E.g. `{"coz":{"pay":..., "sig":...}}`
 - `can` "Canon" Canon of `pay`. E.g. `["msg","alg","now","tmb","typ"]`
 - `cad` "Canon digest" Digest of `pay`. E.g. `"XzrXMG..."`
-- `czd` "Coz digest" Digest of `["cad","sig"]`. E.g. `pLJPWG...`
+- `czd` "Coz digest" Digest of `["cad","sig"]`. E.g. `"pLJPWG..."`
 - `pay` "Payload" Signed payload. E.g. `"pay":{"msg":...,"alg":...}`
 - `sig` "Signature" Signature over `cad`. E.g. `"sig":"6PGc7F..."`
 
@@ -676,7 +676,7 @@ operation needs a different parameter set, `alg` itself must denote the
 difference. `alg` permits Coz implementations to support a subset of features
 while remaining Coz compliant. The specification hopes to stay simple and
 stable enough to preclude versioning, however we suspect further tweaks are
-probably warranted, so a long alpha and beta time is planned. Extension to Coz
+probably warranted, so a long alpha and beta time is planned. Extensions to Coz
 are defined by [CozX][CozX] so implementations avoid feature bloat.
 Implementation releases themselves are versioned.
 

@@ -165,7 +165,7 @@ var curveOrders = map[SigAlg]*big.Int{
 // curveHalfOrders contains curve group orders halved for ToLowS.  From
 // https://github.com/golang/go/issues/54549
 var curveHalfOrders = map[SigAlg]*big.Int{
-	// Logical right shift divides a number by 2 discreetly.
+	// Logical right shift divides a number by 2 discretely.
 	ES224:  new(big.Int).Rsh(elliptic.P224().Params().N, 1),
 	ES256:  new(big.Int).Rsh(elliptic.P256().Params().N, 1),
 	ES384:  new(big.Int).Rsh(elliptic.P384().Params().N, 1),

@@ -13,9 +13,7 @@ import (
 // KeyCanon is the canonical form of a Coz key.
 var KeyCanon = []string{"alg", "pub"}
 
-// Key is a Coz key. See README.md for details on Coz key. Fields [Key.Alg] and
-// [Key.Tmb] must be in correct relative order for thumbprint canon because JSON
-// marshal uses struct order.
+// Key is a Coz key. See README.md for details on Coz key.
 //
 // Standard Coz key Fields
 //
