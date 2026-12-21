@@ -823,3 +823,15 @@ func FuzzSignVerify(f *testing.F) {
 		}
 	})
 }
+
+// TestKeyUnmarshalTopLevelNull checks that unmarshaling a top-level JSON null
+// into a [Key] errors with [ErrNotObject], like an array, and leaves the
+// receiver unchanged.
+func TestKeyUnmarshalTopLevelNull(t *testing.T) {
+	for _, in := range []string{`null`, ` null `} {
+		k := Key{Tag: "keep"}
+		if err := json.Unmarshal([]byte(in), &k); CodeOf(err) != ErrNotObject || k.Tag != "keep" {
+			t.Errorf("Key %q: err = %v, [Key.Tag] = %q", in, err, k.Tag)
+		}
+	}
+}

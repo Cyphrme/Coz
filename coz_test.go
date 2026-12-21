@@ -1372,3 +1372,25 @@ func TestPay_msgDig(t *testing.T) {
 		}
 	}
 }
+
+// TestUnmarshalTopLevelNull checks that unmarshaling a top-level JSON null into
+// a [Coz] or [Pay] errors with [ErrNotObject], like an array, and leaves the
+// receiver unchanged, while a nested `pay`, `key`, or `can` of null stays
+// [ErrType].
+func TestUnmarshalTopLevelNull(t *testing.T) {
+	for _, in := range []string{`null`, ` null `} {
+		cz := Coz{Sig: B64("keep")}
+		if err := json.Unmarshal([]byte(in), &cz); !errors.Is(err, ErrNotObject) || string(cz.Sig) != "keep" {
+			t.Errorf("Coz %q: err = %v, `sig` = %q", in, err, cz.Sig)
+		}
+		p := Pay{Msg: "keep"}
+		if err := json.Unmarshal([]byte(in), &p); !errors.Is(err, ErrNotObject) || p.Msg != "keep" {
+			t.Errorf("Pay %q: err = %v, `msg` = %q", in, err, p.Msg)
+		}
+	}
+	for _, in := range []string{`{"pay":null}`, `{"key":null}`, `{"can":null}`} {
+		if err := json.Unmarshal([]byte(in), new(Coz)); !errors.Is(err, ErrType) {
+			t.Errorf("%s: err = %v, want %v", in, err, ErrType)
+		}
+	}
+}
