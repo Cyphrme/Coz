@@ -139,15 +139,17 @@ func calcPubECDSA(alg SEAlg, prv B64) B64 {
 	return pub[1:]
 }
 
-// ToPubEcdsa converts a Coz Key to [ecdsa.PublicKey]. Returns nil for ES256k,
-// which has no standard library curve.
+// ToPubEcdsa converts a Coz Key to [ecdsa.PublicKey]. It returns nil when the
+// key has no standard library curve, such as ES256k, or when `pub` does not
+// have the length [SEAlg.PubSize] gives for [Key.Alg].
 func (c *Key) ToPubEcdsa() (key *ecdsa.PublicKey) {
-	if c.Alg.SigAlg() == ES256k {
+	curve := c.Alg.Curve().EllipticCurve()
+	if curve == nil || len(c.Pub) != c.Alg.PubSize() {
 		return nil
 	}
 	size := c.Alg.PubSize() / 2
 	return &ecdsa.PublicKey{
-		Curve: c.Alg.Curve().EllipticCurve(),
+		Curve: curve,
 		X:     new(big.Int).SetBytes(c.Pub[:size]),
 		Y:     new(big.Int).SetBytes(c.Pub[size:]),
 	}
@@ -173,24 +175,47 @@ var curveHalfOrders = map[SigAlg]*big.Int{
 	ES256k: new(big.Int).Rsh(secp256k1Order, 1),
 }
 
-// IsLowS checks if S is a low-S for ECDSA.  See Coz docs on low-S.
+// IsLowS checks if s is a low-S for ECDSA.  See Coz docs on low-S.
+// It errors if c's `alg` is not ECDSA, if c's `alg` has no known curve order,
+// or if s is nil, negative, or not less than the curve order.
 func IsLowS(c *Key, s *big.Int) (bool, error) {
-	if c.Alg.Genus() != ECDSA {
-		return false, fmt.Errorf("IsLowS: alg %q is not ECDSA", c.Alg)
+	half, order, err := curveOrder(c, "IsLowS")
+	if err != nil {
+		return false, err
 	}
-	return s.Cmp(curveHalfOrders[c.Alg.SigAlg()]) != 1, nil
+	if s == nil || s.Sign() < 0 || s.Cmp(order) >= 0 {
+		return false, fmt.Errorf("IsLowS: s must be non-nil, non-negative, and less than the curve order")
+	}
+	return s.Cmp(half) != 1, nil
+}
+
+// curveOrder returns the half order and order of c's ECDSA curve.
+func curveOrder(c *Key, fn string) (half, order *big.Int, err error) {
+	if c.Alg.Genus() != ECDSA {
+		return nil, nil, fmt.Errorf("%s: alg %q is not ECDSA", fn, c.Alg)
+	}
+	half, ok := curveHalfOrders[c.Alg.SigAlg()]
+	order, ok2 := curveOrders[c.Alg.SigAlg()]
+	if !ok || !ok2 {
+		return nil, nil, fmt.Errorf("%s: alg %q has no known curve order", fn, c.Alg)
+	}
+	return half, order, nil
 }
 
 // ToLowS converts high-S to low-S or if already low-S returns itself.
 // It does this by (N - S) where N is the order.  See Coz docs on low-S.
+// It errors, leaving s unchanged, if s is zero or otherwise invalid for
+// [IsLowS].
 func ToLowS(c *Key, s *big.Int) error {
 	lowS, err := IsLowS(c, s)
 	if err != nil {
 		return err
 	}
+	if s.Sign() == 0 {
+		return errors.New("ToLowS: s must not be zero")
+	}
 	if !lowS {
 		s.Sub(curveOrders[c.Alg.SigAlg()], s)
-		return nil
 	}
 	return nil
 }
@@ -199,6 +224,9 @@ func ToLowS(c *Key, s *big.Int) error {
 // or low-S).  This is useful for migrating signatures from non-Coz systems
 // that may have high S signatures. It errors if the signature has the wrong
 // length or does not verify. See Coz docs on low-S.
+//
+// On error, ECDSAToLowSSig leaves coz unchanged. If [Coz.Czd] is set, it is
+// recomputed for the low-S `sig`.
 func ECDSAToLowSSig(c *Key, coz *Coz) (err error) {
 	if c.Alg.Genus() != ECDSA {
 		return nil
@@ -215,15 +243,33 @@ func ECDSAToLowSSig(c *Key, coz *Coz) (err error) {
 	if err != nil {
 		return err
 	}
-	coz.Sig = PadInts(r, s, c.Alg.SigSize())
+	sig := PadInts(r, s, c.Alg.SigSize())
 
-	// Make sure the possible mutation of the signature is valid.
-	valid, err := c.VerifyCoz(coz)
+	// Make sure the possible mutation of the signature is valid before changing
+	// coz. The old `czd` covers the old `sig`, so it is not checked.
+	check := *coz
+	check.Sig = sig
+	check.Czd = nil
+	valid, err := c.VerifyCoz(&check)
 	if err != nil {
 		return err
 	}
 	if !valid {
 		return errors.New("ECDSAToLowSSig: signature does not verify")
 	}
-	return nil
+	coz.Sig = sig
+	if len(coz.Czd) != 0 {
+		cad := coz.Cad
+		if len(cad) == 0 {
+			b, err := compact(coz.Pay, false)
+			if err != nil {
+				return err
+			}
+			if cad, err = Hash(c.Alg.Hash(), b); err != nil {
+				return err
+			}
+		}
+		coz.Czd, err = GenCzd(c.Alg.Hash(), cad, sig)
+	}
+	return err
 }
