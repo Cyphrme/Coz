@@ -2,14 +2,14 @@
 Package coz, see the README at https://github.com/Cyphrme/Coz
 
 This library exports some functions that may be helpful for other applications,
-but should not be considered apart of the Coz specification API.
+but should not be considered part of the Coz specification API.
 
   - [ECDSAToLowSSig]
   - [IsLowS]
   - [ToLowS]
   - [Marshal]
   - [MarshalPretty]
-  - [ParseDigest]
+  - [PadInts]
 
 Other auxiliary types and functions, like [B64], are reasonable exports for
 package coz, especially since compatible implementations are absent from the Go
@@ -200,6 +200,11 @@ type Pay struct {
 	// Rvk is only for revoke messages.
 	Rvk Timestamp `json:"rvk,omitempty"` // e.g. 1623132000
 
+	Msg string `json:"msg,omitempty"` // e.g. "Coz is a cryptographic JSON messaging specification."
+	// Dig is a bare b64ut digest of external content. Its hash algorithm must
+	// align with `alg`.
+	Dig B64 `json:"dig,omitempty"` // e.g. "YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"
+
 	// Custom arbitrary struct given by application. Really wish this could be
 	// type Struct, but it appears the only way in Go for this to be compile
 	// time checked is generics, which pollutes the outer struct as a generic
@@ -237,6 +242,10 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if p.Struct == nil {
+		// `can` keeps the input order, such as `msg` before `alg`.
+		if p.can != nil {
+			return Canonical(pay, p.can)
+		}
 		return pay, nil
 	}
 
@@ -308,10 +317,20 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			name := t.String()
 			names = append(names, name)
 			// Standard fields, if present, must have the type Coz specifies.
-			if (name == "alg" || name == "tmb" || name == "typ") && d.PeekKind() == 'n' {
+			if (name == "alg" || name == "tmb" || name == "typ" || name == "msg") && d.PeekKind() == 'n' {
 				return nil, errorf(ErrType, "/%s: must be a string", name)
 			}
 			switch name {
+			case "msg":
+				err = decodeString(d, &p2.Msg)
+			case "dig":
+				err = json.UnmarshalDecode(d, &p2.Dig)
+				if err != nil && errors.Is(err, ErrType) {
+					err = fmt.Errorf("/dig: %w", err)
+				}
+				if err == nil && len(p2.Dig) == 0 {
+					err = errorf(ErrEmpty, "/dig: must not be empty")
+				}
 			case "alg":
 				err = decodeString(d, &p2.Alg)
 				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
@@ -331,9 +350,6 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			default:
 				var v jsontext.Value
 				v, err = d.ReadValue()
-				if err == nil {
-					err = checkMsgDig(name, v)
-				}
 				if err == nil && custom && !typed {
 					if m == nil {
 						m = make(map[string]jsontext.Value)
@@ -377,24 +393,6 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 
 	*p = *(*Pay)(p2)
 	return names, nil
-}
-
-// checkMsgDig errors if the standard fields `msg` and `dig` are not a string and a
-// non-empty b64ut string, respectively.
-func checkMsgDig(name string, v jsontext.Value) error {
-	switch {
-	case name == "msg" && v.Kind() != '"':
-		return errorf(ErrType, "/msg: must be a string")
-	case name == "dig":
-		var dig B64
-		if err := dig.UnmarshalJSON(v); err != nil {
-			return fmt.Errorf("/dig: %w", err)
-		}
-		if len(dig) == 0 {
-			return errorf(ErrEmpty, "/dig: must not be empty")
-		}
-	}
-	return nil
 }
 
 // decodeString decodes a JSON string into s.  It is equivalent to
