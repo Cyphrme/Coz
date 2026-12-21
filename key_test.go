@@ -184,19 +184,15 @@ func ExampleKey_Sign() {
 	// true
 }
 
-// ExampleKey_SignPay demonstrates converting a custom data structure into a
-// coz, signing it, and verifying the results.
+// ExampleKey_SignPay demonstrates signing a [Pay] with `msg`, and verifying
+// the result.
 func ExampleKey_SignPay() {
-	customStruct := CustomStruct{
-		Msg: "Coz is a cryptographic JSON messaging specification.",
-	}
-
 	pay := Pay{
-		Alg:    SEAlg(ES256),
-		Now:    1623132000, // Static for demonstration.  Use time.Now().Unix().
-		Tmb:    MustDecode("U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"),
-		Typ:    "cyphr.me/msg",
-		Struct: customStruct,
+		Alg: SEAlg(ES256),
+		Now: 1623132000, // Static for demonstration.  Use time.Now().Unix().
+		Tmb: MustDecode("U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"),
+		Typ: "cyphr.me/msg",
+		Msg: "Coz is a cryptographic JSON messaging specification.",
 	}
 
 	coz, err := GoldenKey.SignPay(&pay)

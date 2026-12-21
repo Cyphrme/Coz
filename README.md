@@ -103,6 +103,9 @@ additional application fields.
   specification."`
 - `dig` - Digest of external content. E.g. `"LSgWE4v..."`
 
+In `pay`, `dig` is bare b64ut, and its hash algorithm must align with `alg`.
+To use a digest from a different hash algorithm, use a different field name.
+
 `typ`'s value may be used by applications as desired. The value is recommended
 to denote API information such as versioning, expected fields, and/or other
 application defined programmatic functions. In the first example,

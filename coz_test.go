@@ -134,7 +134,7 @@ func ExamplePay_dig() {
 		Alg: GoldenKey.Alg,
 		Tmb: GoldenKey.Tmb,
 		Typ: "cyphr.me/file",
-		Dig: dig.String(),
+		Dig: dig,
 	}
 
 	coz, err := GoldenKey.SignPay(&pay)
@@ -222,11 +222,16 @@ func ExamplePay_jsonUnmarshalCustomManual() {
 	// {"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create"}
 }
 
+// customNote is a custom [Pay.Struct] field for examples.
+type customNote struct {
+	Note string `json:"note,omitempty"`
+}
+
 // ExamplePay_jsonMarshalCustom demonstrates marshalling Pay with a custom
 // structure.
 func ExamplePay_jsonMarshalCustom() {
-	customStruct := CustomStruct{
-		Msg: "Coz is a cryptographic JSON messaging specification.",
+	customStruct := customNote{
+		Note: "A custom field.",
 	}
 
 	inputPay := Pay{
@@ -234,6 +239,7 @@ func ExamplePay_jsonMarshalCustom() {
 		Now:    1623132000, // Static for demonstration.  Use time.Now().Unix().
 		Tmb:    MustDecode("U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"),
 		Typ:    "cyphr.me/msg/create",
+		Msg:    "Coz is a cryptographic JSON messaging specification.",
 		Struct: customStruct,
 	}
 
@@ -245,32 +251,35 @@ func ExamplePay_jsonMarshalCustom() {
 	fmt.Println(string(s))
 
 	// Output:
-	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification."}
+	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification.","note":"A custom field."}
 }
 
 // ExamplePay_jsonUnmarshalCustom demonstrates unmarshalling Pay with a custom
 // structure.
 func ExamplePay_jsonUnmarshalCustom() {
 	pay := new(Pay)
-	var emptyCustomStruct CustomStruct
+	var emptyCustomStruct customNote
 	pay.Struct = &emptyCustomStruct
-	err := json.Unmarshal([]byte(GoldenPay), &pay)
+	in := `{"msg":"Coz is a cryptographic JSON messaging specification.","alg":"ES256","note":"A custom field."}`
+	err := json.Unmarshal([]byte(in), &pay)
 	if err != nil {
 		fmt.Printf("Unmarshal error: %s\n", err)
 	}
 	fmt.Println(pay)
+	fmt.Println(pay.Msg)
 	fmt.Println(pay.Struct)
 
 	// Output:
-	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification."}
-	// &{Coz is a cryptographic JSON messaging specification.}
+	// {"alg":"ES256","msg":"Coz is a cryptographic JSON messaging specification.","note":"A custom field."}
+	// Coz is a cryptographic JSON messaging specification.
+	// &{A custom field.}
 }
 
 // ExamplePay_String_custom demonstrates [fmt.Stringer] on [Pay] with a custom
 // structure.
 func ExamplePay_String_custom() {
-	customStruct := CustomStruct{
-		Msg: "Coz is a cryptographic JSON messaging specification.",
+	customStruct := customNote{
+		Note: "A custom field.",
 	}
 
 	inputPay := Pay{
@@ -278,12 +287,13 @@ func ExamplePay_String_custom() {
 		Now:    1623132000, // Static for demonstration.  Use time.Now().Unix().
 		Tmb:    MustDecode("U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"),
 		Typ:    "cyphr.me/msg/create",
+		Msg:    "Coz is a cryptographic JSON messaging specification.",
 		Struct: customStruct,
 	}
 	fmt.Println(inputPay)
 
 	// Output:
-	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification."}
+	// {"alg":"ES256","now":1623132000,"tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/msg/create","msg":"Coz is a cryptographic JSON messaging specification.","note":"A custom field."}
 }
 
 // ExamplePay_UnmarshalJSON_duplicate demonstrates that unmarshalling a [Coz.Pay] that has duplicate field
@@ -1257,14 +1267,15 @@ func addVectorSeeds(f *testing.F, pairs bool) {
 }
 
 // TestPay_msgDig checks that [Pay.Msg] and [Pay.Dig] round trip in input
-// order, that a typed [Pay.Struct] carrying `msg` still marshals as before,
-// and that incorrectly typed `msg` and empty or invalid `dig` are rejected.
+// order, that [Pay.Struct] defining `msg` or `dig` is rejected as a duplicate
+// on marshal, and that incorrectly typed `msg` and empty or invalid `dig`
+// are rejected.
 func TestPay_msgDig(t *testing.T) {
 	dig, err := Hash(SHA256, []byte("content"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := Marshal(&Pay{Alg: SEAlg(ES256), Msg: "hi", Dig: dig.String()})
+	b, err := Marshal(&Pay{Alg: SEAlg(ES256), Msg: "hi", Dig: dig})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1277,8 +1288,8 @@ func TestPay_msgDig(t *testing.T) {
 	if err := p.UnmarshalJSON([]byte(in)); err != nil {
 		t.Fatal(err)
 	}
-	if p.Msg != "hi" || p.Dig != dig.String() {
-		t.Errorf("Unmarshal: msg %q, dig %q", p.Msg, p.Dig)
+	if p.Msg != "hi" || !bytes.Equal(p.Dig, dig) {
+		t.Errorf("Unmarshal: msg %q, dig %s", p.Msg, p.Dig)
 	}
 	if b, err = Marshal(&p); err != nil || string(b) != in {
 		t.Errorf("round trip = %s, %v; want %s", b, err, in)
@@ -1287,15 +1298,8 @@ func TestPay_msgDig(t *testing.T) {
 	type withMsg struct {
 		Msg string `json:"msg"`
 	}
-	p = Pay{Struct: &withMsg{}}
-	if err := p.UnmarshalJSON([]byte(`{"alg":"ES256","msg":"hi"}`)); err != nil {
-		t.Fatal(err)
-	}
-	if p.Struct.(*withMsg).Msg != "hi" {
-		t.Errorf("typed Struct msg = %q", p.Struct.(*withMsg).Msg)
-	}
-	if b, err = Marshal(&p); err != nil || string(b) != `{"alg":"ES256","msg":"hi"}` {
-		t.Errorf("typed Struct marshal = %s, %v", b, err)
+	if _, err := Marshal(&Pay{Alg: SEAlg(ES256), Msg: "hi", Struct: &withMsg{Msg: "hi"}}); err == nil {
+		t.Error("Marshal accepted `msg` in both [Pay.Msg] and [Pay.Struct]")
 	}
 
 	for _, c := range []struct {

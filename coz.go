@@ -201,8 +201,9 @@ type Pay struct {
 	Rvk Timestamp `json:"rvk,omitempty"` // e.g. 1623132000
 
 	Msg string `json:"msg,omitempty"` // e.g. "Coz is a cryptographic JSON messaging specification."
-	// Dig is a bare b64ut digest of external content.
-	Dig string `json:"dig,omitempty"` // e.g. "YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"
+	// Dig is a bare b64ut digest of external content. Its hash algorithm must
+	// align with `alg`.
+	Dig B64 `json:"dig,omitempty"` // e.g. "YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"
 
 	// Custom arbitrary struct given by application. Really wish this could be
 	// type Struct, but it appears the only way in Go for this to be compile
@@ -254,15 +255,6 @@ func (p *Pay) MarshalJSON() ([]byte, error) {
 	}
 	if s[0] != '{' {
 		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
-	}
-	// A caller-provided struct may still carry `msg` or `dig`. Write them
-	// where they appear in Struct, as before these became [Pay] fields.
-	if merged, moved, err := p.moveMsgDig(pay, s); err != nil {
-		return nil, err
-	} else if moved && p.can != nil {
-		return Canonical(merged, p.can)
-	} else if moved {
-		return merged, nil
 	}
 	// Concatenate the two, without a comma if either object is empty:
 	bytes := pay[:len(pay)-1] // Remove "}"
@@ -332,9 +324,12 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 			case "msg":
 				err = decodeString(d, &p2.Msg)
 			case "dig":
-				err = decodeString(d, &p2.Dig)
-				if err == nil {
-					err = checkDig(p2.Dig)
+				err = json.UnmarshalDecode(d, &p2.Dig)
+				if err != nil && errors.Is(err, ErrType) {
+					err = fmt.Errorf("/dig: %w", err)
+				}
+				if err == nil && len(p2.Dig) == 0 {
+					err = errorf(ErrEmpty, "/dig: must not be empty")
 				}
 			case "alg":
 				err = decodeString(d, &p2.Alg)
@@ -398,63 +393,6 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 
 	*p = *(*Pay)(p2)
 	return names, nil
-}
-
-// checkDig errors if `dig` is not a non-empty b64ut string.
-func checkDig(dig string) error {
-	var b B64
-	// Quote dig as JSON so escapes in dig stay inside the string.
-	q, _ := json.Marshal(dig)
-	if err := b.UnmarshalJSON(q); err != nil {
-		return fmt.Errorf("/dig: %w", err)
-	}
-	if len(b) == 0 {
-		return errorf(ErrEmpty, "/dig: must not be empty")
-	}
-	return nil
-}
-
-// sameString reports whether v is the JSON string want.
-func sameString(v jsontext.Value, want string) bool {
-	var s string
-	return json.Unmarshal(v, &s) == nil && s == want
-}
-
-// moveMsgDig merges pay, the marshaled standard fields of p, with s, the
-// marshaled [Pay.Struct]. If Struct has `msg` or `dig`, as caller structs did
-// before these became [Pay] fields, moveMsgDig drops them from pay so they
-// stay where Struct puts them, and reports moved. If [Pay.Msg] or [Pay.Dig]
-// is also set to a different value, moveMsgDig errors, since `msg` or `dig`
-// would appear twice.
-func (p *Pay) moveMsgDig(pay, s []byte) (out []byte, moved bool, err error) {
-	var fields map[string]jsontext.Value
-	if err := json.Unmarshal(s, &fields); err != nil {
-		return nil, false, err
-	}
-	_, hasMsg := fields["msg"]
-	_, hasDig := fields["dig"]
-	if !hasMsg && !hasDig {
-		return nil, false, nil
-	}
-	// A typed struct filled by unmarshal repeats `msg` and `dig` from [Pay].
-	// Keep Struct's copy. A different value would write the field twice.
-	if (hasMsg && p.Msg != "" && !sameString(fields["msg"], p.Msg)) ||
-		(hasDig && p.Dig != "" && !sameString(fields["dig"], p.Dig)) {
-		return nil, false, errorf(ErrJSON, "Pay.MarshalJSON: duplicate object member name")
-	}
-	// Remarshal the standard fields without `msg` and `dig`, keeping their
-	// order.
-	p2 := *p
-	p2.Msg, p2.Dig = "", ""
-	if pay, err = Marshal((*pay2)(&p2)); err != nil { // Break infinite Marshal loop
-		return nil, false, err
-	}
-	// Concatenate the two, without a comma if either object is empty:
-	out = pay[:len(pay)-1] // Remove "}"
-	if len(pay) > 2 && len(s) > 2 {
-		out = append(out, ',')
-	}
-	return append(out, s[1:]...), true, nil
 }
 
 // decodeString decodes a JSON string into s.  It is equivalent to
