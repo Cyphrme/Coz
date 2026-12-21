@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"slices"
@@ -160,6 +161,61 @@ func ExamplePay_dig() {
 	// Output:
 	// true
 	// {"pay":{"alg":"ES256","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/file","dig":"YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"}}
+}
+
+// ExampleHshAlg_NewStreamHash streams content through [HshAlg.NewStreamHash]
+// to compute `dig` without buffering it all, signs a Coz whose `pay` carries
+// `dig`, and verifies both the signature and the streamed content against
+// `pay.dig`. See docs/streaming.md.
+func ExampleHshAlg_NewStreamHash() {
+	content := "Coz is a cryptographic JSON messaging specification."
+
+	// Stream the content, such as a file, to compute `dig`. ES256 uses
+	// SHA-256, so `dig` uses SHA-256.
+	h := SHA256.NewStreamHash()
+	if _, err := io.Copy(h, strings.NewReader(content)); err != nil {
+		panic(err)
+	}
+
+	// `dig` is not a field of [Pay], so carry it in [Pay.Struct].
+	type payDig struct {
+		Dig B64 `json:"dig,omitempty"`
+	}
+	pay := Pay{
+		Alg:    GoldenKey.Alg,
+		Tmb:    GoldenKey.Tmb,
+		Typ:    "cyphr.me/file/create",
+		Struct: &payDig{Dig: h.Sum(nil)},
+	}
+	cz, err := GoldenKey.SignPay(&pay)
+	if err != nil {
+		panic(err)
+	}
+
+	// Verify the signature, then stream the received content and compare its
+	// digest with `pay.dig`.
+	ok, err := GoldenKey.VerifyCoz(cz)
+	if err != nil {
+		panic(err)
+	}
+	var p payDig
+	if err := json.Unmarshal(cz.Pay, &p); err != nil {
+		panic(err)
+	}
+	received := strings.NewReader(content)
+	v := SHA256.NewStreamHash()
+	if _, err := io.Copy(v, received); err != nil {
+		panic(err)
+	}
+
+	// Set `sig` to nil for deterministic printout.
+	cz.Sig = nil
+	fmt.Println(ok, bytes.Equal(v.Sum(nil), p.Dig))
+	fmt.Println(cz)
+
+	// Output:
+	// true true
+	// {"pay":{"alg":"ES256","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/file/create","dig":"YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"}}
 }
 
 // ExampleParseDigest parses a bare digest, a labeled digest, and a `coz:`
