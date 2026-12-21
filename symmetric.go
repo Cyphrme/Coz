@@ -43,8 +43,8 @@ const minSymPrvSize = 16
 // Call it from init, like [RegisterSigAlg], because it mutates the exported
 // [Algs] and [SigAlgs] globals.
 //
-// RegisterSymSigAlg panics if impl is nil, if alg is empty, reserved, or
-// already registered, or if params has an unknown Hash, a Hash whose
+// RegisterSymSigAlg panics if impl is nil, if alg is empty, reserved, contains
+// ":", or is already registered, or if params has an unknown Hash, a Hash whose
 // [HshAlg.NewStreamHash] is nil, a PrvSize below [minSymPrvSize], a
 // non-positive SigSize, or an empty or unknown Genus or Family.
 //
@@ -94,6 +94,7 @@ func checkSymName(fn, name string) {
 		name == string(UnknownSigAlg) || name == string(UnknownEncAlg) {
 		panic(fmt.Sprintf("%s: reserved alg name %q", fn, name))
 	}
+	checkAlgName(fn, name)
 }
 
 // checkSymHash panics if h is unknown or does not support streaming, which

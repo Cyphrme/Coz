@@ -104,6 +104,8 @@ func TestRegisterSigAlgPanics(t *testing.T) {
 		{"UnknownSEAlg", testExtAlg{params: validTestParams(string(SEAlgUnknown))}},
 		{"UnknownSigAlg", testExtAlg{params: validTestParams(string(UnknownSigAlg))}},
 		{"UnknownHshAlg", testExtAlg{params: validTestParams(string(UnknownHshAlg))}},
+		{"colon", testExtAlg{params: validTestParams("Ext:Sig")}},
+		{"coz", testExtAlg{params: validTestParams("coz")}},
 		{"core sig", testExtAlg{params: validTestParams(string(ES256))}},
 		{"core hash", testExtAlg{params: validTestParams(string(SHA256))}},
 		{"duplicate", testExtAlg{params: validTestParams("ExtDup")}},
@@ -323,6 +325,8 @@ func TestRegisterHshAlgPanics(t *testing.T) {
 		{"UnknownSEAlg", testExtHshAlg{params: validTestHshParams(string(SEAlgUnknown))}},
 		{"UnknownSigAlg", testExtHshAlg{params: validTestHshParams(string(UnknownSigAlg))}},
 		{"UnknownHshAlg", testExtHshAlg{params: validTestHshParams(string(UnknownHshAlg))}},
+		{"colon", testExtHshAlg{params: validTestHshParams("Ext:Hsh")}},
+		{"coz", testExtHshAlg{params: validTestHshParams("coz")}},
 		{"core hash", testExtHshAlg{params: validTestHshParams(string(SHA256))}},
 		{"core sig", testExtHshAlg{params: validTestHshParams(string(ES256))}},
 		{"duplicate", testExtHshAlg{params: validTestHshParams("ExtHshDup")}},
@@ -443,4 +447,20 @@ func ExampleRegisterHshAlg() {
 	// Output:
 	// LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ <nil>
 	// 32
+}
+
+// TestRegisterSymSigAlgReservedNames checks that RegisterSymSigAlg rejects
+// `alg` labels containing ":" or named "coz".
+func TestRegisterSymSigAlgReservedNames(t *testing.T) {
+	for _, name := range []SigAlg{"Ext:Sym", "coz"} {
+		t.Run(string(name), func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%q: RegisterSymSigAlg did not panic", name)
+				}
+			}()
+			p := SymSigAlgParams{Family: "TestFam", Genus: "TestHMAC", Hash: SHA256, PrvSize: 32, SigSize: 32}
+			RegisterSymSigAlg(name, p, testHMAC{})
+		})
+	}
 }
