@@ -843,8 +843,8 @@ func ExampleTimestamp_marshal() {
 
 	// Output:
 	// {"now":1623132000,"rvk":9007199254740991}
-	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
-	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
+	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
+	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
 // TestTimestampJSON checks that `now` and `rvk` accept only integers from 0
@@ -908,6 +908,26 @@ func TestPayStrictTypes(t *testing.T) {
 		if _, err := GoldenKey.VerifyCoz(cz); (err != nil) != tt.wantErr {
 			t.Errorf("%s: VerifyCoz err = %v", tt.name, err)
 		}
+	}
+}
+
+// TestPay_marshalValue tests that marshaling a [Pay] by value keeps
+// [Pay.Struct] and the input order of `can`, matching marshaling a *Pay.
+func TestPay_marshalValue(t *testing.T) {
+	pay := Pay{Alg: SEAlg(ES256), Typ: "t"}
+	if err := json.Unmarshal([]byte(`{"msg":"m","alg":"ES256","typ":"t","note":"n"}`), &pay); err != nil {
+		t.Fatal(err)
+	}
+	want, err := Marshal(&pay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Marshal(pay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) || !strings.Contains(string(got), `"note"`) {
+		t.Errorf("Marshal(pay) = %s, want %s", got, want)
 	}
 }
 
