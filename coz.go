@@ -144,6 +144,9 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 // typed. Empty is not omitted:
 // "cad":"" errors, while no [Coz.Cad] is fine. See notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
+	if string(bytes.TrimSpace(b)) == "null" { // json/v2 reads null as a no-op.
+		return errorf(ErrNotObject, "must be an object")
+	}
 	cz2 := new(coz2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, cz2, cozOptions)
 	if err != nil {
@@ -292,9 +295,12 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	typed := p.Struct != nil && !isMap
 
 	d := jsontext.NewDecoder(bytes.NewBuffer(b)) // Buffer: parse b without a copy.
-	// Not an object: null is a no-op, and other values error.
+	// Not an object: null and other values error.
 	object := d.PeekKind() == '{'
 	if !object {
+		if d.PeekKind() == 'n' { // json/v2 reads null as a no-op.
+			return nil, errorf(ErrNotObject, "must be an object")
+		}
 		if err = json.Unmarshal(b, p2); err != nil {
 			return nil, jsonErr(err)
 		}

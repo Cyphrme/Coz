@@ -78,7 +78,7 @@
   {"name":"can empty","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\"},\"can\":[],\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"valid"},
   {"name":"key number","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\"},\"key\":5,\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"NOT_OBJECT"},
   {"name":"coz array","op":"verify","key":"golden","coz":"[]","want":"error","code":"NOT_OBJECT"},
-  {"name":"coz null","op":"verify","key":"golden","coz":"null","want":"error","code":"MISSING_PAY"},
+  {"name":"coz null","op":"verify","key":"golden","coz":"null","want":"error","code":"NOT_OBJECT"},
   {"name":"trailing data","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\"},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"} 1","want":"error","code":"JSON"},
   {"name":"duplicate","op":"verify","key":"golden","coz":"{\"pay\":{\"a\":1,\"a\":2},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"DUPLICATE"},
   {"name":"duplicate nested","op":"verify","key":"golden","coz":"{\"pay\":{\"a\":{\"b\":1,\"b\":2}},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"DUPLICATE"},

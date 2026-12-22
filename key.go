@@ -153,6 +153,9 @@ func symThumbprint(c *Key, fn string) (tmb B64, err error) {
 // If [Key.Alg] is present, it then runs [Key.Consistent], which checks that the
 // fields agree and sets [Key.Tmb]. A key without [Key.Alg] is only type checked.
 func (c *Key) UnmarshalJSON(b []byte) error {
+	if string(bytes.TrimSpace(b)) == "null" { // json/v2 reads null as a no-op.
+		return errorf(ErrNotObject, "must be an object")
+	}
 	czk2 := new(key2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, czk2, keyOptions)
 	if err != nil {
@@ -238,12 +241,9 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 // documentation on SignPay.
 func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	p := new(Pay)
-	names, err := p.unmarshal(pay, true)
+	_, err = p.unmarshal(pay, true)
 	if err != nil {
 		return nil, err
-	}
-	if names == nil { // A null `pay` unmarshals without error.
-		return nil, errorf(ErrType, "/pay: must not be null")
 	}
 	// Auto-update `now` if present (non-zero).
 	if p.Now != 0 {
