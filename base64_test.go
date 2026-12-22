@@ -186,6 +186,10 @@ func TestB64UnmarshalJSON(t *testing.T) {
 	if _, err := Decode("!!"); CodeOf(err) != ErrType {
 		t.Errorf("Decode(%q): code %q, want %q", "!!", CodeOf(err), ErrType)
 	}
+	// encoding/base64 would otherwise skip the LF.
+	if _, err := Decode("AA\n"); CodeOf(err) != ErrType {
+		t.Errorf("Decode(%q) = %v, want error %q", "AA\n", err, ErrType)
+	}
 }
 
 // FuzzB64 checks that unmarshaling and decoding arbitrary B64 does not panic,
