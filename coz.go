@@ -27,6 +27,7 @@ import (
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -247,7 +248,7 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	if p.Struct == nil {
 		// `can` keeps the input order, such as `msg` before `alg`.
 		if p.can != nil {
-			return Canonical(pay, p.can)
+			return canonicalPay(pay, p.can)
 		}
 		return pay, nil
 	}
@@ -267,9 +268,30 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	bytes = append(bytes, s[1:]...) // Remove "{"
 
 	if p.can != nil {
-		return Canonical(bytes, p.can)
+		return canonicalPay(bytes, p.can)
 	}
 	return bytes, nil
+}
+
+// canonicalPay returns pay ordered by `can`, the top level names of the JSON p
+// was unmarshaled from. [Canonical] with a []string drops names not in `can`, so
+// fields set on p after unmarshal are appended in marshal order instead of
+// being dropped.
+func canonicalPay(pay []byte, can []string) ([]byte, error) {
+	names, err := Canon(pay)
+	if err != nil {
+		return nil, err
+	}
+	var added []string
+	for _, n := range names {
+		if !slices.Contains(can, n) {
+			added = append(added, n)
+		}
+	}
+	if len(added) == 0 {
+		return Canonical(pay, can)
+	}
+	return Canonical(pay, append(slices.Clone(can), added...))
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
