@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1984" height="1179" viewBox="0 0 1984 1179">
+  <title>Coz Standard Fields</title>
+
+  <!-- Background -->
+  <rect width="1984" height="1179" fill="#ffffff"/>
+
+  <!-- Row backgrounds: blue = key/pay fields, yellow = key-only fields -->
+  <rect x="15" y="74" width="1954" height="62" fill="#a4c2f4"/>
+  <rect x="15" y="138" width="1954" height="62" fill="#a4c2f4"/>
+  <rect x="15" y="202" width="1954" height="62" fill="#a4c2f4"/>
+  <rect x="15" y="266" width="1954" height="61" fill="#a4c2f4"/>
+  <rect x="15" y="329" width="1954" height="62" fill="#a4c2f4"/>
+  <rect x="15" y="393" width="1954" height="62" fill="#a4c2f4"/>
+  <rect x="15" y="457" width="1954" height="61" fill="#a4c2f4"/>
+  <rect x="15" y="520" width="1954" height="62" fill="#ffe59a"/>
+  <rect x="15" y="584" width="1954" height="62" fill="#ffe59a"/>
+  <rect x="15" y="648" width="1954" height="62" fill="#ffe59a"/>
+  <rect x="15" y="712" width="1954" height="61" fill="#ffffff"/>
+  <rect x="15" y="775" width="1954" height="62" fill="#ffffff"/>
+  <rect x="15" y="839" width="1954" height="62" fill="#ffffff"/>
+  <rect x="15" y="903" width="1954" height="73" fill="#ffffff"/>
+  <rect x="15" y="978" width="1954" height="62" fill="#ffffff"/>
+  <rect x="15" y="1042" width="1954" height="62" fill="#ffffff"/>
+  <rect x="15" y="1106" width="1954" height="62" fill="#ffffff"/>
+
+  <!-- Header -->
+  <rect x="15" y="9" width="1954" height="65" fill="#000000"/>
+
+  <!-- Horizontal gridlines (the header bottom edge doubles as the first one) -->
+  <rect x="15" y="136" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="200" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="264" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="327" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="391" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="455" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="518" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="582" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="646" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="710" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="773" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="837" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="901" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="976" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="1040" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="1104" width="1954" height="2" fill="#000000"/>
+  <rect x="15" y="1168" width="1954" height="2" fill="#000000"/>
+
+  <!-- Vertical gridlines -->
+  <rect x="15" y="9" width="2" height="1161" fill="#000000"/>
+  <rect x="129" y="9" width="2" height="1161" fill="#000000"/>
+  <rect x="281" y="9" width="2" height="1161" fill="#000000"/>
+  <rect x="509" y="9" width="2" height="1161" fill="#000000"/>
+  <rect x="1433" y="9" width="2" height="1161" fill="#000000"/>
+  <rect x="1967" y="9" width="2" height="1161" fill="#000000"/>
+
+  <!-- Header labels -->
+  <g font-family="Carlito, Calibri, 'Liberation Sans', Arial, sans-serif" font-size="33" font-weight="bold" fill="#ffffff">
+    <text x="30" y="54">Name</text>
+    <text x="145" y="54">Location</text>
+    <text x="296" y="54">Type</text>
+    <text x="525" y="54">Short Description</text>
+    <text x="1449" y="54">Example</text>
+  </g>
+
+  <!-- Rows: one <text> per cell, y is the text baseline -->
+  <g font-family="Carlito, Calibri, 'Liberation Sans', Arial, sans-serif" font-size="32" fill="#000000">
+    <!-- alg -->
+    <text x="30" y="118">alg</text>
+    <text x="145" y="118">key, pay</text>
+    <text x="296" y="118">String</text>
+    <text x="525" y="118">(Algorithm) Algorithm used to sign and hash messages.</text>
+    <text x="1449" y="118">“ES256”</text>
+    <!-- now -->
+    <text x="30" y="181">now</text>
+    <text x="145" y="181">key, pay</text>
+    <text x="296" y="181">Integer</text>
+    <text x="525" y="181">(Now) Unix timestamp.</text>
+    <text x="1449" y="181">1623132000</text>
+    <!-- tmb -->
+    <text x="30" y="245">tmb</text>
+    <text x="145" y="245">key, pay</text>
+    <text x="296" y="245">b64ut</text>
+    <text x="525" y="245">(Thumbprint) Thumbprint of the key.</text>
+    <text x="1449" y="245">“U5XUZo...”</text>
+    <!-- typ -->
+    <text x="30" y="309">typ</text>
+    <text x="145" y="309">key, pay</text>
+    <text x="296" y="309">String</text>
+    <text x="525" y="309">(Type) Denotes object structure (fields and order).</text>
+    <text x="1449" y="309">“cyphr.me/msg/create”</text>
+    <!-- msg -->
+    <text x="30" y="372">msg</text>
+    <text x="145" y="372">pay</text>
+    <text x="296" y="372">String</text>
+    <text x="525" y="372">(Message) UTF-8 encoded message.</text>
+    <text x="1449" y="372">“Coz is a cryptographic...”</text>
+    <!-- dig -->
+    <text x="30" y="436">dig</text>
+    <text x="145" y="436">pay</text>
+    <text x="296" y="436">b64ut</text>
+    <text x="525" y="436">(Digest) Cryptographic digest.</text>
+    <text x="1449" y="436">“YBG8cU...”</text>
+    <!-- rvk -->
+    <text x="30" y="500">rvk</text>
+    <text x="145" y="500">key, pay</text>
+    <text x="296" y="500">Integer</text>
+    <text x="525" y="500">(Key Revoke) Unix timestamp of key revoke.</text>
+    <text x="1449" y="500">1623132000</text>
+    <!-- tag -->
+    <text x="30" y="564">tag</text>
+    <text x="145" y="564">key</text>
+    <text x="296" y="564">String</text>
+    <text x="525" y="564">(Tag) Human readable, non-programmatic identifier.</text>
+    <text x="1449" y="564">“Zami's Majuscule Key.”</text>
+    <!-- prv -->
+    <text x="30" y="627">prv</text>
+    <text x="145" y="627">key</text>
+    <text x="296" y="627">b64ut</text>
+    <text x="525" y="627">(Private) Private component.</text>
+    <text x="1449" y="627">“bNstg4...”</text>
+    <!-- pub -->
+    <text x="30" y="691">pub</text>
+    <text x="145" y="691">key</text>
+    <text x="296" y="691">b64ut</text>
+    <text x="525" y="691">(Public) Public component.</text>
+    <text x="1449" y="691">“2nTOaF...”</text>
+    <!-- coz -->
+    <text x="30" y="755">coz</text>
+    <text x="145" y="755">root</text>
+    <text x="296" y="755">Object</text>
+    <text x="525" y="755">(Coz) Encapsulates fields [`pay`, `can`, `cad`, `czd`, `key`, `sig`].</text>
+    <text x="1449" y="755">{“coz”:{“pay”: ...,“sig”:“ywctP6...”}}</text>
+    <!-- pay -->
+    <text x="30" y="818">pay</text>
+    <text x="145" y="818">coz</text>
+    <text x="296" y="818">Object</text>
+    <text x="525" y="818">(Payload) encapsulates signed fields.</text>
+    <text x="1449" y="818">“pay”:{“alg”: ...}</text>
+    <!-- key -->
+    <text x="30" y="882">key</text>
+    <text x="145" y="882">coz</text>
+    <text x="296" y="882">Object</text>
+    <text x="525" y="882">(Key) Encapsulates key fields.</text>
+    <text x="1449" y="882">“key”: {“alg”: ...}</text>
+    <!-- can -->
+    <text x="30" y="946">can</text>
+    <text x="145" y="946">coz</text>
+    <text x="296" y="946">Array&lt;String&gt;</text>
+    <text x="525" y="946">(Canon) Array of `pay` field names in order of appearance.</text>
+    <text x="1449" y="946">[“msg”,“alg”,“now”,“tmb”,“typ”]</text>
+    <!-- cad -->
+    <text x="30" y="1022">cad</text>
+    <text x="145" y="1022">coz</text>
+    <text x="296" y="1022">b64ut</text>
+    <text x="525" y="1022">(Canonical digest) Digest of the canonical form of `pay`.</text>
+    <text x="1449" y="1022">“XzrXMG...”</text>
+    <!-- czd -->
+    <text x="30" y="1085">czd</text>
+    <text x="145" y="1085">coz</text>
+    <text x="296" y="1085">b64ut</text>
+    <text x="525" y="1085">(Coz digest) Digest of {“cad”:“...”, “sig”:“...”}.</text>
+    <text x="1449" y="1085">“pLJPWG...”</text>
+    <!-- sig -->
+    <text x="30" y="1149">sig</text>
+    <text x="145" y="1149">coz</text>
+    <text x="296" y="1149">b64ut</text>
+    <text x="525" y="1149">(Signature) Signature over `cad`, the digest of `pay`.</text>
+    <text x="1449" y="1149">“6PGc7F...”</text>
+  </g>
+</svg>
