@@ -549,16 +549,19 @@ Coz takes [Bruce Schneier's](https://www.schneier.com/blog/archives/2022/08/nist
 > update them: in the transition from DES to AES, and the transition from MD4 and
 > MD5 to SHA, SHA-1, and then SHA-3.
 
-Tying a project to fixed primitives has several consequences. Projects that
-use different primitives are often incompatible, and even projects that use
-the same primitives often implement them differently enough to be
-incompatible. Each project tends to implement its primitives directly, which
-duplicates effort. And once a primitive is built in, replacing a broken or
-problematic one can be very difficult, if not impossible.
+Tying projects directly to specific primitives creates four recurring problems:
 
-Coz provides a standardized abstraction layer that reduces this duplicated
-effort, improves compatibility, and lets projects use different primitives as
-needed.
+- **Compatibility** - Projects using different primitives cannot interoperate.
+- **Standardization** - Even with the same primitives, implementations diverge
+  and still fail to interoperate.
+- **Duplication** - Every project re-implements the same signing and encoding
+  plumbing.
+- **Decoupling** - Tightly coupling applications to primitives locks projects
+  in and makes migrating off a broken or aging algorithm slow and painful.
+
+Coz separates applications from cryptographic primitives with one standard
+format, cutting redundant plumbing, keeping implementations compatible, and
+making algorithm upgrades straightforward.
 
 ##### The Debt of Inflexibility
 The cost of tight coupling to cryptographic primitives has been demonstrated
