@@ -410,11 +410,16 @@ func ExampleCoz_String() {
 // TestParseDigest checks rejected digest serializations.
 func TestParseDigest(t *testing.T) {
 	for _, s := range []string{ // All are expected to fail.
-		"",            // A missing value is not a digest.
-		"coz:ES256",   // The "coz:" prefix still needs both an `alg` and a digest.
-		"SHA-512:",    // Labeled form with the digest omitted.
-		"nope:AAAA",   // The label is not a Coz alg. AAAA is valid b64ut, so this rejects the alg.
-		"SHA-256:!!!", // The `alg` is known, and the digest is not b64ut.
+		"",                // A missing value is not a digest.
+		"coz:ES256",       // The "coz:" prefix still needs both an `alg` and a digest.
+		"SHA-512:",        // Labeled form with the digest omitted.
+		"nope:AAAA",       // The label is not a Coz alg. AAAA is valid b64ut, so this rejects the alg.
+		"SHA-256:!!!",     // The `alg` is known, and the digest is not b64ut.
+		"UnknownAlg:AAAA", // Unknown sentinels are in Algs, but are not algs.
+		"UnknownSEAlg:AAAA",
+		"UnknownSigAlg:AAAA",
+		"UnknownEncAlg:AAAA",
+		"UnknownHshAlg:AAAA",
 	} {
 		if _, _, err := ParseDigest(s); err == nil {
 			t.Errorf("ParseDigest(%q) accepted an invalid digest", s)

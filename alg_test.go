@@ -64,9 +64,10 @@ func TestAlgParse(t *testing.T) {
 		{"SHAKE256", "SHAKE256"},
 		{"BLAKE3", "BLAKE3"},
 		{"UnknownAlg", "UnknownAlg"},
-		{"UnknownSigAlg", "UnknownSigAlg"},
-		{"UnknownEncAlg", "UnknownEncAlg"},
-		{"UnknownHshAlg", "UnknownHshAlg"},
+		{"UnknownSigAlg", "UnknownAlg"},
+		{"UnknownEncAlg", "UnknownAlg"},
+		{"UnknownHshAlg", "UnknownAlg"},
+		{"UnknownSEAlg", "UnknownAlg"},
 		{"", "UnknownAlg"},
 		{"foo", "UnknownAlg"},
 	} {
@@ -75,7 +76,7 @@ func TestAlgParse(t *testing.T) {
 		if string(got) != tt.want || string(Parse(tt.in)) != tt.want {
 			t.Errorf("Parse(%q) = %q, want %q", tt.in, got, tt.want)
 		}
-		if tt.want == "UnknownAlg" || tt.want == "UnknownSigAlg" {
+		if tt.want == "UnknownAlg" {
 			if got.Genus() != UnknownGenAlg || got.Family() != UnknownFamAlg ||
 				SigAlg(got).Genus() != UnknownGenAlg || SigAlg(got).Family() != UnknownFamAlg {
 				t.Errorf("Parse(%q): genus or family not unknown", tt.in)
