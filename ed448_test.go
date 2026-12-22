@@ -383,12 +383,13 @@ func TestEd448NewKey(t *testing.T) {
 	if _, err := k.SignPay(&Pay{}); !errors.Is(err, ErrRevoked) {
 		t.Errorf("sign with revoked key: %v", err)
 	}
-	if _, err := k.Revoke(); err != nil {
-		t.Errorf("revoke again: %v", err)
-	}
+	// Compare before revoking again, since a second Revoke sets [Key.Rvk] anew.
 	p := new(Pay)
 	if err := p.UnmarshalJSON(rv.Pay); err != nil || p.Now != p.Rvk || p.Rvk != k.Rvk {
 		t.Errorf("revoke now %d and rvk %d, key rvk %d: %v", p.Now, p.Rvk, k.Rvk, err)
+	}
+	if _, err := k.Revoke(); err != nil {
+		t.Errorf("revoke again: %v", err)
 	}
 }
 
