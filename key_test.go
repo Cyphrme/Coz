@@ -720,6 +720,40 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 	}
 }
 
+// TestSignVerifyCozNil checks that SignCoz and VerifyCoz error on a nil *Coz,
+// and that VerifyCoz errors when [Coz.Pay] is null.
+func TestSignVerifyCozNil(t *testing.T) {
+	k := &GoldenKey
+	cz, err := k.SignPayJSON([]byte("{\"alg\":\"ES256\",\"msg\":\"hi\"}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name string
+		sign bool
+		cz   *Coz
+		code Code
+	}{
+		{"sign nil coz", true, nil, ErrMissingPay},
+		{"verify nil coz", false, nil, ErrMissingPay},
+		{"verify null pay", false, &Coz{Pay: []byte("null"), Sig: cz.Sig}, ErrType},
+	} {
+		var err error
+		if tt.sign {
+			err = k.SignCoz(tt.cz)
+		} else {
+			var ok bool
+			ok, err = k.VerifyCoz(tt.cz)
+			if ok {
+				t.Errorf("%s: verified", tt.name)
+			}
+		}
+		if CodeOf(err) != tt.code {
+			t.Errorf("%s: got %v (%q), want code %q", tt.name, err, CodeOf(err), tt.code)
+		}
+	}
+}
+
 // TestRevokePub checks that Revoke puts `pub` in `pay` for a classical key, and
 // that RevokeWithKey attaches the public key without `prv`.
 func TestRevokePub(t *testing.T) {
