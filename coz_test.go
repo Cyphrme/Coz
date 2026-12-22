@@ -843,8 +843,8 @@ func ExampleTimestamp_marshal() {
 
 	// Output:
 	// {"now":1623132000,"rvk":9007199254740991}
-	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
-	// json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
+	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
+	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
 // TestTimestampJSON checks that `now` and `rvk` accept only integers from 0
@@ -908,6 +908,26 @@ func TestPayStrictTypes(t *testing.T) {
 		if _, err := GoldenKey.VerifyCoz(cz); (err != nil) != tt.wantErr {
 			t.Errorf("%s: VerifyCoz err = %v", tt.name, err)
 		}
+	}
+}
+
+// TestPay_marshalValue tests that marshaling a [Pay] by value keeps
+// [Pay.Struct] and the input order of `can`, matching marshaling a *Pay.
+func TestPay_marshalValue(t *testing.T) {
+	pay := Pay{Alg: SEAlg(ES256), Typ: "t"}
+	if err := json.Unmarshal([]byte(`{"msg":"m","alg":"ES256","typ":"t","note":"n"}`), &pay); err != nil {
+		t.Fatal(err)
+	}
+	want, err := Marshal(&pay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Marshal(pay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) || !strings.Contains(string(got), `"note"`) {
+		t.Errorf("Marshal(pay) = %s, want %s", got, want)
 	}
 }
 
@@ -1369,6 +1389,28 @@ func TestPay_msgDig(t *testing.T) {
 		var p Pay
 		if err := p.UnmarshalJSON([]byte(c.in)); !errors.Is(err, c.code) {
 			t.Errorf("Unmarshal(%s) = %v, want %v", c.in, err, c.code)
+		}
+	}
+}
+
+// TestUnmarshalTopLevelNull checks that unmarshaling a top-level JSON null into
+// a [Coz] or [Pay] errors with [ErrNotObject], like an array, and leaves the
+// receiver unchanged, while a nested `pay`, `key`, or `can` of null stays
+// [ErrType].
+func TestUnmarshalTopLevelNull(t *testing.T) {
+	for _, in := range []string{`null`, ` null `} {
+		cz := Coz{Sig: B64("keep")}
+		if err := json.Unmarshal([]byte(in), &cz); !errors.Is(err, ErrNotObject) || string(cz.Sig) != "keep" {
+			t.Errorf("Coz %q: err = %v, `sig` = %q", in, err, cz.Sig)
+		}
+		p := Pay{Msg: "keep"}
+		if err := json.Unmarshal([]byte(in), &p); !errors.Is(err, ErrNotObject) || p.Msg != "keep" {
+			t.Errorf("Pay %q: err = %v, `msg` = %q", in, err, p.Msg)
+		}
+	}
+	for _, in := range []string{`{"pay":null}`, `{"key":null}`, `{"can":null}`} {
+		if err := json.Unmarshal([]byte(in), new(Coz)); !errors.Is(err, ErrType) {
+			t.Errorf("%s: err = %v, want %v", in, err, ErrType)
 		}
 	}
 }

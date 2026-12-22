@@ -720,6 +720,40 @@ func TestVerifyCozHandBuiltKeyTmb(t *testing.T) {
 	}
 }
 
+// TestSignVerifyCozNil checks that SignCoz and VerifyCoz error on a nil *Coz,
+// and that VerifyCoz errors when [Coz.Pay] is null.
+func TestSignVerifyCozNil(t *testing.T) {
+	k := &GoldenKey
+	cz, err := k.SignPayJSON([]byte("{\"alg\":\"ES256\",\"msg\":\"hi\"}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name string
+		sign bool
+		cz   *Coz
+		code Code
+	}{
+		{"sign nil coz", true, nil, ErrMissingPay},
+		{"verify nil coz", false, nil, ErrMissingPay},
+		{"verify null pay", false, &Coz{Pay: []byte("null"), Sig: cz.Sig}, ErrNotObject},
+	} {
+		var err error
+		if tt.sign {
+			err = k.SignCoz(tt.cz)
+		} else {
+			var ok bool
+			ok, err = k.VerifyCoz(tt.cz)
+			if ok {
+				t.Errorf("%s: verified", tt.name)
+			}
+		}
+		if CodeOf(err) != tt.code {
+			t.Errorf("%s: got %v (%q), want code %q", tt.name, err, CodeOf(err), tt.code)
+		}
+	}
+}
+
 // TestRevokePub checks that Revoke puts `pub` in `pay` for a classical key, and
 // that RevokeWithKey attaches the public key without `prv`.
 func TestRevokePub(t *testing.T) {
@@ -822,4 +856,16 @@ func FuzzSignVerify(f *testing.F) {
 			t.Fatalf("%s: changed coz still verifies: %s -> %s", k.Alg, out, mut)
 		}
 	})
+}
+
+// TestKeyUnmarshalTopLevelNull checks that unmarshaling a top-level JSON null
+// into a [Key] errors with [ErrNotObject], like an array, and leaves the
+// receiver unchanged.
+func TestKeyUnmarshalTopLevelNull(t *testing.T) {
+	for _, in := range []string{`null`, ` null `} {
+		k := Key{Tag: "keep"}
+		if err := json.Unmarshal([]byte(in), &k); CodeOf(err) != ErrNotObject || k.Tag != "keep" {
+			t.Errorf("Key %q: err = %v, [Key.Tag] = %q", in, err, k.Tag)
+		}
+	}
 }

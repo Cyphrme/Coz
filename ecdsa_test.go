@@ -239,3 +239,92 @@ func TestECDSAInvalidPub(t *testing.T) {
 		}
 	}
 }
+
+// TestECDSAHelpers checks that ToPubEcdsa, IsLowS, ToLowS, and ECDSAToLowSSig
+// handle edge cases without panicking or changing coz on error.
+func TestECDSAHelpers(t *testing.T) {
+	k, err := NewKey(SEAlg(ES256))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// ToPubEcdsa returns nil on a short `pub` or a key with no stdlib curve.
+	if k.ToPubEcdsa() == nil {
+		t.Error("ToPubEcdsa returned nil for a valid ES256 key")
+	}
+	for name, bad := range map[string]*Key{
+		"short pub": {Alg: SEAlg(ES256), Pub: k.Pub[:10]},
+		"long pub":  {Alg: SEAlg(ES256), Pub: append(bytes.Clone(k.Pub), 0)},
+		"empty pub": {Alg: SEAlg(ES256)},
+		"ES256k":    {Alg: SEAlg(ES256k), Pub: make(B64, SEAlg(ES256k).PubSize())},
+		"Ed25519":   {Alg: SEAlg(Ed25519), Pub: make(B64, 32)},
+	} {
+		if bad.ToPubEcdsa() != nil {
+			t.Errorf("%s: ToPubEcdsa should return nil", name)
+		}
+	}
+
+	// IsLowS and ToLowS error on s outside [0, N) and (0, N).
+	n := curveOrders[ES256]
+	for _, s := range []*big.Int{nil, big.NewInt(-1), n, new(big.Int).Add(n, big.NewInt(1))} {
+		if _, err := IsLowS(k, s); err == nil {
+			t.Errorf("IsLowS(%v) should error", s)
+		}
+	}
+	for _, s := range []*big.Int{nil, big.NewInt(-1), big.NewInt(0), new(big.Int).Set(n), new(big.Int).Add(n, big.NewInt(1))} {
+		v := new(big.Int)
+		if s != nil {
+			v.Set(s)
+		}
+		if err := ToLowS(k, s); err == nil || (s != nil && s.Cmp(v) != 0) {
+			t.Errorf("ToLowS(%v) = %v, s is now %v; want error and s unchanged", v, err, s)
+		}
+	}
+	if low, err := IsLowS(k, big.NewInt(0)); err != nil || !low {
+		t.Errorf("IsLowS(0) = %t, %v", low, err)
+	}
+
+	// An external ECDSA `alg` has no known curve order, so IsLowS and ToLowS error.
+	p := validTestParams("ExtECDSA")
+	p.Genus = ECDSA
+	registerForTest(t, "ExtECDSA", testExtAlg{params: p})
+	ext := &Key{Alg: "ExtECDSA"}
+	if _, err := IsLowS(ext, big.NewInt(1)); err == nil {
+		t.Error("IsLowS should error for an external ECDSA alg")
+	}
+	if err := ToLowS(ext, big.NewInt(1)); err == nil {
+		t.Error("ToLowS should error for an external ECDSA alg")
+	}
+
+	// ECDSAToLowSSig leaves coz unchanged when the signature does not verify,
+	// and succeeds when `czd` is set for the high-S `sig`.
+	cz, err := k.SignPayJSON([]byte(`{"alg":"ES256","msg":"hi"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	low := bytes.Clone(cz.Sig)
+	highS := new(big.Int).Sub(n, new(big.Int).SetBytes(cz.Sig[32:]))
+	high := PadInts(new(big.Int).SetBytes(cz.Sig[:32]), highS, 64)
+
+	bad := &Coz{Pay: cz.Pay, Sig: bytes.Clone(high)}
+	bad.Sig[0] ^= 1
+	before := bytes.Clone(bad.Sig)
+	if err := ECDSAToLowSSig(k, bad); err == nil || !bytes.Equal(bad.Sig, before) {
+		t.Errorf("invalid sig: err %v, sig changed %t", err, !bytes.Equal(bad.Sig, before))
+	}
+
+	cz.Sig = bytes.Clone(high)
+	if err := cz.MetaWithAlg(k.Alg); err != nil {
+		t.Fatal(err)
+	}
+	highCzd := bytes.Clone(cz.Czd)
+	if err := ECDSAToLowSSig(k, cz); err != nil {
+		t.Fatalf("ECDSAToLowSSig with czd set: %v", err)
+	}
+	if !bytes.Equal(cz.Sig, low) || bytes.Equal(cz.Czd, highCzd) {
+		t.Fatal("ECDSAToLowSSig did not restore low-S sig and recompute czd")
+	}
+	if ok, err := k.VerifyCoz(cz); !ok || err != nil {
+		t.Fatalf("repaired coz with czd: %t, %v", ok, err)
+	}
+}

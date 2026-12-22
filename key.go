@@ -153,6 +153,9 @@ func symThumbprint(c *Key, fn string) (tmb B64, err error) {
 // If [Key.Alg] is present, it then runs [Key.Consistent], which checks that the
 // fields agree and sets [Key.Tmb]. A key without [Key.Alg] is only type checked.
 func (c *Key) UnmarshalJSON(b []byte) error {
+	if string(bytes.TrimSpace(b)) == "null" { // json/v2 reads null as a no-op.
+		return errorf(ErrNotObject, "must be an object")
+	}
 	czk2 := new(key2) // Break infinite unmarshal loop
 	err := json.Unmarshal(b, czk2, keyOptions)
 	if err != nil {
@@ -238,12 +241,9 @@ func (c *Key) SignPayRaw(p *Pay) (coz *Coz, err error) {
 // documentation on SignPay.
 func (c *Key) SignPayJSON(pay jsontext.Value) (coz *Coz, err error) {
 	p := new(Pay)
-	names, err := p.unmarshal(pay, true)
+	_, err = p.unmarshal(pay, true)
 	if err != nil {
 		return nil, err
-	}
-	if names == nil { // A null `pay` unmarshals without error.
-		return nil, errorf(ErrType, "/pay: must not be null")
 	}
 	// Auto-update `now` if present (non-zero).
 	if p.Now != 0 {
@@ -300,6 +300,9 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 // `pay.now` if present, SignCoz also updates [Coz.Pay] to match the signed
 // payload. See documentation on SignPay.
 func (c *Key) SignCoz(cz *Coz) (err error) {
+	if cz == nil {
+		return errorf(ErrMissingPay, "SignCoz: nil coz")
+	}
 	coz, err := c.SignPayJSON(cz.Pay)
 	if err != nil {
 		return err
@@ -352,9 +355,16 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 // VerifyCoz works with contextual cozies that lack `pay.alg` and/or `pay.tmb` and
 // uses key as a source of truth.  Always returns false on error.
 func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
+	if cz == nil {
+		return false, errorf(ErrMissingPay, "VerifyCoz: nil coz")
+	}
 	p := new(Pay)
-	if _, err := p.unmarshal(cz.Pay, false); err != nil {
+	names, err := p.unmarshal(cz.Pay, false)
+	if err != nil {
 		return false, err
+	}
+	if names == nil { // A null `pay` unmarshals without error.
+		return false, errorf(ErrType, "/pay: must not be null")
 	}
 	if p.Alg != "" && c.Alg != p.Alg {
 		return false, errorf(ErrAlgMismatch, "VerifyCoz: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
