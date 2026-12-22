@@ -30,7 +30,7 @@ func (h coreHshAlg) Hash(msg []byte) (B64, error) {
 // shakeHshAlg implements [HshAlgImpl] for SHAKE, producing HashSize bytes.
 type shakeHshAlg struct {
 	params Params
-	shake  func(out, msg []byte)
+	shake  func(msg []byte, size int) []byte
 	newXOF func() *sha3.SHAKE
 }
 
@@ -46,9 +46,7 @@ func (h shakeHshAlg) NewStreamHash() hash.Hash {
 // Hash implements [HshAlgImpl]. SHAKE permits any output size; Hash returns
 // the static size HashSize.
 func (h shakeHshAlg) Hash(msg []byte) (B64, error) {
-	digest := make([]byte, h.params.HashSize)
-	h.shake(digest, msg)
-	return digest, nil
+	return h.shake(msg, h.params.HashSize), nil
 }
 
 // shakeHash adapts a SHAKE XOF to [hash.Hash] with a fixed output size.
@@ -176,7 +174,7 @@ var shake128 = shakeHshAlg{
 		Name: string(SHAKE128), Genus: SHA3, Family: SHA, Hash: SHAKE128,
 		HashSize: 32,
 	},
-	shake:  shakeSum128,
+	shake:  sha3.SumSHAKE128,
 	newXOF: sha3.NewSHAKE128,
 }
 
@@ -187,14 +185,6 @@ var shake256 = shakeHshAlg{
 		Name: string(SHAKE256), Genus: SHA3, Family: SHA, Hash: SHAKE256,
 		HashSize: 64,
 	},
-	shake:  shakeSum256,
+	shake:  sha3.SumSHAKE256,
 	newXOF: sha3.NewSHAKE256,
 }
-
-// shakeSum128 writes SHAKE128(msg) of len(out) bytes to out, matching the
-// (out, msg) argument order of [shakeHshAlg.shake].
-func shakeSum128(out, msg []byte) { copy(out, sha3.SumSHAKE128(msg, len(out))) }
-
-// shakeSum256 writes SHAKE256(msg) of len(out) bytes to out, matching the
-// (out, msg) argument order of [shakeHshAlg.shake].
-func shakeSum256(out, msg []byte) { copy(out, sha3.SumSHAKE256(msg, len(out))) }

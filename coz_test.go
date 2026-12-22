@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math/big"
 	"os"
 	"reflect"
 	"slices"
@@ -1411,6 +1412,43 @@ func TestUnmarshalTopLevelNull(t *testing.T) {
 	for _, in := range []string{`{"pay":null}`, `{"key":null}`, `{"can":null}`} {
 		if err := json.Unmarshal([]byte(in), new(Coz)); !errors.Is(err, ErrType) {
 			t.Errorf("%s: err = %v, want %v", in, err, ErrType)
+		}
+	}
+}
+
+// TestPadInts checks that [PadInts] left pads r and s to half of size each and
+// panics with a [PadInts] message on bad inputs instead of a slice bounds panic.
+func TestPadInts(t *testing.T) {
+	one := big.NewInt(1)
+	for _, c := range []struct {
+		name string
+		r, s *big.Int
+		size int
+		want B64
+	}{
+		{"ok", big.NewInt(1), big.NewInt(2), 4, B64{0, 1, 0, 2}},
+		{"zero", one, one, 0, nil},
+		{"negative", one, one, -2, nil},
+		{"odd", one, one, 3, nil},
+		{"nil r", nil, one, 4, nil},
+		{"nil s", one, nil, 4, nil},
+		{"r too big", big.NewInt(0x10000), one, 4, nil},
+		{"s too big", one, big.NewInt(0x10000), 4, nil},
+	} {
+		var got B64
+		var p any
+		func() {
+			defer func() { p = recover() }()
+			got = PadInts(c.r, c.s, c.size)
+		}()
+		if c.want != nil {
+			if p != nil || !bytes.Equal(got, c.want) {
+				t.Errorf("%s: got %x, panic %v", c.name, got, p)
+			}
+			continue
+		}
+		if msg, ok := p.(string); !ok || !strings.HasPrefix(msg, "PadInts: ") {
+			t.Errorf("%s: panic = %v, want a PadInts error", c.name, p)
 		}
 	}
 }
