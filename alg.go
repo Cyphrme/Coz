@@ -146,6 +146,13 @@ func Parse(s string) Alg {
 
 // Parse parses the name s into Alg, or UnknownAlg if s is not a known `alg`.
 func (a *Alg) Parse(s string) {
+	// The unknown sentinels, such as "UnknownSigAlg", are in [Algs] so that
+	// they cannot be registered, but they are not algs.
+	switch s {
+	case string(UnknownAlg), string(UnknownSigAlg), string(UnknownEncAlg), string(UnknownHshAlg):
+		*a = UnknownAlg
+		return
+	}
 	if alg, ok := Algs[s]; ok {
 		*a = alg
 	} else {
