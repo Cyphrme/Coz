@@ -6,6 +6,7 @@ import (
 	"hash"
 	"maps"
 	"math"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -161,13 +162,22 @@ func init() {
 	})
 }
 
+// checkAlgName panics if name is reserved. The spec forbids ":" in `alg` labels
+// because ":" delimits the `<alg>:<b64ut>` serialization, and "coz" collides
+// with [ParseDigest]'s optional `coz:` prefix.
+func checkAlgName(fn, name string) {
+	if strings.Contains(name, ":") || name == "coz" {
+		panic(fmt.Sprintf("%s: reserved alg name %q", fn, name))
+	}
+}
+
 // RegisterSigAlg registers the signing algorithm impl under impl.Params().Name.
 // Call it from init, like [crypto.RegisterHash] or [image.RegisterFormat],
 // because it mutates the exported [Algs] and [SigAlgs] globals.
 //
-// RegisterSigAlg panics if impl is nil, if Params.Name is empty, reserved, or
-// already registered, or if Params has an unknown Hash, a non-positive key or
-// signature size, or an empty or unknown Genus or Family.
+// RegisterSigAlg panics if impl is nil, if Params.Name is empty, reserved,
+// contains ":", or is already registered, or if Params has an unknown Hash, a
+// non-positive key or signature size, or an empty or unknown Genus or Family.
 func RegisterSigAlg(impl SigAlgImpl) {
 	if impl == nil {
 		panic("RegisterSigAlg: impl must not be nil")
@@ -180,6 +190,7 @@ func RegisterSigAlg(impl SigAlgImpl) {
 	if name == string(SEAlgUnknown) {
 		panic(fmt.Sprintf("RegisterSigAlg: reserved alg name %q", name))
 	}
+	checkAlgName("RegisterSigAlg", name)
 	if p.Hash.Size() == 0 {
 		panic(fmt.Sprintf("RegisterSigAlg: %q has unknown hash %q", name, p.Hash))
 	}
@@ -266,9 +277,10 @@ type StreamHasher interface {
 // Call it from init, like [crypto.RegisterHash] or [image.RegisterFormat],
 // because it mutates the exported [Algs] and [HshAlgs] globals.
 //
-// RegisterHshAlg panics if impl is nil, if Params.Name is empty or already
-// registered, or if Params has a Hash other than its Name, a non-positive
-// HashSize, an empty or unknown Genus, or an empty or unknown Family.
+// RegisterHshAlg panics if impl is nil, if Params.Name is empty, reserved,
+// contains ":", or is already registered, or if Params has a Hash other than
+// its Name, a non-positive HashSize, an empty or unknown Genus, or an empty or
+// unknown Family.
 func RegisterHshAlg(impl HshAlgImpl) {
 	if impl == nil {
 		panic("RegisterHshAlg: impl must not be nil")
@@ -281,6 +293,7 @@ func RegisterHshAlg(impl HshAlgImpl) {
 	if name == string(SEAlgUnknown) {
 		panic(fmt.Sprintf("RegisterHshAlg: reserved alg name %q", name))
 	}
+	checkAlgName("RegisterHshAlg", name)
 	if p.Hash != "" && p.Hash != HshAlg(name) {
 		panic(fmt.Sprintf("RegisterHshAlg: %q has Hash %q, want itself", name, p.Hash))
 	}
