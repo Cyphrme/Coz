@@ -27,7 +27,6 @@ import (
 	"io"
 	"math/big"
 	"reflect"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -217,7 +216,7 @@ type Pay struct {
 	Struct any `json:"-"`
 
 	// Maintain round trip order for json.Unmarshal.
-	can []string `json:"-"`
+	unmarshalCan []string `json:"-"`
 }
 
 // Coz returns a new coz with only Pay populated.
@@ -262,26 +261,16 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 		out = append(out, s[1:]...) // Remove "{"
 	}
 
-	if p.can != nil {
-		// Keep input key order from `can`, and append any fields added after
-		// unmarshal so [Canonical] does not drop them.
+	if p.unmarshalCan != nil {
+		// Keep input key order from `unmarshalCan`, and append any fields
+		// added after unmarshal so [Canonical] does not drop them.
 		names, err := Canon(out)
 		if err != nil {
 			return nil, err
 		}
-		can := p.can
-		cloned := false
-		for _, n := range names {
-			if !slices.Contains(can, n) {
-				if !cloned {
-					// Clone once so append does not write into p.can.
-					can = slices.Clone(p.can)
-					cloned = true
-				}
-				can = append(can, n)
-			}
-		}
-		return Canonical(out, can)
+		// Full slice expression avoids mutating the caller's backing array;
+		// [Canonical] deduplicates.
+		return Canonical(out, append(p.unmarshalCan[:len(p.unmarshalCan):len(p.unmarshalCan)], names...))
 	}
 	return out, nil
 }
@@ -303,7 +292,8 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
-	// Struct tag order is canonical for typed structs, so don't set `can`.
+	// Struct tag order is canonical for typed structs, so don't set
+	// `unmarshalCan`.
 	// A map from a prior unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
 	typed := p.Struct != nil && !isMap
@@ -401,10 +391,10 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via `can` for correct remarshal.
-		// TODO BUG: However, any intervening mutations are lost.
+		// Preserve input JSON key order via `unmarshalCan` for correct
+		// remarshal.
 		if len(names) > 0 {
-			p2.can = names
+			p2.unmarshalCan = names
 		}
 		if len(m) > 0 {
 			p2.Struct = m
