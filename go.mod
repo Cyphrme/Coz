@@ -1,6 +1,6 @@
 module github.com/cyphrme/coz
 
-go 1.27.3
+go 1.27.0
 
 require (
 	filippo.io/edwards25519 v1.1.1

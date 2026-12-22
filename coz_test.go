@@ -777,14 +777,14 @@ func Test_checkJSON(t *testing.T) {
 	}
 }
 
-// Example_rvk_max_size demonstrates RVK_MAX_SIZE enforcement for revoke messages.
+// Example_rvk_max_size demonstrates MaxRvkSize enforcement for revoke messages.
 func Example_rvk_max_size() {
 	// Save original and restore after test.
-	original := RVK_MAX_SIZE
-	defer func() { RVK_MAX_SIZE = original }()
+	original := MaxRvkSize
+	defer func() { MaxRvkSize = original }()
 
 	// Set a very small limit for testing.
-	RVK_MAX_SIZE = 50
+	MaxRvkSize = 50
 
 	// A revoke payload that exceeds the limit.
 	p := &Pay{}
@@ -798,14 +798,14 @@ func Example_rvk_max_size() {
 	err = json.Unmarshal(normal, p2)
 	fmt.Println(err)
 
-	// Setting RVK_MAX_SIZE to 0 disables the limit.
-	RVK_MAX_SIZE = 0
+	// Setting MaxRvkSize to 0 disables the limit.
+	MaxRvkSize = 0
 	p3 := &Pay{}
 	err = json.Unmarshal(oversized, p3)
 	fmt.Println(err)
 
 	// Output:
-	// Pay.UnmarshalJSON: revoke message size 101 exceeds RVK_MAX_SIZE 50
+	// Pay.UnmarshalJSON: revoke message size 101 exceeds MaxRvkSize 50
 	// <nil>
 	// <nil>
 }

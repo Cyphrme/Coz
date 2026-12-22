@@ -227,7 +227,7 @@ func (a Alg) Params() Params {
 		Name:   string(a),
 		Genus:  UnknownGenAlg,
 		Family: UnknownFamAlg,
-		Use:    UseUnknown,
+		Use:    UnknownUse,
 		Hash:   UnknownHshAlg,
 	}
 }
@@ -259,7 +259,7 @@ const (
 ////////////////
 
 const (
-	SEAlgUnknown SEAlg = "UnknownSEAlg"
+	UnknownSEAlg SEAlg = "UnknownSEAlg"
 )
 
 // SigAlg returns SEAlg as type SigAlg, or UnknownSigAlg if SEAlg is not a signature `alg`.
@@ -273,10 +273,10 @@ func (se SEAlg) SigAlg() SigAlg {
 	return UnknownSigAlg
 }
 
-// Parse parses the name s into SEAlg, or SEAlgUnknown if s is not a known
+// Parse parses the name s into SEAlg, or UnknownSEAlg if s is not a known
 // signing or encryption `alg`.
 func (se *SEAlg) Parse(s string) {
-	*se = SEAlgUnknown
+	*se = UnknownSEAlg
 	if _, ok := lookupSEParams(SEAlg(s)); ok {
 		*se = SEAlg(s)
 	}
@@ -330,8 +330,8 @@ func (se SEAlg) PrvSize() int {
 //  SigAlg
 ////////////////
 
-// FamAlg returns the family of SigAlg.
-func (s SigAlg) FamAlg() FamAlg {
+// Family returns the family of SigAlg.
+func (s SigAlg) Family() FamAlg {
 	if e, ok := lookupAlgEntry(s); ok {
 		return e.params.Family
 	}
@@ -423,7 +423,7 @@ func (h HshAlg) NewStreamHash() hash.Hash {
 ////////////////
 
 const (
-	UseUnknown Use = "UnknownUse"
+	UnknownUse Use = "UnknownUse"
 	SigUse     Use = "sig" // "Signing Use"
 	EncUse     Use = "enc" // "Encryption Use"
 	HshUse     Use = "hsh" // "Hash Use"
@@ -440,14 +440,14 @@ func (a Alg) Use() Use {
 	if _, ok := lookupHshAlgEntry(HshAlg(a)); ok {
 		return HshUse
 	}
-	return UseUnknown
+	return UnknownUse
 }
 
-// Parse parses the name s into Use, or UseUnknown if s is not a known use.
+// Parse parses the name s into Use, or UnknownUse if s is not a known use.
 func (u *Use) Parse(s string) {
 	switch Use(s) {
 	default:
-		*u = UseUnknown
+		*u = UnknownUse
 	case SigUse:
 		*u = SigUse
 	case EncUse:
@@ -457,7 +457,7 @@ func (u *Use) Parse(s string) {
 	}
 }
 
-// ParseUse returns the Use named s, or UseUnknown if s is not a known use.
+// ParseUse returns the Use named s, or UnknownUse if s is not a known use.
 func ParseUse(s string) Use {
 	var u Use
 	u.Parse(s)
