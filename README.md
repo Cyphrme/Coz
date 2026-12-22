@@ -59,8 +59,8 @@ algorithm for `tmb`, `cad`, `czd`, and `dig` must align with the key's `alg`.
 | now  | key, pay | integer       | Unix timestamp.                            |
 | tmb  | key, pay | b64ut         | Thumbprint of the key.                     |
 | typ  | key, pay | string        | Object structure (fields and order).       |
-| msg  | key, pay | string        | UTF-8 encoded message.                     |
-| dig  | key, pay | b64ut         | Cryptographic digest.                      |
+| msg  | pay      | string        | UTF-8 encoded message.                     |
+| dig  | pay      | b64ut         | Cryptographic digest.                      |
 | rvk  | key, pay | integer       | Unix timestamp of key revoke.              |
 | tag  | key      | string        | Human readable, non-programmatic label.    |
 | prv  | key      | b64ut         | Private component.                         |
@@ -443,6 +443,10 @@ Coz currently supports the signing algs ES224, ES256, ES384, ES512, ES256k,
 Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12-381, and MLDSA65-Ed25519, and the
 hashing algs SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224, SHA3-256, SHA3-384,
 SHA3-512, SHAKE128, SHAKE256, and BLAKE3.
+
+No symmetric signing algs are built in. Symmetric signing is supported by
+the core interface, and symmetric signing algs, such as HS256 and HS512 in
+[CozGoX][CozGoX], are registered externally with `RegisterSymSigAlg`.
 
 ## Coz Verifier
 The Coz verifier is an in-browser tool for signing and verifying.

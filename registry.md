@@ -18,6 +18,11 @@ This registry defines the normative parameters for each `alg` in Coz.
 | BLS12-381       | BLS            | EC        | sig | BLS12-381  | SHA-256  | 32       | 43          | 96      | 128        | 32      | 43         | 48      | 64         |
 | MLDSA65-Ed25519 | CompositeMLDSA | Composite | sig |            | SHA-512  | 64       | 86          | 1984    | 2646       | 64      | 86         | 3373    | 4498       |
 
+No symmetric signing algs are built in. Symmetric signing is supported by
+the core interface, and symmetric signing algs, such as HS256 and HS512 in
+[CozGoX](https://github.com/Cyphrme/CozGoX), are registered externally
+with `RegisterSymSigAlg`.
+
 ## Hashing
 
 | Name     | Genus | Family | Use | HashSize | HashSizeB64 |
