@@ -60,13 +60,28 @@ type shakeHash struct {
 // Write implements [hash.Hash].
 func (s *shakeHash) Write(p []byte) (int, error) { return s.xof.Write(p) }
 
-// Sum implements [hash.Hash]. Sum copies the XOF state before reading size
-// bytes, so Sum does not change the state, matching the [hash.Hash] contract.
-// Stdlib [*sha3.SHAKE] has no Clone, but a copy is a clone: its state holds no
-// pointers that Read mutates through.
+// Sum implements [hash.Hash]. Sum clones the XOF state with
+// [*sha3.SHAKE.AppendBinary] and [*sha3.SHAKE.UnmarshalBinary] before reading
+// size bytes, so Sum does not change the state, matching the [hash.Hash]
+// contract. Stdlib [*sha3.SHAKE] has no public Clone, and marshaling is the
+// contract-guaranteed way to copy its state.
 func (s *shakeHash) Sum(b []byte) []byte {
 	out := make([]byte, s.size)
-	xof := *s.xof // Copy the XOF so Read does not change s.xof.
+	// Performance: a marshaled SHAKE state is 207 bytes, so a 256-byte stack
+	// buffer avoids a heap allocation.
+	var state [256]byte
+	enc, _ := s.xof.AppendBinary(state[:0])
+
+	// UnmarshalBinary checks the destination's rate instead of restoring it,
+	// and the zero [sha3.SHAKE] is SHAKE256, so SHAKE128 starts from a fresh
+	// SHAKE128.
+	var xof sha3.SHAKE
+	if s.xof.BlockSize() != xof.BlockSize() {
+		xof = *sha3.NewSHAKE128()
+	}
+	if err := xof.UnmarshalBinary(enc); err != nil {
+		panic(err) // Unreachable for a state marshaled by the same variant.
+	}
 	xof.Read(out)
 	return append(b, out...)
 }
