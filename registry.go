@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"hash"
 	"maps"
-	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -257,7 +256,7 @@ func fillB64Sizes(p *Params) {
 // b64Size returns the length of the unpadded base64 encoding of sizeInBytes
 // bytes.
 func b64Size(sizeInBytes int) int {
-	return int(math.Ceil(float64(4*sizeInBytes) / 3))
+	return b64ut.EncodedLen(sizeInBytes)
 }
 
 // HshAlgImpl implements a hash algorithm.

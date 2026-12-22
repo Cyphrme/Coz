@@ -230,7 +230,7 @@ func (p *Pay) Coz() (coz *Coz, err error) {
 // String implements [fmt.Stringer].
 // On error, returns the error as a string.
 func (p Pay) String() string {
-	b, err := p.MarshalJSON()
+	b, err := Marshal(p)
 	if err != nil {
 		return err.Error()
 	}
@@ -354,6 +354,10 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 				err = decodeString(d, &p2.Typ)
 			case "rvk":
 				err = json.UnmarshalDecode(d, &p2.Rvk)
+				// Enforce revoke message max size early to stop parsing oversized revokes.
+				if err == nil && p2.Rvk > 0 && MaxRvkSize > 0 && len(b) > MaxRvkSize {
+					return nil, errorf(ErrRevokeSize, "Pay.UnmarshalJSON: revoke message size %d exceeds MaxRvkSize %d", len(b), MaxRvkSize)
+				}
 			default:
 				var v jsontext.Value
 				v, err = d.ReadValue()
@@ -432,17 +436,22 @@ func decodeString[T ~string](d *jsontext.Decoder, s *T) error {
 // For ECDSA, Coz's [Key.Pub] and [Coz.Sig] is left padded concatenation of X || Y and R
 // || S respectively.
 func PadInts(r, s *big.Int, size int) (out B64) {
-	if !(size%2 == 0) {
-		panic("size must be even.")
+	if size <= 0 || size%2 != 0 {
+		panic("PadInts: size must be positive and even")
+	}
+	if r == nil || s == nil {
+		panic("PadInts: r and s must not be nil")
 	}
 
 	out = make([]byte, size)
 	half := size / 2
 
 	rb := r.Bytes()
-	copy(out[half-len(rb):], rb)
-
 	sb := s.Bytes()
+	if len(rb) > half || len(sb) > half {
+		panic("PadInts: r or s is too large for size")
+	}
+	copy(out[half-len(rb):], rb)
 	copy(out[half+(half-(len(sb))):], sb)
 
 	return out
