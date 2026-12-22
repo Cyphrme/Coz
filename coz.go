@@ -397,11 +397,6 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 	}
 
-	// Enforce revoke message max size to prevent DoS attacks.
-	if p2.Rvk > 0 && MaxRvkSize > 0 && len(b) > MaxRvkSize {
-		return nil, errorf(ErrRevokeSize, "Pay.UnmarshalJSON: revoke message size %d exceeds MaxRvkSize %d", len(b), MaxRvkSize)
-	}
-
 	*p = *(*Pay)(p2)
 	return names, nil
 }
