@@ -553,10 +553,8 @@ func ParseDigest(s string) (alg Alg, digest B64, err error) {
 		return "", nil, errorf(ErrType, "ParseDigest: invalid labeled digest %q", s)
 	}
 
-	// The unknown sentinels, such as "UnknownSigAlg", are in [Algs], but they
-	// are not algs, so reject any label without a hash size.
 	alg = Parse(label)
-	if alg.Hash().Size() == 0 {
+	if alg == UnknownAlg {
 		return "", nil, errorf(ErrUnknownAlg, "ParseDigest: unknown alg %q", label)
 	}
 	digest, err = Decode(b64)
