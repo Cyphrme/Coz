@@ -26,7 +26,7 @@ import (
 
 func main() {
 	// Generate an ES256 key.
-	key, err := coz.NewKey(coz.SEAlg(coz.ES256))
+	key, err := coz.NewSigningKey(coz.ES256)
 	if err != nil {
 		panic(err)
 	}
@@ -66,8 +66,7 @@ func main() {
 }
 ```
 
-`NewKey` takes a `SEAlg`, so `ES256` is converted with
-`coz.SEAlg(coz.ES256)`. `typ` follows the `<auth>/<noun>[/<noun>...]/<verb>`
+`typ` follows the `<auth>/<noun>[/<noun>...]/<verb>`
 grammar, here `"cyphr.me/msg/create"`. `Coz.Pay` holds the raw JSON `pay`,
 so unmarshal it into a `Pay` to read `msg`.
 
