@@ -420,6 +420,8 @@ func TestParseDigest(t *testing.T) {
 		"UnknownSigAlg:AAAA",
 		"UnknownEncAlg:AAAA",
 		"UnknownHshAlg:AAAA",
+		"SHA-256:AAAA",            // A labeled digest must be the hash size, here 32 bytes.
+		"ES256:" + GoldenTmb[:42], // A labeled digest shorter than the hash size.
 	} {
 		if _, _, err := ParseDigest(s); err == nil {
 			t.Errorf("ParseDigest(%q) accepted an invalid digest", s)
@@ -934,6 +936,31 @@ func TestPay_marshalValue(t *testing.T) {
 	}
 	if string(got) != string(want) || !strings.Contains(string(got), `"note"`) {
 		t.Errorf("Marshal(pay) = %s, want %s", got, want)
+	}
+}
+
+// TestPayRemarshalAdded checks that fields set on an unmarshaled [Pay] after
+// unmarshal are kept on remarshal, after the fields in input order.
+func TestPayRemarshalAdded(t *testing.T) {
+	for _, tt := range []struct {
+		in   string
+		addX bool
+		want string
+	}{
+		{`{"msg":"m","alg":"ES256"}`, true, `{"msg":"m","alg":"ES256","now":5,"x":1}`},
+		{`{"msg":"m","x":2}`, false, `{"msg":"m","x":2,"now":5}`},
+	} {
+		p := new(Pay)
+		if err := json.Unmarshal([]byte(tt.in), p); err != nil {
+			t.Fatal(err)
+		}
+		p.Now = 5
+		if tt.addX {
+			p.Struct = map[string]jsontext.Value{"x": jsontext.Value("1")}
+		}
+		if got, err := Marshal(p); err != nil || string(got) != tt.want {
+			t.Errorf("%s: got %s, %v; want %s", tt.in, got, err, tt.want)
+		}
 	}
 }
 

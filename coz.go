@@ -27,6 +27,7 @@ import (
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -154,6 +155,9 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	if string(cz2.Pay) == "null" {
 		return errorf(ErrType, "/pay: must not be null")
 	}
+	if len(cz2.Pay) > 0 && cz2.Pay.Kind() != '{' {
+		return errorf(ErrNotObject, "/pay: must be an object")
+	}
 	if i := emptyB64(cz2.Cad, cz2.Sig, cz2.Czd); i >= 0 {
 		return errorf(ErrEmpty, "/%s: must not be empty", []string{"cad", "sig", "czd"}[i])
 	}
@@ -247,7 +251,7 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	if p.Struct == nil {
 		// `can` keeps the input order, such as `msg` before `alg`.
 		if p.can != nil {
-			return Canonical(pay, p.can)
+			return canonicalPay(pay, p.can)
 		}
 		return pay, nil
 	}
@@ -267,9 +271,30 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	bytes = append(bytes, s[1:]...) // Remove "{"
 
 	if p.can != nil {
-		return Canonical(bytes, p.can)
+		return canonicalPay(bytes, p.can)
 	}
 	return bytes, nil
+}
+
+// canonicalPay returns pay ordered by `can`, the top level names of the JSON p
+// was unmarshaled from. [Canonical] with a []string drops names not in `can`, so
+// fields set on p after unmarshal are appended in marshal order instead of
+// being dropped.
+func canonicalPay(pay []byte, can []string) ([]byte, error) {
+	names, err := Canon(pay)
+	if err != nil {
+		return nil, err
+	}
+	var added []string
+	for _, n := range names {
+		if !slices.Contains(can, n) {
+			added = append(added, n)
+		}
+	}
+	if len(added) == 0 {
+		return Canonical(pay, can)
+	}
+	return Canonical(pay, append(slices.Clone(can), added...))
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
@@ -550,13 +575,19 @@ func ParseDigest(s string) (alg Alg, digest B64, err error) {
 		return "", nil, errorf(ErrType, "ParseDigest: invalid labeled digest %q", s)
 	}
 
+	// The unknown sentinels, such as "UnknownSigAlg", are in [Algs], but they
+	// are not algs, so reject any label without a hash size.
 	alg = Parse(label)
-	if alg == UnknownAlg {
+	if alg.Hash().Size() == 0 {
 		return "", nil, errorf(ErrUnknownAlg, "ParseDigest: unknown alg %q", label)
 	}
 	digest, err = Decode(b64)
 	if err != nil || len(digest) == 0 {
 		return "", nil, errorf(ErrType, "ParseDigest: invalid digest %q", b64)
+	}
+	// A labeled digest must be the size of the hash that its label implies.
+	if len(digest) != alg.Hash().Size() {
+		return "", nil, errorf(ErrType, "ParseDigest: incorrect digest length for alg %q; expected %d, given %d", alg, alg.Hash().Size(), len(digest))
 	}
 	return alg, digest, nil
 }
@@ -655,10 +686,11 @@ func jsonErr(err error) error {
 // "/key/tag", so the message says where the error is. An error from a nested
 // unmarshal already starts with its own pointer, so the pointers are joined.
 func ptrErr(me *json.SemanticError, err error) error {
-	p, msg := me.JSONPointer, err.Error()
+	p := me.JSONPointer
 	if p == "" || err == nil {
 		return err
 	}
+	msg := err.Error()
 	msg = strings.TrimSuffix(msg, ` within "`+string(p)+"\"")
 	if strings.HasPrefix(msg, string(p)+"/") {
 		return err // Already prefixed with p, as for a `can` element.

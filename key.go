@@ -195,9 +195,6 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	}
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
 	if !ok {
-		if len(c.Prv) != 0 {
-			return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected 0, given %d", c.Alg, len(c.Prv))
-		}
 		return nil, errorf(ErrUnknownAlg, "Sign: unsupported alg %q", c.Alg)
 	}
 	if len(c.Prv) != e.params.PrvSize {
@@ -269,8 +266,18 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 	if p.Alg != "" && c.Alg != p.Alg {
 		return nil, errorf(ErrAlgMismatch, "SignPay: key.alg %q and pay.alg %q do not match", c.Alg, p.Alg)
 	}
-	if len(p.Tmb) != 0 && !bytes.Equal(c.Tmb, p.Tmb) {
-		return nil, errorf(ErrTmbMismatch, "SignPay: key tmb %q and pay.tmb %q do not match", c.Tmb, p.Tmb)
+	if len(p.Tmb) != 0 {
+		// A hand-built key may leave `tmb` unset, so derive it from `pub`, or
+		// from `prv` for a symmetric key, as VerifyCoz does.
+		tmb := c.Tmb
+		if len(tmb) == 0 {
+			if tmb, err = Thumbprint(c); err != nil {
+				return nil, fmt.Errorf("SignPay: %w", err)
+			}
+		}
+		if !bytes.Equal(tmb, p.Tmb) {
+			return nil, errorf(ErrTmbMismatch, "SignPay: key tmb %q and pay.tmb %q do not match", tmb, p.Tmb)
+		}
 	}
 
 	if b == nil {
@@ -451,6 +458,10 @@ func (c *Key) Valid() (valid bool) {
 func (c *Key) Consistent() (err error) {
 	if c.Alg == "" {
 		return errorf(ErrKey, "Consistent: alg must be set")
+	}
+	// Check `alg` before sizes, which are 0 for an unknown `alg`.
+	if _, ok := lookupSEParams(c.Alg); !ok {
+		return errorf(ErrUnknownAlg, "Consistent: unsupported alg %q", c.Alg)
 	}
 	if isSymmetric(c.Alg) {
 		return c.symConsistent()
