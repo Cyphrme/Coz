@@ -36,13 +36,13 @@ func ExampleAlg_jsonMarshal() {
 	// {"alg":"ES256"}
 }
 
-// TestAlgParse checks that Alg.Parse returns the named alg, ignoring quotes.
+// TestAlgParse checks that Alg.Parse returns the named alg.
 // An unknown name gives UnknownAlg, with unknown genus and family.
 func TestAlgParse(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
 		{"ES224", "ES224"},
 		{"ES256", "ES256"},
-		{`"ES256"`, "ES256"}, // Surrounding quotes are ignored.
+		{`"ES256"`, "UnknownAlg"}, // Surrounding quotes are not ignored.
 		{"ES384", "ES384"},
 		{"ES512", "ES512"},
 		{"ES256k", "ES256k"},
@@ -131,7 +131,7 @@ func ExampleCrv_Parse() {
 // ExampleUse_Parse demonstrates parsing use names, including unknown names.
 func ExampleUse_Parse() {
 	var u Use
-	for _, use := range []string{"sig", "enc", "hsh", "foo"} {
+	for _, use := range []string{"sig", "enc", "hsh", "foo", `"sig"`} {
 		u.Parse(use)
 		fmt.Println(u)
 	}
@@ -140,6 +140,7 @@ func ExampleUse_Parse() {
 	// sig
 	// enc
 	// hsh
+	// UnknownUse
 	// UnknownUse
 }
 
@@ -223,7 +224,7 @@ func TestParseAlgCategory(t *testing.T) {
 		sig SigAlg
 	}{
 		{"ES256", SEAlg(ES256), UnknownHshAlg, ES256},
-		{`"Ed25519"`, SEAlg(Ed25519), UnknownHshAlg, Ed25519},
+		{`"Ed25519"`, SEAlgUnknown, UnknownHshAlg, UnknownSigAlg}, // Quotes are not ignored.
 		{"SHA-256", SEAlgUnknown, SHA256, UnknownSigAlg},
 		{"BLAKE3", SEAlgUnknown, BLAKE3, UnknownSigAlg},
 		{"UnknownSigAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},

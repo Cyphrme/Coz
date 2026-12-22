@@ -3,7 +3,6 @@ package coz
 import (
 	"crypto/elliptic"
 	"hash"
-	"strings"
 )
 
 type (
@@ -147,7 +146,6 @@ func Parse(s string) Alg {
 
 // Parse parses the name s into Alg, or UnknownAlg if s is not a known `alg`.
 func (a *Alg) Parse(s string) {
-	s = strings.Trim(s, `"`)
 	if alg, ok := Algs[s]; ok {
 		*a = alg
 	} else {
@@ -276,10 +274,8 @@ func (se SEAlg) SigAlg() SigAlg {
 }
 
 // Parse parses the name s into SEAlg, or SEAlgUnknown if s is not a known
-// signing or encryption `alg`. Surrounding quotes are ignored, as in
-// [Alg.Parse].
+// signing or encryption `alg`.
 func (se *SEAlg) Parse(s string) {
-	s = strings.Trim(s, `"`)
 	*se = SEAlgUnknown
 	if _, ok := lookupSEParams(SEAlg(s)); ok {
 		*se = SEAlg(s)
@@ -384,9 +380,8 @@ func (s SigAlg) SigSize() int {
 ////////////////
 
 // Parse parses the name s into HshAlg, or UnknownHshAlg if s is not a known
-// hash `alg`. Surrounding quotes are ignored, as in [Alg.Parse].
+// hash `alg`.
 func (h *HshAlg) Parse(s string) {
-	s = strings.Trim(s, `"`)
 	*h = UnknownHshAlg
 	if _, ok := lookupHshAlgEntry(HshAlg(s)); ok {
 		*h = HshAlg(s)
@@ -450,7 +445,7 @@ func (a Alg) Use() Use {
 
 // Parse parses the name s into Use, or UseUnknown if s is not a known use.
 func (u *Use) Parse(s string) {
-	switch Use(strings.Trim(s, "\"")) {
+	switch Use(s) {
 	default:
 		*u = UseUnknown
 	case SigUse:
