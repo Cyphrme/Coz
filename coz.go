@@ -185,7 +185,8 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 // third party applications.  This allows embedding third party structs into Pay
 // for creating custom cozies (see example ExampleKey_SignPay).
 //
-// The JSON tags on [Alg, Now, Tmb, Typ, Rvk, Msg, Dig, Struct] are ineffective due to the
+// The JSON tags on [Pay.Alg], [Pay.Now], [Pay.Tmb], [Pay.Typ], [Pay.Rvk], [Pay.Msg],
+// [Pay.Dig], and [Pay.Struct] are ineffective due to the
 // custom MarshalJSON(), however they are present for documentation
 // completeness.
 //
@@ -290,7 +291,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
 	// Struct tag order is canonical for typed structs, so don't set `can`.
-	// A map from a prior, Case 2, unmarshal is not a caller-provided struct.
+	// A map from a prior unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
 	typed := p.Struct != nil && !isMap
 
@@ -753,7 +754,7 @@ type (
 	key2 Key // Break infinite unmarshal loop
 )
 
-// Timestamp is positive UTC Unix time in seconds with a max value of 2^53 - 1,
+// Timestamp is non-negative UTC Unix time in seconds with a max value of 2^53 - 1,
 // so it round trips in environments like JavaScript, whose numbers are IEEE 754
 // doubles.
 //
