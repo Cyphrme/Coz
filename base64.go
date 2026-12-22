@@ -2,10 +2,30 @@ package coz
 
 import (
 	"encoding/base64"
+	"errors"
 )
 
 // b64ut is the canonical b64ut encoding: base64 URL, strict, no padding.
 var b64ut = base64.RawURLEncoding.Strict()
+
+// errSkippedB64 is returned when encoding/base64 skipped bytes while decoding.
+var errSkippedB64 = errors.New("skipped bytes")
+
+// decodeB64ut decodes canonical `b64ut` src. Unlike [encoding/base64], it
+// rejects input containing bytes that encoding/base64 skips, such as CR or LF.
+func decodeB64ut(src []byte) ([]byte, error) {
+	out := make([]byte, b64ut.DecodedLen(len(src)))
+	n, err := b64ut.Decode(out, src)
+	if err != nil {
+		return nil, err
+	}
+	// encoding/base64 skips some bytes, so a decoded length that does not
+	// re-encode to len(src) means src had skipped bytes.
+	if b64ut.EncodedLen(n) != len(src) {
+		return nil, errSkippedB64
+	}
+	return out[:n], nil
+}
 
 // B64 is a Coz wrapper for [encoding/base64]. B64 is useful for marshaling and
 // unmarshalling structs. B64's underlying type is []byte and is represented in
@@ -24,12 +44,11 @@ func (t *B64) UnmarshalJSON(b []byte) error {
 	}
 	// JSON.Unmarshal returns b encapsulated in quotes which is invalid base64 characters.
 	b = b[1 : len(b)-1]
-	out := make([]byte, b64ut.DecodedLen(len(b)))
-	n, err := b64ut.Decode(out, b)
+	out, err := decodeB64ut(b)
 	if err != nil {
 		return errorf(ErrType, "invalid b64ut: %w", err)
 	}
-	*t = B64(out[:n])
+	*t = B64(out)
 	return nil
 }
 
@@ -54,7 +73,7 @@ func (t B64) GoString() string {
 // Decode decodes a b64ut string. Invalid b64ut errors with [ErrType], like
 // unmarshalling a B64.
 func Decode(b64 string) (B64, error) {
-	b, err := b64ut.DecodeString(b64)
+	b, err := decodeB64ut([]byte(b64))
 	if err != nil {
 		return nil, errorf(ErrType, "Decode: invalid b64ut: %w", err)
 	}
@@ -63,7 +82,7 @@ func Decode(b64 string) (B64, error) {
 
 // MustDecode decodes b64ut and panics on error.
 func MustDecode(b64 string) B64 {
-	b, err := b64ut.DecodeString(b64)
+	b, err := Decode(b64)
 	if err != nil {
 		panic(err)
 	}
@@ -96,4 +115,23 @@ func (b B64s) String() string {
 // GoString implements [fmt.GoStringer].
 func (b B64s) GoString() string {
 	return b.String()
+}
+
+// MarshalText implements [encoding.TextMarshaler]. It returns b as canonical
+// b64ut, so a map[B64s] key marshals as b64ut in encoding/json/v2. encoding/json
+// (v1), and encoding/json/v2 with v1 options, write string-kind map keys as they are.
+func (b B64s) MarshalText() ([]byte, error) {
+	return b64ut.AppendEncode(nil, []byte(b)), nil
+}
+
+// UnmarshalText implements [encoding.TextUnmarshaler]. It decodes canonical
+// b64ut text, so a map[B64s] key unmarshals from b64ut in encoding/json and
+// encoding/json/v2. Invalid or non-canonical b64ut errors with [ErrType].
+func (b *B64s) UnmarshalText(text []byte) error {
+	out, err := decodeB64ut(text)
+	if err != nil {
+		return errorf(ErrType, "B64s: invalid b64ut: %w", err)
+	}
+	*b = B64s(out)
+	return nil
 }

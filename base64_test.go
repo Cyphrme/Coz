@@ -3,6 +3,7 @@ package coz
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"testing"
 )
@@ -142,7 +143,7 @@ func ExampleB64s() {
 
 // TestB64UnmarshalJSON checks that B64 unmarshals only a canonical b64ut JSON
 // string, so null, true, numbers and non-canonical or padded base64 error with
-// TYPE.
+// TYPE. It also checks [B64s.UnmarshalText] on the same `b64ut` strings.
 func TestB64UnmarshalJSON(t *testing.T) {
 	for _, tt := range []struct {
 		in, want string
@@ -171,15 +172,33 @@ func TestB64UnmarshalJSON(t *testing.T) {
 		if tt.wantErr && CodeOf(err) != ErrType { // Every error is a TYPE.
 			t.Errorf("%s: code %q, want %q", tt.in, CodeOf(err), ErrType)
 		}
+		// [B64s.UnmarshalText] takes unquoted `b64ut` text, so check it only on rows
+		// that are JSON strings. len(tt.in) >= 2 excludes the lone quote row, which
+		// would panic when sliced.
+		if len(tt.in) >= 2 && tt.in[0] == '"' && tt.in[len(tt.in)-1] == '"' {
+			var bs B64s
+			err := bs.UnmarshalText([]byte(tt.in[1 : len(tt.in)-1]))
+			if (err != nil) != tt.wantErr || string(bs) != tt.want {
+				t.Errorf("B64s %s: got %v, %v; want %q, error %v", tt.in, []byte(bs), err, tt.want, tt.wantErr)
+			}
+			if err != nil && CodeOf(err) != ErrType {
+				t.Errorf("B64s %s: code %q, want %q", tt.in, CodeOf(err), ErrType)
+			}
+		}
 	}
 	if _, err := Decode("!!"); CodeOf(err) != ErrType {
 		t.Errorf("Decode(%q): code %q, want %q", "!!", CodeOf(err), ErrType)
+	}
+	// encoding/base64 would otherwise skip the LF.
+	if _, err := Decode("AA\n"); CodeOf(err) != ErrType {
+		t.Errorf("Decode(%q) = %v, want error %q", "AA\n", err, ErrType)
 	}
 }
 
 // FuzzB64 checks that unmarshaling and decoding arbitrary B64 does not panic,
 // and that a B64 that unmarshals marshals to JSON that unmarshals to the same
-// bytes.
+// bytes. It also checks that text [B64s.UnmarshalText] accepts marshals back
+// to the same text.
 func FuzzB64(f *testing.F) {
 	for _, s := range []string{`""`, `"AA"`, `"A"`, `"AB"`, `"-_"`, `"AA=="`, `null`, `5`, `"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"`, `"!!"`} {
 		f.Add([]byte(s))
@@ -197,5 +216,36 @@ func FuzzB64(f *testing.F) {
 			}
 		}
 		Decode(string(b))
+		var bs B64s
+		if bs.UnmarshalText(b) == nil {
+			if out, err := bs.MarshalText(); err != nil || !bytes.Equal(out, b) {
+				t.Fatalf("B64s %q decoded to %v, which marshals to %q, %v", b, []byte(bs), out, err)
+			}
+		}
 	})
+}
+
+// TestB64sMapKey checks that map[B64s] keys marshal and unmarshal as canonical
+// b64ut in encoding/json and encoding/json/v2, and that non-canonical keys error.
+func TestB64sMapKey(t *testing.T) {
+	k := B64s([]byte{0xfb, 0xff})
+	if got, err := jsonv2.Marshal(map[B64s]int{k: 1}); err != nil || string(got) != `{"-_8":1}` {
+		t.Errorf("json/v2 marshal = %s, %v", got, err)
+	}
+	var a, b, c, d map[B64s]int
+	if ea := json.Unmarshal([]byte(`{"-_8":1}`), &a); ea != nil || a[k] != 1 {
+		t.Errorf("json unmarshal = %v, %v", a, ea)
+	}
+	if eb := jsonv2.Unmarshal([]byte(`{"-_8":1}`), &b); eb != nil || b[k] != 1 {
+		t.Errorf("json/v2 unmarshal = %v, %v", b, eb)
+	}
+	var e, f map[B64s]int
+	// encoding/json unescapes \n in a key before [B64s.UnmarshalText] sees it.
+	if json.Unmarshal([]byte(`{"AA\n":1}`), &e) == nil || jsonv2.Unmarshal([]byte(`{"AA\r":1}`), &f) == nil {
+		t.Error("map key with LF or CR accepted")
+	}
+	// "-_9" has non-canonical trailing bits.
+	if json.Unmarshal([]byte(`{"-_9":1}`), &c) == nil || jsonv2.Unmarshal([]byte(`{"-_9":1}`), &d) == nil {
+		t.Error("non-canonical map key accepted")
+	}
 }
