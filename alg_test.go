@@ -42,7 +42,7 @@ func TestAlgParse(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
 		{"ES224", "ES224"},
 		{"ES256", "ES256"},
-		{`"ES256"`, "UnknownAlg"}, // Surrounding quotes are not ignored.
+		{`"ES256"`, "UnknownAlg"},
 		{"ES384", "ES384"},
 		{"ES512", "ES512"},
 		{"ES256k", "ES256k"},
