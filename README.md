@@ -536,8 +536,7 @@ simple to change while tightly coupled architecture can be extremely difficult
 to alter.
 
 A prevalent limitation many cryptographic projects face is that they are
-rigidly tied to single primitives. It's hard to overstate the significance of
-this problem.
+rigidly tied to single primitives.
 
 Coz takes [Bruce Schneier's](https://www.schneier.com/blog/archives/2022/08/nists-post-quantum-cryptography-standards.html) advice seriously:
 
@@ -547,22 +546,16 @@ Coz takes [Bruce Schneier's](https://www.schneier.com/blog/archives/2022/08/nist
 > update them: in the transition from DES to AES, and the transition from MD4 and
 > MD5 to SHA, SHA-1, and then SHA-3.
 
-The consequences of rigidly tying primitives for cryptographic projects are:
+Tying a project to fixed primitives has several consequences. Projects that
+use different primitives are often incompatible, and even projects that use
+the same primitives often implement them differently enough to be
+incompatible. Each project tends to implement its primitives directly, which
+duplicates effort. And once a primitive is built in, replacing a broken or
+problematic one can be very difficult, if not impossible.
 
-- **Compatibility** - Projects are frequently incompatible because they use
-  different primitives.
-- **Standardization** - Even when projects use the same primitives,
-  implementations vary widely across the industry, leading to incompatibility
-  between systems.
-- **Implementation** - Projects frequently implement primitives directly
-  resulting in redundant codebases.
-- **Decoupling** - It is very difficult, if not impossible, for projects to
-  replace broken or problematic primitives.
-
-Coz provides a standardized abstraction layer, eliminating significant
-redundant effort of implementation, resolving compatibility conflicts,
-establishing implementation standards, and providing the flexibility to use
-various primitives as needed.
+Coz provides a standardized abstraction layer that reduces this duplicated
+effort, improves compatibility, and lets projects use different primitives as
+needed.
 
 ##### The Debt of Inflexibility
 The cost of tight coupling to cryptographic primitives has been demonstrated
@@ -570,7 +563,7 @@ repeatedly throughout the industry.
 
 **Git** - Git was tightly coupled to the questionably secure SHA1 in 2005.
 Upgrading to SHA2 has been a herculean effort requiring many years to implement,
-which is still ongoing in 2025, 20 years later.
+which is still ongoing two decades later.
 
 **SSL/TLS** prior to TLS 1.2 - When MD5 and SHA1 weaknesses were discovered, it
 required major protocol revisions rather than simple primitive substitution.
@@ -586,15 +579,16 @@ significant protocol changes and caused compatibility issues between versions.
 **DNSSEC** - Transitioning from RSA and SHA1 to newer algorithms like ECDSA and
 SHA2 required protocol extensions and complex transition mechanisms.
 
-**WPA2** - WPA2 was tightly coupled to RC4 and AES in specific modes. When
-vulnerabilities were found (like KRACK), updating the protocol was complex.
+**WEP** - WEP relied on RC4. Once WEP was broken, it was replaced first by
+WPA, which used TKIP (still based on RC4) as a stopgap, and then by WPA2,
+which mandates AES-CCMP. Retiring WEP and TKIP from deployed devices took
+years.
 
-Tight coupling to cryptographic primitives creates significant technical debt
-that becomes increasingly expensive to address over time. Quantum computing and
-other security threats require the ability to adapt cryptographic systems
-quickly. Coz aims to, as an intentional byproduct of standardization, prevent
-projects from accumulating this kind of debt, ensuring they remain adaptable to
-future cryptographic needs.
+Tight coupling to cryptographic primitives is technical debt that grows more
+expensive over time, especially as quantum computing and other threats make
+quick algorithm changes necessary. Coz aims, as a byproduct of
+standardization, to keep projects from accumulating this debt so they can
+adapt to future cryptographic needs.
 
 #### Binary? Why not support binary payloads?
 JSON isn't well designed for large binary payloads. Instead, Coz suggests
@@ -829,19 +823,20 @@ Applications must verify each signature independently and enforce thresholds
 (e.g., Schnorr or BLS primitives), a different scheme is required.
 
 1. **Use an array of cozies**: Each coz signs the same payload (or a shared
-   digest). This is verbose but provides full auditability.  Use this when you
-   need per-signature metadata (different now, alg, explicit tmb, etc.)
+   digest). This is verbose, but each coz keeps its own metadata, such as a
+   different `now`, `alg`, or explicit `tmb`.
 
-  For example, a transaction adding a key to an account with two signing keys:
+  For example, a transaction adding a key to an account with two signing keys.
+  The `key` object holds the new key's details:
 
-```json5
+```json
 {
   "cozies": [
     {
       "pay": {
         "alg": "ES256",
         "now": 1628181264,
-        "tmb": "<first-signing-key-tmb>",  
+        "tmb": "<first-signing-key-tmb>",
         "typ": "cyphr.me/cyphrpass/key/add",
         "id": "<new-key-tmb>"
       },
@@ -851,16 +846,14 @@ Applications must verify each signature independently and enforce thresholds
       "pay": {
         "alg": "ES256",
         "now": 1628181264,
-        "tmb": "<second-signing-key-tmb>", 
+        "tmb": "<second-signing-key-tmb>",
         "typ": "cyphr.me/cyphrpass/key/add",
         "id": "<new-key-tmb>"
       },
       "sig": "<signature-1>"
     }
   ],
-  "key": {
-    /* new key details */
-  }
+  "key": {}
 }
 ```
 
@@ -868,7 +861,7 @@ Applications must verify each signature independently and enforce thresholds
    Optionally include standard fields like `now`, `tmb`, in each `pay`. This is
    good for signing external or large payloads without duplicating content:
 
-```json5
+```json
 {
   "cozies": [
     {
@@ -891,11 +884,11 @@ Applications must verify each signature independently and enforce thresholds
 
 3. **Compact map of signatures**: If all keys use the same `alg` and `now` is
    implicit/shared, and `tmb` is implicit or known out-of-band, use a single
-   `cad` (canonical digest) with a map of thumbprints to signatures.  This is
-   the most compact option and ideal for bandwidth-constrained apps, but
-   requires app-level logic to verify all `sig`s against `cad`.
+   `cad` (canonical digest) with a map of thumbprints to signatures. This is
+   the most compact option, but requires app-level logic to verify all `sig`s
+   against `cad`.
 
-```json5
+```json
 {
   "cad": "<canonical-digest-of-shared-payload>",
   "sigs": {
