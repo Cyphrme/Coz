@@ -190,8 +190,8 @@ func TestB64UnmarshalJSON(t *testing.T) {
 
 // FuzzB64 checks that unmarshaling and decoding arbitrary B64 does not panic,
 // and that a B64 that unmarshals marshals to JSON that unmarshals to the same
-// bytes. It also checks that a [B64s] decoded from text marshals to text that
-// decodes to the same [B64s].
+// bytes. It also checks that text [B64s.UnmarshalText] accepts marshals back
+// to the same text.
 func FuzzB64(f *testing.F) {
 	for _, s := range []string{`""`, `"AA"`, `"A"`, `"AB"`, `"-_"`, `"AA=="`, `null`, `5`, `"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"`, `"!!"`} {
 		f.Add([]byte(s))
@@ -211,9 +211,7 @@ func FuzzB64(f *testing.F) {
 		Decode(string(b))
 		var bs B64s
 		if bs.UnmarshalText(b) == nil {
-			out, err := bs.MarshalText()
-			var bs2 B64s
-			if err != nil || bs2.UnmarshalText(out) != nil || bs2 != bs {
+			if out, err := bs.MarshalText(); err != nil || !bytes.Equal(out, b) {
 				t.Fatalf("B64s %q decoded to %v, which marshals to %q, %v", b, []byte(bs), out, err)
 			}
 		}
@@ -233,6 +231,11 @@ func TestB64sMapKey(t *testing.T) {
 	}
 	if eb := jsonv2.Unmarshal([]byte(`{"-_8":1}`), &b); eb != nil || b[k] != 1 {
 		t.Errorf("json/v2 unmarshal = %v, %v", b, eb)
+	}
+	var e, f map[B64s]int
+	// encoding/json unescapes \n in a key before [B64s.UnmarshalText] sees it.
+	if json.Unmarshal([]byte(`{"AA\n":1}`), &e) == nil || jsonv2.Unmarshal([]byte(`{"AA\r":1}`), &f) == nil {
+		t.Error("map key with LF or CR accepted")
 	}
 	// "-_9" has non-canonical trailing bits.
 	if json.Unmarshal([]byte(`{"-_9":1}`), &c) == nil || jsonv2.Unmarshal([]byte(`{"-_9":1}`), &d) == nil {

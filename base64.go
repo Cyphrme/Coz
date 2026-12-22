@@ -1,6 +1,7 @@
 package coz
 
 import (
+	"bytes"
 	"encoding/base64"
 )
 
@@ -109,6 +110,11 @@ func (b B64s) MarshalText() ([]byte, error) {
 // b64ut text, so a map[B64s] key unmarshals from b64ut in encoding/json and
 // encoding/json/v2. Invalid or non-canonical b64ut errors with [ErrType].
 func (b *B64s) UnmarshalText(text []byte) error {
+	// encoding/base64 silently ignores \r and \n, so reject them to keep
+	// `b64ut` canonical and non-malleable.
+	if bytes.ContainsAny(text, "\r\n") {
+		return errorf(ErrType, "B64s: invalid b64ut: CR or LF")
+	}
 	out := make([]byte, b64ut.DecodedLen(len(text)))
 	n, err := b64ut.Decode(out, text)
 	if err != nil {
