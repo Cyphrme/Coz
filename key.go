@@ -83,7 +83,8 @@ func (c *Key) Thumbprint() (err error) {
 }
 
 // Thumbprint returns [Key.Tmb], the digest of canon [Key.Alg] and [Key.Pub]. Pub must be set and
-// be a valid length. On error, [Key.Tmb] is nil.
+// be a valid length. For a symmetric key, [Key.Tmb] is instead the HMAC keyed
+// with [Key.Prv]. On error, [Key.Tmb] is nil.
 func Thumbprint(c *Key) (tmb B64, err error) {
 	if isSymmetric(c.Alg) {
 		return symThumbprint(c, "Thumbprint")
@@ -352,7 +353,8 @@ func (c *Key) Verify(digest, sig B64) (valid bool) {
 //
 // If set, VerifyCoz checks that:
 //   - `pay.alg` and `key.alg` match,
-//   - `pay.tmb` and `key.tmb` are the thumbprint of `key.pub`,
+//   - `pay.tmb` and `key.tmb` are the thumbprint of `key.pub`, or of `key.prv`
+//     for a symmetric key,
 //   - [Coz.Cad] is the digest of [Coz.Pay],
 //   - [Coz.Czd] is the digest of [Coz.Cad] and [Coz.Sig].
 //
@@ -413,7 +415,8 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 }
 
 // Valid cryptographically validates a private Coz Key by signing a message and
-// verifying the resulting signature with the given [Key.Pub].
+// verifying the resulting signature with the given [Key.Pub], or with [Key.Prv]
+// for a symmetric key.
 //
 // Valid always returns false on public keys.  Use function "Verify" for public
 // keys with signed message.  See also function Consistent.
@@ -499,7 +502,7 @@ func (c *Key) Consistent() (err error) {
 	}
 
 	// `tmb` only key.  (Coz assumes `pub` is calculable from `prv`, so at this point
-	// `tmb` should always be set. See `checksum_and_seed.md` for exposition.
+	// `tmb` should always be set. See the README section "Does Coz have checksums?" for exposition.
 	if len(tmb) != c.Alg.Hash().Size() {
 		return errorf(ErrKey, "Consistent: incorrect tmb length for alg %q; expected %d, given %d", c.Alg, c.Alg.Hash().Size(), len(tmb))
 	}
