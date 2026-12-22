@@ -50,7 +50,7 @@ If the JSON label is present, `alg` and every entropic value (`sig`, `cad`,
 algorithm for `tmb`, `cad`, `czd`, and `dig` must align with the key's `alg`.
 
 #### Coz Standard Fields
-![Coz Standard Fields](docs/img/coz_standard_fields.png)
+![Coz Standard Fields](docs/img/coz_standard_fields.svg)
 <details><summary>Table as Markdown</summary>
   
 | Name | Location | Type          | Description                                |
