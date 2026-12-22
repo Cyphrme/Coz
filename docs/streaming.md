@@ -20,14 +20,14 @@ an `os.File` opened by `os.Open`.
 
 ```go
 // Stream the content to compute `dig` without buffering it all.
-h := SHA256.NewStreamHash()
+h := coz.SHA256.NewStreamHash()
 r := strings.NewReader(content)
 if _, err := io.Copy(h, r); err != nil {
 	panic(err)
 }
 
 // Put the digest in `pay.dig`.
-pay := Pay{
+pay := coz.Pay{
 	Alg: key.Alg,
 	Tmb: key.Tmb,
 	Typ: "cyphr.me/file/create",
@@ -37,7 +37,7 @@ cz, err := key.SignPay(&pay)
 ```
 
 The digest algorithm must be the hash of `pay.alg`. For example, ES256 uses
-SHA-256, so use `SHA256.NewStreamHash()`.
+SHA-256, so use `coz.SHA256.NewStreamHash()`.
 
 ## Verify a streamed digest
 
@@ -47,11 +47,11 @@ the received content through a new hasher and compare the digests.
 ```go
 ok, err := key.VerifyCoz(cz)
 
-var p Pay
+var p coz.Pay
 if err := json.Unmarshal(cz.Pay, &p); err != nil {
 	panic(err)
 }
-h := SHA256.NewStreamHash()
+h := coz.SHA256.NewStreamHash()
 if _, err := io.Copy(h, received); err != nil {
 	panic(err)
 }
