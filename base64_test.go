@@ -172,6 +172,9 @@ func TestB64UnmarshalJSON(t *testing.T) {
 		if tt.wantErr && CodeOf(err) != ErrType { // Every error is a TYPE.
 			t.Errorf("%s: code %q, want %q", tt.in, CodeOf(err), ErrType)
 		}
+		// [B64s.UnmarshalText] takes unquoted `b64ut` text, so check it only on rows
+		// that are JSON strings. len(tt.in) >= 2 excludes the lone quote row, which
+		// would panic when sliced.
 		if len(tt.in) >= 2 && tt.in[0] == '"' && tt.in[len(tt.in)-1] == '"' {
 			var bs B64s
 			err := bs.UnmarshalText([]byte(tt.in[1 : len(tt.in)-1]))
