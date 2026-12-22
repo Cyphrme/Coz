@@ -23,10 +23,12 @@ Verify returns false.
 | `pay.msg` | ok      | ok      | error      | error  |
 | `pay.dig` | error   | ok      | error      | error  |
 | `key.alg` | error   | ok      | error      | error  |
+| `key.now` | error   | ok      | error      | error  |
 | `key.pub` | error   | ok      | error      | error  |
 | `key.prv` | error   | ok      | error      | error  |
 | `key.tmb` | error   | ok      | error      | error  |
 | `key.tag` | ok      | ok      | error      | error  |
+| `key.typ` | ok      | ok      | error      | error  |
 | `key.rvk` | error   | ok      | error      | error  |
 
 `pay.now` and `pay.rvk` are integers from 0 to
