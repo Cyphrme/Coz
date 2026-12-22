@@ -31,7 +31,7 @@ Verify returns false.
 | `key.typ` | ok      | ok      | error      | error  |
 | `key.rvk` | error   | ok      | error      | error  |
 
-`pay.now` and `pay.rvk` are integers from 0 to
+`pay.now`, `pay.rvk`, `key.now`, and `key.rvk` are integers from 0 to
 2^53 - 1. A missing `sig` makes Verify false, while Meta succeeds. A `cad` or
 `czd` that does not match makes Verify error.
 [test/vectors.json](../test/vectors.json) has the exact cases.

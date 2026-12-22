@@ -95,14 +95,15 @@ algorithm for `tmb`, `cad`, `czd`, and `dig` must align with the key's `alg`.
 </details>
 
 ## Pay
-`pay` contains the fields `alg`, `now`, `tmb`, `typ`, `msg`, and `dig` and
-optionally any additional application fields.
+`pay` contains the fields `alg`, `now`, `tmb`, `typ`, `rvk`, `msg`, and
+`dig` and optionally any additional application fields.
 
 ### `pay` Standard Fields
 - `alg` - Specific cryptographic algorithm. E.g. `"ES256"`
 - `now` - Unix time of message signature. E.g. `1623132000`
 - `tmb` - Thumbprint of the signature's key. E.g. `"U5XUZ..."`
 - `typ` - Type of `pay`. E.g. `"cyphr.me/msg/create"`
+- `rvk` - Unix timestamp of key expiry. E.g. `1623132000`
 - `msg` - Message payload (string). E.g. `"Coz is a cryptographic JSON messaging
   specification."`
 - `dig` - Digest of external content. E.g. `"LSgWE4v..."`
@@ -509,7 +510,7 @@ signatures, large keys, and inline or streamed binary content.
 # FAQ
 #### Pronunciation? What does "Coz" mean? "Coz" vs "coz"?
 We say "Co-zee" like a comfy cozy couch. Jared suggested Coz because it's funny.
-The English word coze (pronounced "kohz") and means "a friendly talk; a chat"
+The English word coze (pronounced "kohz") means "a friendly talk; a chat"
 which is the perfect name for a messaging specification. Upper case "Coz" refers
 to the specification and lower case "coz"/"cozies" to refer to messages.  Coz
 was formerly spelled "Coze", but to avoid conflict with a large corporation's AI
@@ -522,7 +523,7 @@ authentication, authorization, product tracking, user comments, user votes,
 chain of custody, Internet of things (IoT), password replacement, user login,
 passwordless login, sessions, bearer tokens, "stateless tokens", and cookies.
 
-As a timely example the CEO of Reddit, spez, [edited people's
+As a concrete example, the CEO of Reddit, spez, [edited people's
 comments.](https://www.theverge.com/2016/11/23/13739026/reddit-ceo-steve-huffman-edit-comments)
 Messages signed by Coz prevent such tampering by third parties.
 
@@ -551,13 +552,14 @@ Coz takes [Bruce Schneier's](https://www.schneier.com/blog/archives/2022/08/nist
 
 Tying projects directly to specific primitives creates four recurring problems:
 
-- **Compatibility** - Projects using different primitives cannot interoperate.
-- **Standardization** - Even with the same primitives, implementations diverge
-  and still fail to interoperate.
+- **Incompatibility** - Projects using different primitives cannot interoperate.
+- **Fragmentation** - Even with the same primitives, implementations diverge and
+  still fail to interoperate.
 - **Duplication** - Every project re-implements the same signing and encoding
   plumbing.
-- **Decoupling** - Tightly coupling applications to primitives locks projects
-  in and makes migrating off a broken or aging algorithm slow and painful.
+- **Tight coupling** - Binding applications directly to primitives locks
+  projects in and makes migrating off a broken or aging algorithm slow and
+  painful.
 
 Coz separates applications from cryptographic primitives with one standard
 format, cutting redundant plumbing, keeping implementations compatible, and
@@ -752,7 +754,7 @@ the example key "U5XUZots".
 See [`docs/field_validation.md`](docs/field_validation.md).
 
 #### UTF-8 and b64ut (RFC base 64 URI canonical truncated) Encoding
-[Canonical base 64][RFC6468Canonical] (sometimes called "strict") encoding is
+[Canonical base 64][RFC4648Canonical] (sometimes called "strict") encoding is
 required and non-strict encoding of both b64ut and UTF-8 must error. For the
 initial reason for why Coz uses b64ut see [base64.md][base64.md].
 
@@ -1038,7 +1040,8 @@ Coz was created by [Cyphr.me](https://cyphr.me).
 #### Keywords
 Coz JSON alg now tmb typ rvk tag prv pub coz pay key can cad czd sig
 cryptography crypto authentication auth login hash digest signature Cypherpunk
-Cyphrme Ed25519 Ed25519ph ES224 ES256 ES384 ES512 SHA-224 SHA-256 SHA-384 SHA512
+Cyphrme Ed25519 Ed25519ph ES224 ES256 ES384 ES512 SHA-224 SHA-256 SHA-384
+SHA-512
 JOSE JWS JWE JWK JWT PASETO PASERK signify ssh SSHSIG PGP Bitcoin Ethereum
 base64 b64ut SQRL
 
@@ -1072,7 +1075,7 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [http_headers]: https://github.com/Cyphrme/CozX/blob/master/http_headers.md
 [low_s]: https://github.com/Cyphrme/CozX/blob/master/implemented/malleability_low_s.md
 [base64.md]: https://github.com/Cyphrme/CozX/blob/master/implemented/base64.md
-[RFC6468Canonical]: https://datatracker.ietf.org/doc/html/rfc4648#section-3.5
+[RFC4648Canonical]: https://datatracker.ietf.org/doc/html/rfc4648#section-3.5
 [RFC4648]: https://datatracker.ietf.org/doc/html/rfc4648
 [RFC8259]: https://datatracker.ietf.org/doc/html/rfc8259
 [RFC8259-8.1]: https://datatracker.ietf.org/doc/html/rfc8259#section-8.1

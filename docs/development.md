@@ -22,13 +22,11 @@ See
 - [Requiring module code in a local directory][local]
 - [Coding against an unpublished module][unpublished]
 
-Go 1.18 adds [workspace mode](https://go.dev/blog/get-familiar-with-workspaces)
-to Go, which lets you work on multiple modules simultaneously. See [Tutorial:
-Getting started with multi-module
-workspaces](https://go.dev/doc/tutorial/workspaces) which details "you can tell
-the Go command that you’re writing code in multiple modules at the same time and
-easily build and run code in those
-modules".
+Go supports [workspace mode](https://go.dev/blog/get-familiar-with-workspaces),
+which lets you work on multiple modules simultaneously. See [Tutorial: Getting
+started with multi-module workspaces][workspaces], which explains that "you can
+tell the Go command that you’re writing code in multiple modules at the same
+time and easily build and run code in those modules".
 
 We use the module during local development (That should be "no duh", but Go mod
 has a gotcha.)
@@ -49,8 +47,6 @@ For development on an untagged commit or a particular branch:
 
 ```sh
 go get github.com/cyphrme/coz@Coz_1.0.0
-# Or
-go get github.com/cyphrme/coz@base64
 ```
 
 ## gofumpt and go-critic for linting
@@ -99,3 +95,4 @@ Zami uses `peek` for gif generation.
 
 [local]: https://go.dev/doc/modules/managing-dependencies#local_directory
 [unpublished]: https://go.dev/doc/modules/release-workflow#unpublished
+[workspaces]: https://go.dev/doc/tutorial/workspaces
