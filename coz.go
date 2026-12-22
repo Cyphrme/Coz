@@ -245,53 +245,45 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.Struct == nil {
-		// `can` keeps the input order, such as `msg` before `alg`.
-		if p.can != nil {
-			return canonicalPay(pay, p.can)
+	out := pay
+	if p.Struct != nil {
+		s, err := Marshal(p.Struct)
+		if err != nil {
+			return nil, err
 		}
-		return pay, nil
+		if s[0] != '{' {
+			return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+		}
+		// Concatenate the two, without a comma if either object is empty:
+		out = pay[:len(pay)-1] // Remove "}"
+		if len(pay) > 2 && len(s) > 2 {
+			out = append(out, ',')
+		}
+		out = append(out, s[1:]...) // Remove "{"
 	}
-
-	s, err := Marshal(p.Struct)
-	if err != nil {
-		return nil, err
-	}
-	if s[0] != '{' {
-		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
-	}
-	// Concatenate the two, without a comma if either object is empty:
-	bytes := pay[:len(pay)-1] // Remove "}"
-	if len(pay) > 2 && len(s) > 2 {
-		bytes = append(bytes, ',')
-	}
-	bytes = append(bytes, s[1:]...) // Remove "{"
 
 	if p.can != nil {
-		return canonicalPay(bytes, p.can)
-	}
-	return bytes, nil
-}
-
-// canonicalPay returns pay ordered by `can`, the top level names of the JSON p
-// was unmarshaled from. [Canonical] with a []string drops names not in `can`, so
-// fields set on p after unmarshal are appended in marshal order instead of
-// being dropped.
-func canonicalPay(pay []byte, can []string) ([]byte, error) {
-	names, err := Canon(pay)
-	if err != nil {
-		return nil, err
-	}
-	var added []string
-	for _, n := range names {
-		if !slices.Contains(can, n) {
-			added = append(added, n)
+		// Keep input key order from `can`, and append any fields added after
+		// unmarshal so [Canonical] does not drop them.
+		names, err := Canon(out)
+		if err != nil {
+			return nil, err
 		}
+		can := p.can
+		cloned := false
+		for _, n := range names {
+			if !slices.Contains(can, n) {
+				if !cloned {
+					// Clone once so append does not write into p.can.
+					can = slices.Clone(p.can)
+					cloned = true
+				}
+				can = append(can, n)
+			}
+		}
+		return Canonical(out, can)
 	}
-	if len(added) == 0 {
-		return Canonical(pay, can)
-	}
-	return Canonical(pay, append(slices.Clone(can), added...))
+	return out, nil
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
