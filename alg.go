@@ -3,7 +3,6 @@ package coz
 import (
 	"crypto/elliptic"
 	"hash"
-	"strings"
 )
 
 type (
@@ -147,7 +146,6 @@ func Parse(s string) Alg {
 
 // Parse parses the name s into Alg, or UnknownAlg if s is not a known `alg`.
 func (a *Alg) Parse(s string) {
-	s = strings.Trim(s, `"`)
 	if alg, ok := Algs[s]; ok {
 		*a = alg
 	} else {
@@ -188,9 +186,10 @@ func (a Alg) Hash() HshAlg {
 	return SEAlg(a).Hash()
 }
 
-// SigAlg returns Alg as type SigAlg.
+// SigAlg returns Alg as a SigAlg, or UnknownSigAlg if Alg is not a signature
+// `alg`.
 func (a Alg) SigAlg() SigAlg {
-	return SigAlg(a)
+	return SEAlg(a).SigAlg()
 }
 
 // Params reports all relevant parameters for an `alg`. If a parameter is not
@@ -274,11 +273,12 @@ func (se SEAlg) SigAlg() SigAlg {
 	return UnknownSigAlg
 }
 
-// Parse parses the name s into SEAlg.
+// Parse parses the name s into SEAlg, or SEAlgUnknown if s is not a known
+// signing or encryption `alg`.
 func (se *SEAlg) Parse(s string) {
-	*se = SEAlg(Parse(s))
-	if *se == SEAlg(UnknownAlg) {
-		*se = SEAlgUnknown
+	*se = SEAlgUnknown
+	if _, ok := lookupSEParams(SEAlg(s)); ok {
+		*se = SEAlg(s)
 	}
 }
 
@@ -379,15 +379,17 @@ func (s SigAlg) SigSize() int {
 //  HshAlg
 ////////////////
 
-// Parse parses the name s into HshAlg.
+// Parse parses the name s into HshAlg, or UnknownHshAlg if s is not a known
+// hash `alg`.
 func (h *HshAlg) Parse(s string) {
-	*h = HshAlg(Parse(s))
-	if *h == HshAlg(UnknownAlg) {
-		*h = UnknownHshAlg
+	*h = UnknownHshAlg
+	if _, ok := lookupHshAlgEntry(HshAlg(s)); ok {
+		*h = HshAlg(s)
 	}
 }
 
-// ParseHashAlg returns the HshAlg named s.
+// ParseHashAlg returns the HshAlg named s, or UnknownHshAlg if s is not a known
+// hash `alg`.
 func ParseHashAlg(s string) HshAlg {
 	var h HshAlg
 	h.Parse(s)
@@ -443,7 +445,7 @@ func (a Alg) Use() Use {
 
 // Parse parses the name s into Use, or UseUnknown if s is not a known use.
 func (u *Use) Parse(s string) {
-	switch Use(strings.Trim(s, "\"")) {
+	switch Use(s) {
 	default:
 		*u = UseUnknown
 	case SigUse:

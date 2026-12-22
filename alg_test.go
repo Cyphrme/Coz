@@ -36,13 +36,13 @@ func ExampleAlg_jsonMarshal() {
 	// {"alg":"ES256"}
 }
 
-// TestAlgParse checks that Alg.Parse returns the named alg, ignoring quotes.
+// TestAlgParse checks that Alg.Parse returns the named alg.
 // An unknown name gives UnknownAlg, with unknown genus and family.
 func TestAlgParse(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
 		{"ES224", "ES224"},
 		{"ES256", "ES256"},
-		{`"ES256"`, "ES256"}, // Surrounding quotes are ignored.
+		{`"ES256"`, "UnknownAlg"},
 		{"ES384", "ES384"},
 		{"ES512", "ES512"},
 		{"ES256k", "ES256k"},
@@ -131,7 +131,7 @@ func ExampleCrv_Parse() {
 // ExampleUse_Parse demonstrates parsing use names, including unknown names.
 func ExampleUse_Parse() {
 	var u Use
-	for _, use := range []string{"sig", "enc", "hsh", "foo"} {
+	for _, use := range []string{"sig", "enc", "hsh", "foo", `"sig"`} {
 		u.Parse(use)
 		fmt.Println(u)
 	}
@@ -140,6 +140,7 @@ func ExampleUse_Parse() {
 	// sig
 	// enc
 	// hsh
+	// UnknownUse
 	// UnknownUse
 }
 
@@ -209,6 +210,37 @@ func TestParseTypedUnknown(t *testing.T) {
 	h.Parse("SHA-256")
 	if h != SHA256 || ParseHashAlg("SHA-256") != h {
 		t.Errorf("HshAlg.Parse(%q) = %q, want SHA-256", "SHA-256", h)
+	}
+}
+
+// TestParseAlgCategory checks that SEAlg.Parse and HshAlg.Parse accept only
+// algs of their own category, and that [Alg.SigAlg] returns UnknownSigAlg for
+// an `alg` that is not a signature `alg`.
+func TestParseAlgCategory(t *testing.T) {
+	for _, tt := range []struct {
+		in  string
+		se  SEAlg
+		h   HshAlg
+		sig SigAlg
+	}{
+		{"ES256", SEAlg(ES256), UnknownHshAlg, ES256},
+		{`"Ed25519"`, SEAlgUnknown, UnknownHshAlg, UnknownSigAlg}, // Quotes are not ignored.
+		{"SHA-256", SEAlgUnknown, SHA256, UnknownSigAlg},
+		{"BLAKE3", SEAlgUnknown, BLAKE3, UnknownSigAlg},
+		{"UnknownSigAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownEncAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownHshAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownSEAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{"foo", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+	} {
+		var se SEAlg
+		se.Parse(tt.in)
+		var h HshAlg
+		h.Parse(tt.in)
+		if se != tt.se || h != tt.h || ParseHashAlg(tt.in) != tt.h || Parse(tt.in).SigAlg() != tt.sig {
+			t.Errorf("Parse(%q): SEAlg %q, HshAlg %q, SigAlg %q; want %q, %q, %q",
+				tt.in, se, h, Parse(tt.in).SigAlg(), tt.se, tt.h, tt.sig)
+		}
 	}
 }
 
