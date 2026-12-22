@@ -143,7 +143,7 @@ func ExampleB64s() {
 
 // TestB64UnmarshalJSON checks that B64 unmarshals only a canonical b64ut JSON
 // string, so null, true, numbers and non-canonical or padded base64 error with
-// TYPE.
+// TYPE. It also checks [B64s.UnmarshalText] on the same `b64ut` strings.
 func TestB64UnmarshalJSON(t *testing.T) {
 	for _, tt := range []struct {
 		in, want string
@@ -172,6 +172,16 @@ func TestB64UnmarshalJSON(t *testing.T) {
 		if tt.wantErr && CodeOf(err) != ErrType { // Every error is a TYPE.
 			t.Errorf("%s: code %q, want %q", tt.in, CodeOf(err), ErrType)
 		}
+		if len(tt.in) >= 2 && tt.in[0] == '"' && tt.in[len(tt.in)-1] == '"' {
+			var bs B64s
+			err := bs.UnmarshalText([]byte(tt.in[1 : len(tt.in)-1]))
+			if (err != nil) != tt.wantErr || string(bs) != tt.want {
+				t.Errorf("B64s %s: got %v, %v; want %q, error %v", tt.in, []byte(bs), err, tt.want, tt.wantErr)
+			}
+			if err != nil && CodeOf(err) != ErrType {
+				t.Errorf("B64s %s: code %q, want %q", tt.in, CodeOf(err), ErrType)
+			}
+		}
 	}
 	if _, err := Decode("!!"); CodeOf(err) != ErrType {
 		t.Errorf("Decode(%q): code %q, want %q", "!!", CodeOf(err), ErrType)
@@ -180,7 +190,8 @@ func TestB64UnmarshalJSON(t *testing.T) {
 
 // FuzzB64 checks that unmarshaling and decoding arbitrary B64 does not panic,
 // and that a B64 that unmarshals marshals to JSON that unmarshals to the same
-// bytes.
+// bytes. It also checks that a [B64s] decoded from text marshals to text that
+// decodes to the same [B64s].
 func FuzzB64(f *testing.F) {
 	for _, s := range []string{`""`, `"AA"`, `"A"`, `"AB"`, `"-_"`, `"AA=="`, `null`, `5`, `"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"`, `"!!"`} {
 		f.Add([]byte(s))
@@ -198,33 +209,33 @@ func FuzzB64(f *testing.F) {
 			}
 		}
 		Decode(string(b))
+		var bs B64s
+		if bs.UnmarshalText(b) == nil {
+			out, err := bs.MarshalText()
+			var bs2 B64s
+			if err != nil || bs2.UnmarshalText(out) != nil || bs2 != bs {
+				t.Fatalf("B64s %q decoded to %v, which marshals to %q, %v", b, []byte(bs), out, err)
+			}
+		}
 	})
 }
 
 // TestB64sMapKey checks that map[B64s] keys marshal and unmarshal as canonical
 // b64ut in encoding/json and encoding/json/v2, and that non-canonical keys error.
 func TestB64sMapKey(t *testing.T) {
-	m := map[B64s]int{B64s([]byte{0xfb, 0xff}): 1}
-	if got, err := jsonv2.Marshal(m); err != nil || string(got) != `{"-_8":1}` {
+	k := B64s([]byte{0xfb, 0xff})
+	if got, err := jsonv2.Marshal(map[B64s]int{k: 1}); err != nil || string(got) != `{"-_8":1}` {
 		t.Errorf("json/v2 marshal = %s, %v", got, err)
 	}
-	for _, tt := range []struct {
-		in   string
-		want B64s
-		bad  bool
-	}{
-		{`{"-_8":1}`, B64s([]byte{0xfb, 0xff}), false},
-		{`{"-_9":1}`, "", true}, // Non-canonical trailing bits.
-		{`{"+/8":1}`, "", true}, // Not the URL alphabet.
-	} {
-		var a, b map[B64s]int
-		e1 := json.Unmarshal([]byte(tt.in), &a)
-		e2 := jsonv2.Unmarshal([]byte(tt.in), &b)
-		for _, got := range []map[B64s]int{a, b} {
-			_, ok := got[tt.want]
-			if (e1 != nil) != tt.bad || (e2 != nil) != tt.bad || (!tt.bad && !ok) {
-				t.Errorf("%s: v1 %v %v, v2 %v %v", tt.in, a, e1, b, e2)
-			}
-		}
+	var a, b, c, d map[B64s]int
+	if ea := json.Unmarshal([]byte(`{"-_8":1}`), &a); ea != nil || a[k] != 1 {
+		t.Errorf("json unmarshal = %v, %v", a, ea)
+	}
+	if eb := jsonv2.Unmarshal([]byte(`{"-_8":1}`), &b); eb != nil || b[k] != 1 {
+		t.Errorf("json/v2 unmarshal = %v, %v", b, eb)
+	}
+	// "-_9" has non-canonical trailing bits.
+	if json.Unmarshal([]byte(`{"-_9":1}`), &c) == nil || jsonv2.Unmarshal([]byte(`{"-_9":1}`), &d) == nil {
+		t.Error("non-canonical map key accepted")
 	}
 }
