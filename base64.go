@@ -97,3 +97,23 @@ func (b B64s) String() string {
 func (b B64s) GoString() string {
 	return b.String()
 }
+
+// MarshalText implements [encoding.TextMarshaler]. It returns b as canonical
+// b64ut, so a map[B64s] key marshals as b64ut in encoding/json/v2. encoding/json
+// (v1), and encoding/json/v2 with v1 options, write string-kind map keys as they are.
+func (b B64s) MarshalText() ([]byte, error) {
+	return b64ut.AppendEncode(nil, []byte(b)), nil
+}
+
+// UnmarshalText implements [encoding.TextUnmarshaler]. It decodes canonical
+// b64ut text, so a map[B64s] key unmarshals from b64ut in encoding/json and
+// encoding/json/v2. Invalid or non-canonical b64ut errors with [ErrType].
+func (b *B64s) UnmarshalText(text []byte) error {
+	out := make([]byte, b64ut.DecodedLen(len(text)))
+	n, err := b64ut.Decode(out, text)
+	if err != nil {
+		return errorf(ErrType, "B64s: invalid b64ut: %w", err)
+	}
+	*b = B64s(out[:n])
+	return nil
+}

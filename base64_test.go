@@ -3,6 +3,7 @@ package coz
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"testing"
 )
@@ -198,4 +199,32 @@ func FuzzB64(f *testing.F) {
 		}
 		Decode(string(b))
 	})
+}
+
+// TestB64sMapKey checks that map[B64s] keys marshal and unmarshal as canonical
+// b64ut in encoding/json and encoding/json/v2, and that non-canonical keys error.
+func TestB64sMapKey(t *testing.T) {
+	m := map[B64s]int{B64s([]byte{0xfb, 0xff}): 1}
+	if got, err := jsonv2.Marshal(m); err != nil || string(got) != `{"-_8":1}` {
+		t.Errorf("json/v2 marshal = %s, %v", got, err)
+	}
+	for _, tt := range []struct {
+		in   string
+		want B64s
+		bad  bool
+	}{
+		{`{"-_8":1}`, B64s([]byte{0xfb, 0xff}), false},
+		{`{"-_9":1}`, "", true}, // Non-canonical trailing bits.
+		{`{"+/8":1}`, "", true}, // Not the URL alphabet.
+	} {
+		var a, b map[B64s]int
+		e1 := json.Unmarshal([]byte(tt.in), &a)
+		e2 := jsonv2.Unmarshal([]byte(tt.in), &b)
+		for _, got := range []map[B64s]int{a, b} {
+			_, ok := got[tt.want]
+			if (e1 != nil) != tt.bad || (e2 != nil) != tt.bad || (!tt.bad && !ok) {
+				t.Errorf("%s: v1 %v %v, v2 %v %v", tt.in, a, e1, b, e2)
+			}
+		}
+	}
 }
