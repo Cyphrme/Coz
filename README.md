@@ -489,7 +489,6 @@ Repository structure:
 - [CozX][CozX] Coz extended. Additional documents, discussion, and new
   algorithms (Not a code repository).
 - [CozGoX][CozGoX] Go implementation of extended features.
-- [CozJSX][CozJSX] Javascript implementation of extended.
 - [CozCLI][CozCLI] Coz CLI tool
 - [Boz][Boz] Binary envelope for Coz
 - etc...
@@ -1067,7 +1066,6 @@ reserved Cypherpunk, LLC and may not be used without permission.
 [Boz]: https://github.com/Cyphrme/Boz
 [CozX]: https://github.com/Cyphrme/CozX
 [CozGoX]: https://github.com/Cyphrme/CozGoX
-[CozJSX]: https://github.com/Cyphrme/CozJS
 [Normal]: https://github.com/Cyphrme/CozGoX/tree/master/normal
 [checksums]: https://github.com/Cyphrme/CozX/blob/master/proposal/serialization_truncation_checksum_seed_self_describing.md
 [coz_vs]: https://github.com/Cyphrme/CozX/blob/master/coz_vs.md
