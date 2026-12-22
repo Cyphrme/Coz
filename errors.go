@@ -61,7 +61,7 @@ var CodeMessages = map[Code]string{
 	ErrCzdMismatch:     "czd is not the digest of cad and sig.",
 	ErrKeyInconsistent: "Key fields disagree, e.g. pub is not prv's.",
 	ErrKey:             "Missing or malformed key material.",
-	ErrRevokeSize:      "Revoke pay larger than RVK_MAX_SIZE.",
+	ErrRevokeSize:      "Revoke pay larger than MaxRvkSize.",
 	ErrRevoked:         "Signing with a revoked key.",
 }
 

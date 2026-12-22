@@ -90,7 +90,7 @@ func checkSymName(fn, name string) {
 	if name == "" {
 		panic(fn + ": alg must not be empty")
 	}
-	if name == string(SEAlgUnknown) || name == string(UnknownAlg) ||
+	if name == string(UnknownSEAlg) || name == string(UnknownAlg) ||
 		name == string(UnknownSigAlg) || name == string(UnknownEncAlg) {
 		panic(fmt.Sprintf("%s: reserved alg name %q", fn, name))
 	}

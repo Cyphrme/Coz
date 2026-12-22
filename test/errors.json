@@ -15,7 +15,7 @@
   {"code":"CZD_MISMATCH","message":"czd is not the digest of cad and sig."},
   {"code":"KEY_INCONSISTENT","message":"Key fields disagree, e.g. pub is not prv's."},
   {"code":"KEY","message":"Missing or malformed key material."},
-  {"code":"REVOKE_SIZE","message":"Revoke pay larger than RVK_MAX_SIZE."},
+  {"code":"REVOKE_SIZE","message":"Revoke pay larger than MaxRvkSize."},
   {"code":"REVOKED","message":"Signing with a revoked key."}
  ]
 }

@@ -77,7 +77,7 @@ func TestAlgParse(t *testing.T) {
 		}
 		if tt.want == "UnknownAlg" || tt.want == "UnknownSigAlg" {
 			if got.Genus() != UnknownGenAlg || got.Family() != UnknownFamAlg ||
-				SigAlg(got).Genus() != UnknownGenAlg || SigAlg(got).FamAlg() != UnknownFamAlg {
+				SigAlg(got).Genus() != UnknownGenAlg || SigAlg(got).Family() != UnknownFamAlg {
 				t.Errorf("Parse(%q): genus or family not unknown", tt.in)
 			}
 		}
@@ -192,8 +192,8 @@ func TestParseTypedUnknown(t *testing.T) {
 	for _, s := range []string{"foo", ""} {
 		var se SEAlg
 		se.Parse(s)
-		if se != SEAlgUnknown {
-			t.Errorf("SEAlg.Parse(%q) = %q, want %q", s, se, SEAlgUnknown)
+		if se != UnknownSEAlg {
+			t.Errorf("SEAlg.Parse(%q) = %q, want %q", s, se, UnknownSEAlg)
 		}
 		var h HshAlg
 		h.Parse(s)
@@ -224,14 +224,14 @@ func TestParseAlgCategory(t *testing.T) {
 		sig SigAlg
 	}{
 		{"ES256", SEAlg(ES256), UnknownHshAlg, ES256},
-		{`"Ed25519"`, SEAlgUnknown, UnknownHshAlg, UnknownSigAlg}, // Quotes are not ignored.
-		{"SHA-256", SEAlgUnknown, SHA256, UnknownSigAlg},
-		{"BLAKE3", SEAlgUnknown, BLAKE3, UnknownSigAlg},
-		{"UnknownSigAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
-		{"UnknownEncAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
-		{"UnknownHshAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
-		{"UnknownSEAlg", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
-		{"foo", SEAlgUnknown, UnknownHshAlg, UnknownSigAlg},
+		{`"Ed25519"`, UnknownSEAlg, UnknownHshAlg, UnknownSigAlg}, // Quotes are not ignored.
+		{"SHA-256", UnknownSEAlg, SHA256, UnknownSigAlg},
+		{"BLAKE3", UnknownSEAlg, BLAKE3, UnknownSigAlg},
+		{"UnknownSigAlg", UnknownSEAlg, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownEncAlg", UnknownSEAlg, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownHshAlg", UnknownSEAlg, UnknownHshAlg, UnknownSigAlg},
+		{"UnknownSEAlg", UnknownSEAlg, UnknownHshAlg, UnknownSigAlg},
+		{"foo", UnknownSEAlg, UnknownHshAlg, UnknownSigAlg},
 	} {
 		var se SEAlg
 		se.Parse(tt.in)

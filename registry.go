@@ -187,7 +187,7 @@ func RegisterSigAlg(impl SigAlgImpl) {
 	if name == "" {
 		panic("RegisterSigAlg: name must not be empty")
 	}
-	if name == string(SEAlgUnknown) {
+	if name == string(UnknownSEAlg) {
 		panic(fmt.Sprintf("RegisterSigAlg: reserved alg name %q", name))
 	}
 	checkAlgName("RegisterSigAlg", name)
@@ -290,7 +290,7 @@ func RegisterHshAlg(impl HshAlgImpl) {
 	if name == "" {
 		panic("RegisterHshAlg: name must not be empty")
 	}
-	if name == string(SEAlgUnknown) {
+	if name == string(UnknownSEAlg) {
 		panic(fmt.Sprintf("RegisterHshAlg: reserved alg name %q", name))
 	}
 	checkAlgName("RegisterHshAlg", name)

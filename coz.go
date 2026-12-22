@@ -165,10 +165,10 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 // CzdCanon is the canon for a [Coz.Czd].
 var CzdCanon = []string{"cad", "sig"}
 
-// RVK_MAX_SIZE is the maximum allowed payload size in bytes for revoke
+// MaxRvkSize is the maximum allowed payload size in bytes for revoke
 // messages. This limit prevents denial-of-service attacks using oversized
 // revoke payloads. Set to 0 to disable the limit. Default is 2048 bytes.
-var RVK_MAX_SIZE = 2048
+var MaxRvkSize = 2048
 
 // GenCzd returns [Coz.Czd], the hash of canon {"cad": cad, "sig": sig}.
 func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
@@ -394,8 +394,8 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	}
 
 	// Enforce revoke message max size to prevent DoS attacks.
-	if p2.Rvk > 0 && RVK_MAX_SIZE > 0 && len(b) > RVK_MAX_SIZE {
-		return nil, errorf(ErrRevokeSize, "Pay.UnmarshalJSON: revoke message size %d exceeds RVK_MAX_SIZE %d", len(b), RVK_MAX_SIZE)
+	if p2.Rvk > 0 && MaxRvkSize > 0 && len(b) > MaxRvkSize {
+		return nil, errorf(ErrRevokeSize, "Pay.UnmarshalJSON: revoke message size %d exceeds MaxRvkSize %d", len(b), MaxRvkSize)
 	}
 
 	*p = *(*Pay)(p2)

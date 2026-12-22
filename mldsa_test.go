@@ -136,7 +136,7 @@ func TestMLDSAReject(t *testing.T) {
 }
 
 // TestMLDSARevoke checks that a revoke carries the large key in the coz's key,
-// outside `pay`, under RVK_MAX_SIZE, and that `pub` in `pay` is over the limit.
+// outside `pay`, under MaxRvkSize, and that `pub` in `pay` is over the limit.
 func TestMLDSARevoke(t *testing.T) {
 	k, err := NewKey(SEAlg(MLDSA65Ed25519))
 	if err != nil {
@@ -170,7 +170,7 @@ func TestMLDSARevoke(t *testing.T) {
 
 	p := fmt.Sprintf(`{"alg":"MLDSA65-Ed25519","now":1,"rvk":1,"tmb":"%s","pub":"%s"}`, k.Tmb, k.Pub)
 	if err := new(Pay).UnmarshalJSON([]byte(p)); !errors.Is(err, ErrRevokeSize) {
-		t.Errorf("pub in a revoke pay should exceed RVK_MAX_SIZE, got %v", err)
+		t.Errorf("pub in a revoke pay should exceed MaxRvkSize, got %v", err)
 	}
 }
 
