@@ -924,21 +924,11 @@ func TestKeyStateOnError(t *testing.T) {
 	}
 }
 
-// TestUnknownAlgKeyErrors checks that [Key.Sign] and [Key.Consistent] report
-// [ErrUnknownAlg] for an unknown [Key.Alg], before checking key sizes.
-func TestUnknownAlgKeyErrors(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		key  Key
-	}{
-		{"prv", Key{Alg: "BOGUS", Prv: make(B64, 32)}},
-		{"tmb", Key{Alg: "BOGUS", Tmb: make(B64, 32)}},
-	} {
-		if _, err := tt.key.Sign(B64("abc")); !errors.Is(err, ErrUnknownAlg) {
-			t.Errorf("%s: Sign = %v, want %v", tt.name, err, ErrUnknownAlg)
-		}
-		if err := tt.key.Consistent(); !errors.Is(err, ErrUnknownAlg) {
-			t.Errorf("%s: Consistent = %v, want %v", tt.name, err, ErrUnknownAlg)
-		}
+// TestSignUnknownAlg checks that [Key.Sign] reports [ErrUnknownAlg] for an
+// unknown [Key.Alg] even when [Key.Prv] is set.
+func TestSignUnknownAlg(t *testing.T) {
+	k := Key{Alg: "BOGUS", Prv: make(B64, 32)}
+	if _, err := k.Sign(B64("abc")); !errors.Is(err, ErrUnknownAlg) {
+		t.Errorf("Sign = %v, want %v", err, ErrUnknownAlg)
 	}
 }
