@@ -932,3 +932,15 @@ func TestSignUnknownAlg(t *testing.T) {
 		t.Errorf("Sign = %v, want %v", err, ErrUnknownAlg)
 	}
 }
+
+// TestSignPayUnsetTmb checks that SignPay on a hand-built key without [Key.Tmb]
+// checks `pay.tmb` against the thumbprint of [Key.Pub].
+func TestSignPayUnsetTmb(t *testing.T) {
+	hand := Key{Alg: GoldenKey.Alg, Prv: GoldenKey.Prv, Pub: GoldenKey.Pub}
+	if _, err := hand.SignPayRaw(&Pay{Tmb: GoldenKey.Tmb}); err != nil {
+		t.Errorf("correct `pay.tmb`: %v", err)
+	}
+	if _, err := hand.SignPayRaw(&Pay{Tmb: B64("bad")}); !errors.Is(err, ErrTmbMismatch) {
+		t.Errorf("wrong `pay.tmb`: %v, want %v", err, ErrTmbMismatch)
+	}
+}
