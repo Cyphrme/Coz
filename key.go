@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
-	"encoding/base64"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -105,13 +104,13 @@ func thumbprint(c *Key) (tmb B64, err error) {
 	// The order is KeyCanon.
 	// Performance: size b once so appends never regrow it. 20 covers the keys
 	// and punctuation.
-	b := make([]byte, 0, 20+len(c.Alg)+base64.RawURLEncoding.EncodedLen(len(c.Pub)))
+	b := make([]byte, 0, 20+len(c.Alg)+b64ut.EncodedLen(len(c.Pub)))
 	b, err = jsontext.AppendQuote(append(b, `{"alg":`...), string(c.Alg))
 	if err != nil {
 		return nil, err
 	}
 	b = append(b, `,"pub":"`...)
-	b = base64.RawURLEncoding.AppendEncode(b, c.Pub)
+	b = b64ut.AppendEncode(b, c.Pub)
 	b = append(b, `"}`...)
 	return Hash(c.Alg.Hash(), b)
 }
