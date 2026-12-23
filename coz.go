@@ -673,9 +673,9 @@ func ptrErr(me *json.SemanticError, err error) error {
 // are typed.
 var stringOnly = json.WithUnmarshalers(stringFunc)
 
-// cozOptions is stringOnly plus unmarshalers that error on a null key or `can`,
-// which json/v2 otherwise reads as nil, like missing, and on an empty [B64]
-// (`cad`, `sig`, or `czd`).
+// cozOptions rejects incorrectly typed strings, a null `key` or `can`, and an
+// empty [B64] (`cad`, `sig`, or `czd`). json/v2 otherwise reads null as
+// missing.
 var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 	json.UnmarshalFromFunc(unmarshalKey),
 	json.UnmarshalFromFunc(unmarshalCan),
@@ -725,9 +725,9 @@ var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) err
 	return err
 })
 
-// keyOptions is stringOnly, and also errors on a null, non-string, or empty
-// `alg`, since an `alg` that is present must name an algorithm, and on an
-// empty [B64] (`pub`, `prv`, or `tmb`).
+// keyOptions rejects incorrectly typed strings, a null, non-string, or empty
+// `alg`, and an empty [B64] (`pub`, `prv`, or `tmb`). json/v2 otherwise reads
+// null as missing.
 var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.UnmarshalFromFunc(func(d *jsontext.Decoder, a *SEAlg) error {
 	if d.PeekKind() != '"' {
 		return errorf(ErrType, "must be a string")
