@@ -154,9 +154,6 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	if string(cz2.Pay) == "null" {
 		return errorf(ErrType, "/pay: must not be null")
 	}
-	if i := emptyB64(cz2.Cad, cz2.Sig, cz2.Czd); i >= 0 {
-		return errorf(ErrEmpty, "/%s: must not be empty", []string{"cad", "sig", "czd"}[i])
-	}
 	*cz = *(*Coz)(cz2)
 	return nil
 }
@@ -676,11 +673,13 @@ func ptrErr(me *json.SemanticError, err error) error {
 // are typed.
 var stringOnly = json.WithUnmarshalers(stringFunc)
 
-// cozOptions is stringOnly plus unmarshalers that error on a null key or `can`,
-// which json/v2 otherwise reads as nil, like missing.
+// cozOptions rejects incorrectly typed strings, a null `key` or `can`, and an
+// empty [B64] (`cad`, `sig`, or `czd`). json/v2 otherwise reads null as
+// missing.
 var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 	json.UnmarshalFromFunc(unmarshalKey),
-	json.UnmarshalFromFunc(unmarshalCan)))
+	json.UnmarshalFromFunc(unmarshalCan),
+	json.UnmarshalFromFunc(unmarshalNonEmptyB64)))
 
 // unmarshalKey unmarshals key, erroring on null, which json/v2 otherwise reads
 // as nil, like missing.
@@ -726,8 +725,9 @@ var stringFunc = json.UnmarshalFromFunc(func(d *jsontext.Decoder, s *string) err
 	return err
 })
 
-// keyOptions is stringOnly, and also errors on a null, non-string, or empty
-// `alg`, since an `alg` that is present must name an algorithm.
+// keyOptions rejects incorrectly typed strings, a null, non-string, or empty
+// `alg`, and an empty [B64] (`pub`, `prv`, or `tmb`). json/v2 otherwise reads
+// null as missing.
 var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.UnmarshalFromFunc(func(d *jsontext.Decoder, a *SEAlg) error {
 	if d.PeekKind() != '"' {
 		return errorf(ErrType, "must be a string")
@@ -738,17 +738,22 @@ var keyOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc, json.Un
 	}
 	*a = SEAlg(t.String())
 	return err
-})))
+}), json.UnmarshalFromFunc(unmarshalNonEmptyB64)))
 
-// emptyB64 returns the index of the first b that is present but empty, or -1.
-// B64 decodes "" to empty but not nil, while a missing field is nil.
-func emptyB64(bs ...B64) int {
-	for i, b := range bs {
-		if b != nil && len(b) == 0 {
-			return i
-		}
+// unmarshalNonEmptyB64 unmarshals a standard [B64] field, erroring if it is
+// present but empty. [B64] itself allows "", so user structs keep it.
+func unmarshalNonEmptyB64(d *jsontext.Decoder, b *B64) error {
+	v, err := d.ReadValue()
+	if err != nil {
+		return err
 	}
-	return -1
+	if err := b.UnmarshalJSON(v); err != nil { // Errors on null or a non-string.
+		return err
+	}
+	if len(*b) == 0 { // "" decodes to empty but not nil, while a missing field is nil.
+		return errorf(ErrEmpty, "must not be empty")
+	}
+	return nil
 }
 
 // Helper types without Coz's, Pay's, and Key's (un)marshal methods.
