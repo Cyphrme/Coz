@@ -47,7 +47,7 @@
   {"name":"now 9007199254740992","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\",\"now\":9007199254740992},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TIMESTAMP"},
   {"name":"now null","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\",\"now\":null},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TIMESTAMP"},
   {"name":"rvk null","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\",\"rvk\":null},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TIMESTAMP"},
-  {"name":"pay null","op":"verify","key":"golden","coz":"{\"pay\":null,\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TYPE"},
+  {"name":"pay null","op":"verify","key":"golden","coz":"{\"pay\":null,\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"NOT_OBJECT"},
   {"name":"pay missing","op":"verify","key":"golden","coz":"{\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"MISSING_PAY"},
   {"name":"pay string","op":"verify","key":"golden","coz":"{\"pay\":\"x\",\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"NOT_OBJECT"},
   {"name":"cad null","op":"verify","key":"golden","coz":"{\"pay\":{\"alg\":\"ES256\"},\"cad\":null,\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TYPE"},
@@ -134,7 +134,7 @@
   {"name":"typ empty","op":"meta","coz":"{\"pay\":{\"alg\":\"ES256\",\"typ\":\"\"},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"ok","absent":["key"]},
   {"name":"pay missing","op":"meta","coz":"{\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"MISSING_PAY"},
   {"name":"pay no alg","op":"meta","coz":"{\"pay\":{},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"UNKNOWN_ALG"},
-  {"name":"pay null","op":"meta","coz":"{\"pay\":null}","want":"error","code":"TYPE"},
+  {"name":"pay null","op":"meta","coz":"{\"pay\":null}","want":"error","code":"NOT_OBJECT"},
   {"name":"alg null","op":"meta","coz":"{\"pay\":{\"alg\":null},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"TYPE"},
   {"name":"duplicate","op":"meta","coz":"{\"pay\":{\"alg\":\"ES256\",\"a\":1,\"a\":2},\"sig\":\"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ\"}","want":"error","code":"DUPLICATE"}
  ]
