@@ -191,9 +191,6 @@ func (c *Key) Sign(digest B64) (sig B64, err error) {
 	}
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
 	if !ok {
-		if len(c.Prv) != 0 {
-			return nil, errorf(ErrKey, "Sign: incorrect prv length for alg %q; expected 0, given %d", c.Alg, len(c.Prv))
-		}
 		return nil, errorf(ErrUnknownAlg, "Sign: unsupported alg %q", c.Alg)
 	}
 	if len(c.Prv) != e.params.PrvSize {
@@ -447,6 +444,10 @@ func (c *Key) Valid() (valid bool) {
 func (c *Key) Consistent() (err error) {
 	if c.Alg == "" {
 		return errorf(ErrKey, "Consistent: alg must be set")
+	}
+	// Check `alg` before sizes, which are 0 for an unknown `alg`.
+	if _, ok := lookupSEParams(c.Alg); !ok {
+		return errorf(ErrUnknownAlg, "Consistent: unsupported alg %q", c.Alg)
 	}
 	if isSymmetric(c.Alg) {
 		return c.symConsistent()

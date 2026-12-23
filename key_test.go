@@ -923,3 +923,12 @@ func TestKeyStateOnError(t *testing.T) {
 		t.Errorf("revoke coz does not verify: %v", err)
 	}
 }
+
+// TestSignUnknownAlg checks that [Key.Sign] reports [ErrUnknownAlg] for an
+// unknown [Key.Alg] even when [Key.Prv] is set.
+func TestSignUnknownAlg(t *testing.T) {
+	k := Key{Alg: "BOGUS", Prv: make(B64, 32)}
+	if _, err := k.Sign(B64("abc")); !errors.Is(err, ErrUnknownAlg) {
+		t.Errorf("Sign = %v, want %v", err, ErrUnknownAlg)
+	}
+}
