@@ -161,10 +161,6 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return jsonErr(err)
 	}
-	if i := emptyB64(czk2.Pub, czk2.Prv, czk2.Tmb); i >= 0 {
-		return errorf(ErrEmpty, "/%s: must not be empty", []string{"pub", "prv", "tmb"}[i])
-	}
-
 	k := *(*Key)(czk2)
 	// Check consistency before assigning, so *c is unchanged on error.
 	if k.Alg != "" {
