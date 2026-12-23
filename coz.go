@@ -652,10 +652,11 @@ func jsonErr(err error) error {
 // "/key/tag", so the message says where the error is. An error from a nested
 // unmarshal already starts with its own pointer, so the pointers are joined.
 func ptrErr(me *json.SemanticError, err error) error {
-	p, msg := me.JSONPointer, err.Error()
+	p := me.JSONPointer
 	if p == "" || err == nil {
 		return err
 	}
+	msg := err.Error()
 	msg = strings.TrimSuffix(msg, ` within "`+string(p)+"\"")
 	if strings.HasPrefix(msg, string(p)+"/") {
 		return err // Already prefixed with p, as for a `can` element.
