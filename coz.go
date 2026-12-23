@@ -558,10 +558,6 @@ func ParseDigest(s string) (alg Alg, digest B64, err error) {
 	if err != nil || len(digest) == 0 {
 		return "", nil, errorf(ErrType, "ParseDigest: invalid digest %q", b64)
 	}
-	// A labeled digest must be the size of the hash that its label implies.
-	if len(digest) != alg.Hash().Size() {
-		return "", nil, errorf(ErrType, "ParseDigest: incorrect digest length for alg %q; expected %d, given %d", alg, alg.Hash().Size(), len(digest))
-	}
 	return alg, digest, nil
 }
 

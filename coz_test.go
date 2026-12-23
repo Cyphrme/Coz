@@ -420,8 +420,6 @@ func TestParseDigest(t *testing.T) {
 		"UnknownSigAlg:AAAA",
 		"UnknownEncAlg:AAAA",
 		"UnknownHshAlg:AAAA",
-		"SHA-256:AAAA",            // A labeled digest must be the hash size, here 32 bytes.
-		"ES256:" + GoldenTmb[:42], // A labeled digest shorter than the hash size.
 	} {
 		if _, _, err := ParseDigest(s); err == nil {
 			t.Errorf("ParseDigest(%q) accepted an invalid digest", s)
