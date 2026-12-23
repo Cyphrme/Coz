@@ -509,12 +509,12 @@ signatures, large keys, and inline or streamed binary content.
 
 # FAQ
 #### Pronunciation? What does "Coz" mean? "Coz" vs "coz"?
-We say "Co-zee" like a comfy cozy couch. Jared suggested Coz because it's funny.
-The English word coze (pronounced "kohz") means "a friendly talk; a chat"
-which is the perfect name for a messaging specification. Upper case "Coz" refers
-to the specification and lower case "coz"/"cozies" to refer to messages.  Coz
-was formerly spelled "Coze", but to avoid conflict with a large corporation's AI
-chat bot, Coze was respelled to Coz.
+We say "Co-zee" like a "comfy cozy couch". The English word "coze" (pronounced
+"kohz") means "a friendly talk; a chat", a perfect name for a messaging
+specification. Upper case "Coz" refers to the specification and lower case
+"coz"/"cozies" to refer to messages.  Coz was formerly spelled "Coze", but to
+avoid conflict with a large corporation's AI chat bot, it was respelled to Coz
+which follows the three letter convention.
 
 ### What is Coz useful for?
 Coz's applications are endless as Coz is useful for anything needing

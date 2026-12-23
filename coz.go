@@ -67,8 +67,8 @@ func (cz Coz) String() string {
 }
 
 // Meta calculates [Coz.Can], [Coz.Cad], and [Coz.Czd] and sets Coz.Parsed
-// ["alg","now","tmb","typ"] from Pay. Coz.Pay and Coz.Pay.Alg must be set.
-// If [Coz.Sig] is not set, [Coz.Czd] is not calculated. Meta resets Parsed to zero
+// ["alg","now","tmb","typ"] from Pay. Coz.Pay and Coz.Pay.Alg must be set. If
+// [Coz.Sig] is not set, [Coz.Czd] is not calculated. Meta resets Parsed to zero
 // before populating it from Pay. For contextual cozies, use "MetaWithAlg".
 //
 // Meta does no cryptographic verification.
@@ -81,10 +81,10 @@ func (cz *Coz) Meta() (err error) {
 	return cz.MetaWithAlg("")
 }
 
-// MetaWithAlg is for contextual cozies that may be lacking [Pay.Alg] in [Coz.Pay], but
-// [Pay.Alg] is otherwise known.  MetaWithAlg recalculates [Coz.Can], [Coz.Cad], and [Coz.Czd] and sets
-// Coz.Parsed (`alg`, `now`, `tmb`, `typ`) from Pay.  Does not calculate [Coz.Czd]
-// if Coz.Sig is empty.
+// MetaWithAlg is for contextual cozies that may be lacking [Pay.Alg] in
+// [Coz.Pay], but [Pay.Alg] is otherwise known.  MetaWithAlg recalculates
+// [Coz.Can], [Coz.Cad], and [Coz.Czd] and sets Coz.Parsed (`alg`, `now`, `tmb`,
+// `typ`) from Pay.  Does not calculate [Coz.Czd] if Coz.Sig is empty.
 //
 // MetaWithAlg does not fill custom fields in Parsed.Struct, because Meta only
 // needs the standard Coz fields.
@@ -139,10 +139,9 @@ func (cz *Coz) MetaWithAlg(alg SEAlg) (err error) {
 	return nil
 }
 
-// UnmarshalJSON unmarshals coz, replacing any previously set fields.
-// Errors on duplicates, invalid UTF-8, and standard fields that are incorrectly
-// typed. Empty is not omitted:
-// "cad":"" errors, while no [Coz.Cad] is fine. See notes on [Pay.UnmarshalJSON].
+// UnmarshalJSON unmarshals coz, replacing any previously set fields. Errors on
+// duplicates, invalid UTF-8, and incorrectly typed standard fields. See
+// notes on [Pay.UnmarshalJSON].
 func (cz *Coz) UnmarshalJSON(b []byte) error {
 	if string(bytes.TrimSpace(b)) == "null" { // json/v2 reads null as a no-op.
 		return errorf(ErrNotObject, "must be an object")
@@ -216,7 +215,7 @@ type Pay struct {
 	// reflect.ValueOf(custom) if v.Kind() != reflect.Struct
 	Struct any `json:"-"`
 
-	// Maintain order from incoming bytes for json.Unmarshal.
+	// Maintain round trip order for json.Unmarshal.
 	can []string `json:"-"`
 }
 
@@ -389,6 +388,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		p2.Struct = p.Struct
 	} else if custom {
 		// Preserve input JSON key order via `can` for correct remarshal.
+		// TODO BUG: However, any intervening mutations are lost.
 		if len(names) > 0 {
 			p2.can = names
 		}
@@ -696,8 +696,8 @@ func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 	return (*key).UnmarshalJSON(v)
 }
 
-// unmarshalCan unmarshals `can`, erroring on null, which json/v2 otherwise reads
-// as nil, like missing.
+// unmarshalCan unmarshals `can`, erroring on null, which json/v2 otherwise
+// reads as nil (missing).
 func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	if d.PeekKind() == 'n' {
 		return errorf(ErrType, "must not be null")
