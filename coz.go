@@ -151,9 +151,6 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return jsonErr(err)
 	}
-	if string(cz2.Pay) == "null" {
-		return errorf(ErrType, "/pay: must not be null")
-	}
 	if len(cz2.Pay) > 0 && cz2.Pay.Kind() != '{' {
 		return errorf(ErrNotObject, "/pay: must be an object")
 	}

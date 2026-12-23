@@ -375,7 +375,7 @@ func TestPointerError(t *testing.T) {
 		{`pay msg`, `pay`, `{"msg":5}`, `/msg: must be a string`, ErrType},
 		{`key number`, `coz`, `{"key":5}`, `/key: must be an object`, ErrNotObject},
 		{`coz array`, `coz`, `[]`, `must be an object`, ErrNotObject},
-		{`pay null`, `coz`, `{"pay":null}`, `/pay: must not be null`, ErrType},
+		{`pay null`, `coz`, `{"pay":null}`, `/pay: must be an object`, ErrNotObject},
 		{`pay string`, `coz`, `{"pay":"x"}`, `/pay: must be an object`, ErrNotObject},
 		{`pay array`, `coz`, `{"pay":[]}`, `/pay: must be an object`, ErrNotObject},
 		{`empty cad`, `coz`, `{"cad":""}`, `/cad: must not be empty`, ErrEmpty},
