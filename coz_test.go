@@ -1140,6 +1140,7 @@ var update = flag.Bool("update", false, "rewrite test/vectors.json and test/erro
 type vecCase struct {
 	Name     string   `json:"name"`
 	Op       string   `json:"op"`
+	Doc      string   `json:"doc,omitempty"` // What the case checks and why.
 	Key      string   `json:"key,omitempty"`
 	Coz      string   `json:"coz,omitempty"`
 	CozB64ut string   `json:"coz_b64ut,omitempty"`
