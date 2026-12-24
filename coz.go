@@ -27,9 +27,11 @@ import (
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Coz is for signed Coz objects (cozies).
@@ -213,7 +215,7 @@ type Pay struct {
 	Struct any `json:"-"`
 
 	// Maintain round trip order for json.Unmarshal.
-	can []string `json:"-"`
+	fieldOrder []string `json:"-"`
 }
 
 // Coz returns a new coz with only Pay populated.
@@ -233,40 +235,243 @@ func (p Pay) String() string {
 	return string(b)
 }
 
-// MarshalJSON promotes the embedded field "Struct" to top level JSON.
-// Solution from Jonathan Hall:
-// https://jhall.io/posts/go-json-tricks-embedded-marshaler
+// MarshalJSON implements [json.Marshaler].
 func (p Pay) MarshalJSON() ([]byte, error) {
-	pay, err := Marshal((*pay2)(&p)) // Break infinite Marshal loop
-	if err != nil {
-		return nil, err
-	}
-	if p.Struct == nil {
-		// `can` keeps the input order, such as `msg` before `alg`.
-		if p.can != nil {
-			return Canonical(pay, p.can)
+	return Marshal(p)
+}
+
+// payFields lists the standard [Pay] fields in struct order.
+var payFields = [...]string{"alg", "now", "tmb", "typ", "rvk", "msg", "dig"}
+
+// stdFieldIndex returns the index of name in payFields, or -1 if name is not a
+// standard [Pay] field.
+func stdFieldIndex(name string) int {
+	for i, f := range payFields {
+		if f == name {
+			return i
 		}
-		return pay, nil
+	}
+	return -1
+}
+
+// MarshalJSONTo implements [json.MarshalerTo]. It promotes the fields of
+// [Pay.Struct] to top level JSON and writes the fields directly in one pass.
+// If p was unmarshaled, fields keep their input order from `fieldOrder`,
+// followed by any fields set after unmarshal: standard fields in struct order,
+// then custom fields in sorted or struct tag order.
+func (p Pay) MarshalJSONTo(enc *jsontext.Encoder) error {
+	custom, customOrder, isMap, err := p.customFields()
+	if err != nil {
+		return err
+	}
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
 	}
 
+	// Performance: wroteStd is a bitmask with bit i set when payFields[i] was
+	// written, so later steps skip written standard fields without searching.
+	var wroteStd uint8
+	wroteCustom := 0
+
+	// 1. Write fields in input order, if p was unmarshaled.
+	for _, name := range p.fieldOrder {
+		wrote := false
+		if i := stdFieldIndex(name); i >= 0 {
+			if wrote, err = p.writeStd(enc, i); err != nil {
+				return err
+			}
+			if wrote {
+				wroteStd |= 1 << i
+			}
+		}
+		if v, ok := custom[name]; ok {
+			if wrote {
+				return errorf(ErrDuplicate, "/%s: duplicate field", name)
+			}
+			if err := writeRaw(enc, name, v); err != nil {
+				return err
+			}
+			wroteCustom++
+		}
+	}
+
+	// 2. Write standard fields not written in input order.
+	for i := range payFields {
+		if wroteStd&(1<<i) != 0 {
+			continue
+		}
+		wrote, err := p.writeStd(enc, i)
+		if err != nil {
+			return err
+		}
+		if wrote {
+			wroteStd |= 1 << i
+		}
+	}
+
+	// 3. Write custom fields not written in input order.
+	if wroteCustom < len(custom) {
+		if isMap {
+			// Performance: collect and sort map field names only when a custom
+			// field is missing from `fieldOrder`, so an unmodified remarshal
+			// does not allocate for ordering.
+			customOrder = make([]string, 0, len(custom)-wroteCustom)
+			for name := range custom {
+				if !slices.Contains(p.fieldOrder, name) {
+					customOrder = append(customOrder, name)
+				}
+			}
+			slices.Sort(customOrder)
+		}
+		for _, name := range customOrder {
+			if !isMap && slices.Contains(p.fieldOrder, name) {
+				continue // Written in input order.
+			}
+			// By now wroteStd marks every non-zero standard field.
+			if i := stdFieldIndex(name); i >= 0 && wroteStd&(1<<i) != 0 {
+				return errorf(ErrDuplicate, "/%s: duplicate field", name)
+			}
+			if err := writeRaw(enc, name, custom[name]); err != nil {
+				return err
+			}
+		}
+	}
+
+	return enc.WriteToken(jsontext.EndObject)
+}
+
+// customFields returns the fields of [Pay.Struct] by name. If [Pay.Struct] is a
+// map[string]jsontext.Value, as set by unmarshal, isMap is true and order is
+// nil. Otherwise [Pay.Struct] is marshaled once and order is its field order.
+// Errors if [Pay.Struct] does not marshal to a JSON object or has duplicate
+// field names.
+func (p Pay) customFields() (custom map[string]jsontext.Value, order []string, isMap bool, err error) {
+	if p.Struct == nil {
+		return nil, nil, false, nil
+	}
+	// A nil map marshals to null, which is not an object, so it falls through.
+	if m, ok := p.Struct.(map[string]jsontext.Value); ok && m != nil {
+		return m, nil, true, nil
+	}
+
+	// Marshal sorts map fields, so the output is deterministic.
 	s, err := Marshal(p.Struct)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
-	if s[0] != '{' {
-		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+	if s[0] != '{' { // Also rejects a typed nil pointer, which marshals to null.
+		return nil, nil, false, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
 	}
-	// Concatenate the two, without a comma if either object is empty:
-	bytes := pay[:len(pay)-1] // Remove "}"
-	if len(pay) > 2 && len(s) > 2 {
-		bytes = append(bytes, ',')
+	custom = make(map[string]jsontext.Value)
+	d := jsontext.NewDecoder(bytes.NewBuffer(s)) // Buffer: parse s without a copy.
+	if _, err = d.ReadToken(); err != nil {      // {
+		return nil, nil, false, jsonErr(err)
 	}
-	bytes = append(bytes, s[1:]...) // Remove "{"
+	for d.PeekKind() == '"' {
+		t, err := d.ReadToken()
+		if err != nil {
+			return nil, nil, false, jsonErr(err)
+		}
+		name := t.String()
+		v, err := d.ReadValue()
+		if err != nil {
+			return nil, nil, false, jsonErr(err)
+		}
+		if _, dup := custom[name]; dup {
+			return nil, nil, false, errorf(ErrDuplicate, "/%s: duplicate field", name)
+		}
+		custom[name] = v.Clone()
+		order = append(order, name)
+	}
+	return custom, order, false, nil
+}
 
-	if p.can != nil {
-		return Canonical(bytes, p.can)
+// writeStd writes the standard [Pay] field payFields[i] to enc if it is not
+// zero, and reports whether it wrote the field. Timestamps outside the valid
+// range error, as in [Timestamp.MarshalJSON].
+func (p Pay) writeStd(enc *jsontext.Encoder, i int) (bool, error) {
+	var value jsontext.Token
+	switch i {
+	case 0: // alg
+		if p.Alg == "" {
+			return false, nil
+		}
+		value = jsontext.String(string(p.Alg))
+	case 1, 4: // now, rvk
+		t := p.Now
+		if i == 4 {
+			t = p.Rvk
+		}
+		if t == 0 {
+			return false, nil
+		}
+		if err := enc.WriteToken(jsontext.String(payFields[i])); err != nil {
+			return false, err
+		}
+		// Timestamp.MarshalJSON checks the range.
+		return true, json.MarshalEncode(enc, t)
+	case 2, 6: // tmb, dig
+		b := p.Tmb
+		if i == 6 {
+			b = p.Dig
+		}
+		if len(b) == 0 {
+			return false, nil
+		}
+		value = jsontext.String(b64ut.EncodeToString(b))
+	case 3: // typ
+		if p.Typ == "" {
+			return false, nil
+		}
+		value = jsontext.String(p.Typ)
+	case 5: // msg
+		if p.Msg == "" {
+			return false, nil
+		}
+		value = jsontext.String(p.Msg)
 	}
-	return bytes, nil
+	if (i == 0 || i == 3 || i == 5) && laxEncoder(enc) && !utf8.ValidString(value.String()) {
+		// A lax enc, such as [jsonv1.Marshal], would otherwise replace
+		// invalid UTF-8 instead of erroring, as [Marshal] does.
+		return false, errorf(ErrJSON, "invalid UTF-8")
+	}
+	if err := enc.WriteToken(jsontext.String(payFields[i])); err != nil {
+		return false, err
+	}
+	return true, enc.WriteToken(value)
+}
+
+// laxEncoder reports whether enc allows duplicate names or invalid UTF-8, as
+// [jsonv1.Marshal] does in Go 1.27 by calling [Pay.MarshalJSONTo] directly.
+// [Marshal] allows neither, so it skips the extra checks.
+func laxEncoder(enc *jsontext.Encoder) bool {
+	dup, _ := json.GetOption(enc.Options(), jsontext.AllowDuplicateNames)
+	badUTF8, _ := json.GetOption(enc.Options(), jsontext.AllowInvalidUTF8)
+	return dup || badUTF8
+}
+
+// writeRaw writes the field name and its raw JSON value v to enc. An empty v
+// is written as null, as json.Marshal writes a nil [jsontext.Value].
+func writeRaw(enc *jsontext.Encoder, name string, v jsontext.Value) error {
+	if laxEncoder(enc) {
+		// Enforce Coz's rules even when enc would not.
+		if !utf8.ValidString(name) {
+			return errorf(ErrJSON, "invalid UTF-8")
+		}
+		if len(v) > 0 && !v.IsValid(jsontext.AllowDuplicateNames(false), jsontext.AllowInvalidUTF8(false)) {
+			// Marshal reports the specific error.
+			if _, err := Marshal(v); err != nil {
+				return err
+			}
+		}
+	}
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	if len(v) == 0 {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return enc.WriteValue(v)
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
@@ -286,7 +491,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
-	// Struct tag order is canonical for typed structs, so don't set `can`.
+	// Struct tag order is canonical for typed structs, so don't set `fieldOrder`.
 	// A map from a prior unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
 	typed := p.Struct != nil && !isMap
@@ -384,10 +589,10 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via `can` for correct remarshal.
-		// TODO BUG: However, any intervening mutations are lost.
+		// Preserve input JSON field order via `fieldOrder` for correct
+		// remarshal.
 		if len(names) > 0 {
-			p2.can = names
+			p2.fieldOrder = names
 		}
 		if len(m) > 0 {
 			p2.Struct = m
