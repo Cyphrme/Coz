@@ -27,6 +27,7 @@ import (
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -213,7 +214,7 @@ type Pay struct {
 	Struct any `json:"-"`
 
 	// Maintain round trip order for json.Unmarshal.
-	can []string `json:"-"`
+	fieldOrder []string `json:"-"`
 }
 
 // Coz returns a new coz with only Pay populated.
@@ -241,32 +242,80 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.Struct == nil {
-		// `can` keeps the input order, such as `msg` before `alg`.
-		if p.can != nil {
-			return Canonical(pay, p.can)
+	var s []byte
+	if p.Struct != nil {
+		s, err = Marshal(p.Struct)
+		if err != nil {
+			return nil, err
 		}
-		return pay, nil
+		if s[0] != '{' {
+			return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+		}
 	}
 
-	s, err := Marshal(p.Struct)
-	if err != nil {
+	if p.fieldOrder == nil {
+		if p.Struct == nil {
+			return pay, nil
+		}
+		// Concatenate the two, without a comma if either object is empty:
+		out := pay[:len(pay)-1] // Remove "}"
+		if len(pay) > 2 && len(s) > 2 {
+			out = append(out, ',')
+		}
+		return append(out, s[1:]...), nil // Remove "{"
+	}
+
+	// Keep input field order from `fieldOrder`, and append any fields added
+	// after unmarshal in marshal order.
+	m := make(map[string]jsontext.Value)
+	var seen []string
+	read := func(b []byte) error {
+		// Buffer: parse b without a copy.
+		d := jsontext.NewDecoder(bytes.NewBuffer(b))
+		if _, err := d.ReadToken(); err != nil { // {
+			return jsonErr(err)
+		}
+		for d.PeekKind() == '"' {
+			t, err := d.ReadToken()
+			if err != nil {
+				return jsonErr(err)
+			}
+			name := t.String()
+			v, err := d.ReadValue()
+			if err != nil {
+				return jsonErr(err)
+			}
+			// A name in both pay and Struct is a duplicate.
+			if _, ok := m[name]; ok {
+				return errorf(ErrDuplicate, "/%s: duplicate field", name)
+			}
+			m[name] = v.Clone()
+			seen = append(seen, name)
+		}
+		_, err := d.ReadToken() // }
+		return jsonErr(err)
+	}
+	if err := read(pay); err != nil {
 		return nil, err
 	}
-	if s[0] != '{' {
-		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+	if p.Struct != nil {
+		if err := read(s); err != nil {
+			return nil, err
+		}
 	}
-	// Concatenate the two, without a comma if either object is empty:
-	bytes := pay[:len(pay)-1] // Remove "}"
-	if len(pay) > 2 && len(s) > 2 {
-		bytes = append(bytes, ',')
-	}
-	bytes = append(bytes, s[1:]...) // Remove "{"
 
-	if p.can != nil {
-		return Canonical(bytes, p.can)
+	o := orderedObject{m: m}
+	for _, name := range p.fieldOrder {
+		if _, ok := m[name]; ok {
+			o.keys = append(o.keys, name)
+		}
 	}
-	return bytes, nil
+	for _, name := range seen {
+		if !slices.Contains(o.keys, name) {
+			o.keys = append(o.keys, name)
+		}
+	}
+	return Marshal(o)
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
@@ -286,7 +335,8 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 	p2 := new(pay2) // Break infinite unmarshal loop
 
 	// If caller pre-set a typed struct, unmarshal custom fields into it.
-	// Struct tag order is canonical for typed structs, so don't set `can`.
+	// Struct tag order is canonical for typed structs, so don't set
+	// `fieldOrder`.
 	// A map from a prior unmarshal is not a caller-provided struct.
 	_, isMap := p.Struct.(map[string]jsontext.Value)
 	typed := p.Struct != nil && !isMap
@@ -384,10 +434,10 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via `can` for correct remarshal.
-		// TODO BUG: However, any intervening mutations are lost.
+		// Preserve input JSON field order via `fieldOrder` for correct
+		// remarshal.
 		if len(names) > 0 {
-			p2.can = names
+			p2.fieldOrder = names
 		}
 		if len(m) > 0 {
 			p2.Struct = m
