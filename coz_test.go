@@ -849,8 +849,8 @@ func ExampleTimestamp_marshal() {
 
 	// Output:
 	// {"now":1623132000,"rvk":9007199254740991}
-	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
-	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
+	// json: error calling MarshalJSONTo for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
+	// json: error calling MarshalJSONTo for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
 // TestTimestampJSON checks that `now` and `rvk` accept only integers from 0
@@ -918,7 +918,7 @@ func TestPayStrictTypes(t *testing.T) {
 }
 
 // TestPay_marshalValue tests that marshaling a [Pay] by value keeps
-// [Pay.Struct] and the input order of `can`, matching marshaling a *Pay.
+// [Pay.Struct] and the input order of `fieldOrder`, matching marshaling a *Pay.
 func TestPay_marshalValue(t *testing.T) {
 	pay := Pay{Alg: SEAlg(ES256), Typ: "t"}
 	if err := json.Unmarshal([]byte(`{"msg":"m","alg":"ES256","typ":"t","note":"n"}`), &pay); err != nil {
@@ -934,6 +934,74 @@ func TestPay_marshalValue(t *testing.T) {
 	}
 	if string(got) != string(want) || !strings.Contains(string(got), `"note"`) {
 		t.Errorf("Marshal(pay) = %s, want %s", got, want)
+	}
+}
+
+// dupStruct marshals to an object with a duplicate field name.
+type dupStruct struct{}
+
+// MarshalJSON implements [json.Marshaler] and returns a duplicate field name.
+func (dupStruct) MarshalJSON() ([]byte, error) { return []byte(`{"a":1,"a":2}`), nil }
+
+// prettyStruct has nested custom fields, to check pretty marshaling.
+type prettyStruct struct {
+	Z map[string]int `json:"z"`
+	A []int          `json:"a"`
+}
+
+// TestPayRemarshalAdded checks that fields set on an unmarshaled [Pay] after
+// unmarshal are kept on remarshal, after the fields in input order, and covers
+// duplicate field names, a typed nil [Pay.Struct], a nil [jsontext.Value], and
+// MarshalPretty with custom fields.
+func TestPayRemarshalAdded(t *testing.T) {
+	unmarshal := func(in string) *Pay {
+		p := new(Pay)
+		if err := json.Unmarshal([]byte(in), p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	added := unmarshal(`{"msg":"m","alg":"ES256"}`)
+	added.Now = 5
+	added.Struct = map[string]jsontext.Value{"x": jsontext.Value("1")}
+	addedStd := unmarshal(`{"msg":"m","x":2}`)
+	addedStd.Now = 5
+	nilValue := unmarshal(`{"x":2}`)
+	nilValue.Struct = map[string]jsontext.Value{"x": jsontext.Value("2"), "n": nil}
+	dupMap := unmarshal(`{"msg":"m"}`)
+	dupMap.Struct = map[string]jsontext.Value{"msg": jsontext.Value(`"q"`)}
+
+	for _, tt := range []struct {
+		name string
+		p    *Pay
+		want string
+		err  Code
+	}{
+		{"added fields", added, `{"msg":"m","alg":"ES256","now":5,"x":1}`, ""},
+		{"added now", addedStd, `{"msg":"m","x":2,"now":5}`, ""},
+		{"nil value", nilValue, `{"x":2,"n":null}`, ""},
+		{"dup Pay Struct", dupMap, "", ErrDuplicate},
+		{"dup in Struct", &Pay{Struct: dupStruct{}}, "", ErrJSON},
+		{"typed nil Struct", &Pay{Struct: (*CustomStruct)(nil)}, "", ErrNotObject},
+	} {
+		got, err := Marshal(tt.p)
+		if string(got) != tt.want || (tt.err == "" && err != nil) || (tt.err != "" && CodeOf(err) != tt.err) {
+			t.Errorf("%s: got %s, %v; want %s, %s", tt.name, got, err, tt.want, tt.err)
+		}
+	}
+
+	got, err := MarshalPretty(&Pay{Msg: "m", Struct: prettyStruct{map[string]int{"b": 1}, []int{1}}})
+	want := `{
+    "msg": "m",
+    "z": {
+        "b": 1
+    },
+    "a": [
+        1
+    ]
+}`
+	if err != nil || string(got) != want {
+		t.Errorf("pretty: got %s, %v; want %s", got, err, want)
 	}
 }
 
