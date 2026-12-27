@@ -27,6 +27,7 @@ import (
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -233,40 +234,397 @@ func (p Pay) String() string {
 	return string(b)
 }
 
-// MarshalJSON promotes the embedded field "Struct" to top level JSON.
-// Solution from Jonathan Hall:
-// https://jhall.io/posts/go-json-tricks-embedded-marshaler
+// Bitmask of standard [Pay] fields, in struct definition order.
+const (
+	payFieldAlg uint8 = 1 << iota
+	payFieldNow
+	payFieldTmb
+	payFieldTyp
+	payFieldRvk
+	payFieldMsg
+	payFieldDig
+)
+
+// payStdFields lists the standard [Pay] fields in struct definition order.
+var payStdFields = [...]struct {
+	name string
+	bit  uint8
+}{
+	{"alg", payFieldAlg},
+	{"now", payFieldNow},
+	{"tmb", payFieldTmb},
+	{"typ", payFieldTyp},
+	{"rvk", payFieldRvk},
+	{"msg", payFieldMsg},
+	{"dig", payFieldDig},
+}
+
+// payStdBit returns the standard field bit for name, or 0 if name is custom.
+func payStdBit(name string) uint8 {
+	switch name {
+	case "alg":
+		return payFieldAlg
+	case "now":
+		return payFieldNow
+	case "tmb":
+		return payFieldTmb
+	case "typ":
+		return payFieldTyp
+	case "rvk":
+		return payFieldRvk
+	case "msg":
+		return payFieldMsg
+	case "dig":
+		return payFieldDig
+	default:
+		return 0
+	}
+}
+
+// stdFieldMask returns a bitmask of the non-empty standard fields on p.
+func (p *Pay) stdFieldMask() uint8 {
+	var mask uint8
+	if p.Alg != "" {
+		mask |= payFieldAlg
+	}
+	if p.Now != 0 {
+		mask |= payFieldNow
+	}
+	if len(p.Tmb) != 0 {
+		mask |= payFieldTmb
+	}
+	if p.Typ != "" {
+		mask |= payFieldTyp
+	}
+	if p.Rvk != 0 {
+		mask |= payFieldRvk
+	}
+	if p.Msg != "" {
+		mask |= payFieldMsg
+	}
+	if len(p.Dig) != 0 {
+		mask |= payFieldDig
+	}
+	return mask
+}
+
+// writeStdBit writes the standard field identified by bit to enc.
+func (p *Pay) writeStdBit(enc *jsontext.Encoder, bit uint8) error {
+	switch bit {
+	case payFieldAlg:
+		return writeStringMember(enc, "alg", string(p.Alg))
+	case payFieldNow:
+		return writeTimestampMember(enc, "now", p.Now)
+	case payFieldTmb:
+		return writeB64Member(enc, "tmb", p.Tmb)
+	case payFieldTyp:
+		return writeStringMember(enc, "typ", p.Typ)
+	case payFieldRvk:
+		return writeTimestampMember(enc, "rvk", p.Rvk)
+	case payFieldMsg:
+		return writeStringMember(enc, "msg", p.Msg)
+	case payFieldDig:
+		return writeB64Member(enc, "dig", p.Dig)
+	}
+	return nil
+}
+
+// writeRemainingStd writes any standard fields set in rem, in [Pay] struct order.
+func (p *Pay) writeRemainingStd(enc *jsontext.Encoder, rem uint8) error {
+	if rem == 0 {
+		return nil
+	}
+	for _, f := range payStdFields {
+		if rem&f.bit != 0 {
+			if err := p.writeStdBit(enc, f.bit); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func writeStringMember(enc *jsontext.Encoder, name, val string) error {
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	return enc.WriteToken(jsontext.String(val))
+}
+
+func writeTimestampMember(enc *jsontext.Encoder, name string, val Timestamp) error {
+	if err := val.Valid(); err != nil {
+		return err
+	}
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	return enc.WriteToken(jsontext.Int(int64(val)))
+}
+
+func writeB64Member(enc *jsontext.Encoder, name string, val B64) error {
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	var stack [128]byte // Avoids heap allocation for typical digests and thumbprints.
+	n := b64ut.EncodedLen(len(val)) + 2
+	dst := stack[:0]
+	if n > len(stack) {
+		dst = make([]byte, 0, n)
+	}
+	dst = append(dst, '"')
+	dst = b64ut.AppendEncode(dst, val)
+	dst = append(dst, '"')
+	return enc.WriteValue(dst)
+}
+
+func writeRawMember(enc *jsontext.Encoder, name string, val jsontext.Value) error {
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	if val == nil {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return enc.WriteValue(val)
+}
+
+// MarshalJSON implements [json.Marshaler], promoting [Pay.Struct] fields to
+// top-level JSON and preserving input field order for unmarshaled pays.
+// Fields set after unmarshaling are appended after the original fields.
 func (p Pay) MarshalJSON() ([]byte, error) {
-	pay, err := Marshal((*pay2)(&p)) // Break infinite Marshal loop
-	if err != nil {
+	var buf bytes.Buffer
+	enc := jsontext.NewEncoder(&buf, marshalOptions)
+	if err := p.MarshalJSONTo(enc); err != nil {
 		return nil, err
 	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
+}
+
+// MarshalJSONTo implements [json.MarshalerTo], promoting [Pay.Struct] fields
+// to top-level JSON in a single pass. For an unmarshaled [Pay], fields present
+// in the original input keep their input order; fields added after unmarshaling
+// are appended in [Pay] field order followed by [Pay.Struct] order.
+func (p Pay) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if err := p.marshalJSONTo(enc); err != nil {
+		return jsonErr(err)
+	}
+	return nil
+}
+
+func (p *Pay) marshalJSONTo(enc *jsontext.Encoder) error {
+	stdMask := p.stdFieldMask()
+
 	if p.Struct == nil {
-		// `can` keeps the input order, such as `msg` before `alg`.
-		if p.can != nil {
-			return Canonical(pay, p.can)
-		}
-		return pay, nil
+		return p.marshalRaw(enc, stdMask, nil)
 	}
 
+	// Fast path for map[string]jsontext.Value (produced by Pay.UnmarshalJSON):
+	// write directly in order without marshaling Struct and re-parsing it.
+	if m, ok := p.Struct.(map[string]jsontext.Value); ok {
+		if m == nil {
+			return errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given null")
+		}
+		return p.marshalRaw(enc, stdMask, m)
+	}
+
+	// General path for caller-provided structs, maps, and custom marshalers.
 	s, err := Marshal(p.Struct)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if s[0] != '{' {
-		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
+	if len(s) == 0 || s[0] != '{' {
+		return errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
 	}
-	// Concatenate the two, without a comma if either object is empty:
-	bytes := pay[:len(pay)-1] // Remove "}"
-	if len(pay) > 2 && len(s) > 2 {
-		bytes = append(bytes, ',')
+	if len(s) == 2 { // Empty object "{}"
+		return p.marshalRaw(enc, stdMask, nil)
 	}
-	bytes = append(bytes, s[1:]...) // Remove "{"
+	if stdMask == 0 && len(p.can) == 0 {
+		return enc.WriteValue(s)
+	}
+	return p.marshalWithObject(enc, stdMask, s)
+}
 
-	if p.can != nil {
-		return Canonical(bytes, p.can)
+func (p *Pay) marshalRaw(enc *jsontext.Encoder, stdMask uint8, m map[string]jsontext.Value) error {
+	// Reject collisions between non-empty standard fields and m before writing.
+	if len(m) > 0 && stdMask != 0 {
+		for _, f := range payStdFields {
+			if stdMask&f.bit != 0 {
+				if _, dup := m[f.name]; dup {
+					return errorf(ErrDuplicate, "/%s: duplicate field", f.name)
+				}
+			}
+		}
 	}
-	return bytes, nil
+
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	rem := stdMask
+	emittedMap := 0
+	for _, name := range p.can {
+		if bit := payStdBit(name); rem&bit != 0 {
+			if err := p.writeStdBit(enc, bit); err != nil {
+				return err
+			}
+			rem &^= bit
+			continue
+		}
+		if len(m) > 0 {
+			if v, ok := m[name]; ok {
+				if err := writeRawMember(enc, name, v); err != nil {
+					return err
+				}
+				emittedMap++
+			}
+		}
+	}
+	if err := p.writeRemainingStd(enc, rem); err != nil {
+		return err
+	}
+	if emittedMap < len(m) {
+		extra := make([]string, 0, len(m)-emittedMap)
+		if len(p.can) == 0 {
+			for k := range m {
+				extra = append(extra, k)
+			}
+		} else {
+			inCan := make(map[string]struct{}, len(p.can))
+			for _, name := range p.can {
+				inCan[name] = struct{}{}
+			}
+			for k := range m {
+				if _, ok := inCan[k]; !ok {
+					extra = append(extra, k)
+				}
+			}
+		}
+		slices.Sort(extra)
+		for _, k := range extra {
+			if err := writeRawMember(enc, k, m[k]); err != nil {
+				return err
+			}
+		}
+	}
+	return enc.WriteToken(jsontext.EndObject)
+}
+
+// payStdBitQuoted returns the standard field bit and unescaped name for a
+// quoted JSON object member name. For the common unescaped case it does not
+// allocate.
+func payStdBitQuoted(quoted []byte) (bit uint8, name string) {
+	inner := quoted[1 : len(quoted)-1]
+	if bytes.IndexByte(inner, '\\') < 0 {
+		if bit = payStdBit(string(inner)); bit != 0 {
+			return bit, string(inner)
+		}
+		return 0, ""
+	}
+	unquoted, err := jsontext.AppendUnquote(nil, quoted)
+	if err != nil {
+		return 0, ""
+	}
+	if bit = payStdBit(string(unquoted)); bit != 0 {
+		return bit, string(unquoted)
+	}
+	return 0, ""
+}
+
+func (p *Pay) marshalWithObject(enc *jsontext.Encoder, stdMask uint8, s []byte) error {
+	// s was already validated by Marshal(p.Struct), so disable redundant
+	// duplicate/UTF-8 tracking on the temporary decoder.
+	d := jsontext.NewDecoder(bytes.NewBuffer(s),
+		jsontext.AllowDuplicateNames(true),
+		jsontext.AllowInvalidUTF8(true),
+	)
+	if _, err := d.ReadToken(); err != nil { // '{'
+		return err
+	}
+
+	// Fast path when no input order is recorded: write standard fields then
+	// stream s's top-level members directly without allocating a map.
+	if len(p.can) == 0 {
+		if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+			return err
+		}
+		if err := p.writeRemainingStd(enc, stdMask); err != nil {
+			return err
+		}
+		for d.PeekKind() == '"' {
+			rawName, err := d.ReadValue()
+			if err != nil {
+				return err
+			}
+			if bit, name := payStdBitQuoted(rawName); stdMask&bit != 0 {
+				return errorf(ErrDuplicate, "/%s: duplicate field", name)
+			}
+			if err := enc.WriteValue(rawName); err != nil {
+				return err
+			}
+			v, err := d.ReadValue()
+			if err != nil {
+				return err
+			}
+			if err := enc.WriteValue(v); err != nil {
+				return err
+			}
+		}
+		return enc.WriteToken(jsontext.EndObject)
+	}
+
+	// Unmarshaled Pay whose Struct was replaced with a struct or other map:
+	// preserve p.can order for known names and append new fields in order.
+	type rawMember struct {
+		name string
+		val  jsontext.Value
+	}
+	var members []rawMember
+	idx := make(map[string]int)
+	for d.PeekKind() == '"' {
+		t, err := d.ReadToken()
+		if err != nil {
+			return err
+		}
+		name := t.String()
+		if stdMask&payStdBit(name) != 0 {
+			return errorf(ErrDuplicate, "/%s: duplicate field", name)
+		}
+		v, err := d.ReadValue()
+		if err != nil {
+			return err
+		}
+		idx[name] = len(members)
+		members = append(members, rawMember{name: name, val: v.Clone()})
+	}
+
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	rem := stdMask
+	for _, name := range p.can {
+		if bit := payStdBit(name); rem&bit != 0 {
+			if err := p.writeStdBit(enc, bit); err != nil {
+				return err
+			}
+			rem &^= bit
+			continue
+		}
+		if i, ok := idx[name]; ok && members[i].val != nil {
+			if err := writeRawMember(enc, members[i].name, members[i].val); err != nil {
+				return err
+			}
+			members[i].val = nil
+		}
+	}
+	if err := p.writeRemainingStd(enc, rem); err != nil {
+		return err
+	}
+	for _, m := range members {
+		if m.val != nil {
+			if err := writeRawMember(enc, m.name, m.val); err != nil {
+				return err
+			}
+		}
+	}
+	return enc.WriteToken(jsontext.EndObject)
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
@@ -384,8 +742,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via `can` for correct remarshal.
-		// TODO BUG: However, any intervening mutations are lost.
+		// Preserve input JSON key order via `can` for remarshaling.
 		if len(names) > 0 {
 			p2.can = names
 		}
