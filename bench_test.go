@@ -61,6 +61,61 @@ func BenchmarkPayUnmarshal(b *testing.B) {
 	}
 }
 
+// BenchmarkPayMarshal benchmarks marshaling a Pay across fresh, typed Struct,
+// and unmarshaled round-trip shapes.
+func BenchmarkPayMarshal(b *testing.B) {
+	fresh := &Pay{
+		Alg: SEAlg(ES256),
+		Now: 1623132000,
+		Tmb: MustDecode(GoldenTmb),
+		Typ: "cyphr.me/msg/create",
+		Msg: "Coz is a cryptographic JSON messaging specification.",
+	}
+	typed := &Pay{
+		Alg:    SEAlg(ES256),
+		Now:    1623132000,
+		Tmb:    MustDecode(GoldenTmb),
+		Typ:    "cyphr.me/msg/create",
+		Msg:    "Coz is a cryptographic JSON messaging specification.",
+		Struct: &customNote{Note: "A custom field."},
+	}
+	golden := new(Pay)
+	if err := json.Unmarshal([]byte(GoldenPay), golden); err != nil {
+		b.Fatal(err)
+	}
+	large := new(Pay)
+	if err := json.Unmarshal(benchLargePay, large); err != nil {
+		b.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		p    *Pay
+	}{
+		{"fresh", fresh},
+		{"typed_struct", typed},
+		{"roundtrip/golden", golden},
+		{"roundtrip/large", large},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := Marshal(tc.p); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+	b.Run("pretty/golden", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := MarshalPretty(golden); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
 // BenchmarkKeyUnmarshal benchmarks unmarshaling a public Key.
 func BenchmarkKeyUnmarshal(b *testing.B) {
 	// Public key only, so that Consistent does not sign and verify.
