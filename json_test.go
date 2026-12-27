@@ -293,6 +293,8 @@ func TestPayMarshalMutated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// orderedStruct has anti-alphabetical fields to verify struct field order
+	// is preserved for fields not already in `can`.
 	type orderedStruct struct {
 		Second string `json:"second"`
 		First  string `json:"first"`
@@ -303,6 +305,7 @@ func TestPayMarshalMutated(t *testing.T) {
 		name, in, want string
 		mutate         func(*Pay)
 	}{
+		// Standard field mutations: kept fields stay in input order; new ones append in Pay struct order.
 		{"add standard fields", `{"msg":"hi","alg":"ES256"}`,
 			`{"msg":"hi","alg":"ES256","now":1623132000,"tmb":"` + GoldenTmb + `","typ":"t","rvk":1623132001,"dig":"` + dig.String() + `"}`,
 			func(p *Pay) {
@@ -314,15 +317,19 @@ func TestPayMarshalMutated(t *testing.T) {
 			func(p *Pay) { p.Msg, p.Typ = "", "t" }},
 		{"clear all fields", `{"msg":"hi","alg":"ES256"}`, `{}`,
 			func(p *Pay) { p.Msg, p.Alg = "", "" }},
+
+		// Custom map mutations: deleted keys drop out; newly added keys append in sorted order.
 		{"delete and add map keys", `{"z":1,"alg":"ES256","m":2}`, `{"alg":"ES256","m":2,"a":4,"b":3}`,
 			func(p *Pay) {
 				m := p.Struct.(map[string]jsontext.Value)
 				delete(m, "z")
 				m["b"], m["a"] = jsontext.Value(`3`), jsontext.Value(`4`)
 			}},
+		// Replacing Struct with a typed struct keeps `can` positions ("note") and appends new fields in struct order.
 		{"replace Struct with typed struct", `{"note":"old","msg":"hi","alg":"ES256"}`,
 			`{"note":"new","msg":"hi","alg":"ES256","second":"2","first":"1"}`,
 			func(p *Pay) { p.Struct = &orderedStruct{Second: "2", First: "1", Note: "new"} }},
+		// Clearing a standard field allows supplying that name through Struct without colliding.
 		{"move standard field to Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES384","a":1}`,
 			func(p *Pay) {
 				p.Alg = ""
@@ -330,6 +337,7 @@ func TestPayMarshalMutated(t *testing.T) {
 			}},
 		{"clear Struct to nil", `{"a":1,"alg":"ES256"}`, `{"alg":"ES256"}`,
 			func(p *Pay) { p.Struct = nil }},
+		// A nil jsontext.Value marshals as JSON null under v1 options.
 		{"nil raw value in Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES256","a":1,"b":null}`,
 			func(p *Pay) { p.Struct.(map[string]jsontext.Value)["b"] = nil }},
 	} {
@@ -340,6 +348,8 @@ func TestPayMarshalMutated(t *testing.T) {
 			}
 			tc.mutate(&p)
 
+			// Verify pointer, value, direct method, and pretty marshaling all agree
+			// (and that repeated marshals do not mutate p).
 			for _, call := range []struct {
 				label string
 				fn    func() ([]byte, error)
@@ -359,7 +369,7 @@ func TestPayMarshalMutated(t *testing.T) {
 					t.Errorf("%s = %s, %v; want %s", call.label, got, err, tc.want)
 				}
 			}
-			// Round-trip stability.
+			// Round-trip stability: unmarshaling the marshaled bytes and remarshaling must match.
 			var p2 Pay
 			if err := p2.UnmarshalJSON([]byte(tc.want)); err != nil {
 				t.Fatalf("round-trip unmarshal: %v", err)

@@ -245,7 +245,7 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 		// `can` keeps the input order, such as `msg` before `alg`, while
 		// appending any fields added after unmarshaling.
 		if p.can != nil {
-			return orderPay(pay, p.can)
+			return orderPay(pay, p.can) // Not Canonical, which drops fields not in p.can.
 		}
 		return pay, nil
 	}
@@ -265,7 +265,7 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	bytes = append(bytes, s[1:]...) // Remove "{"
 
 	if p.can != nil {
-		return orderPay(bytes, p.can)
+		return orderPay(bytes, p.can) // Not Canonical, which drops fields not in p.can.
 	}
 	return bytes, nil
 }
