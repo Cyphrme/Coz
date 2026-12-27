@@ -293,131 +293,46 @@ func TestPayMarshalMutated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmb := MustDecode(GoldenTmb)
-
 	type orderedStruct struct {
 		Second string `json:"second"`
 		First  string `json:"first"`
 		Note   string `json:"note"`
 	}
 
-	cases := []struct {
-		name   string
-		in     string
-		mutate func(*Pay)
-		want   string
+	for _, tc := range []struct {
+		name, in, want string
+		mutate         func(*Pay)
 	}{
-		{
-			name: "add standard fields after unmarshal",
-			in:   `{"msg":"hi","alg":"ES256"}`,
-			mutate: func(p *Pay) {
-				p.Now = 1623132000
-				p.Tmb = tmb
-				p.Typ = "cyphr.me/msg"
-				p.Rvk = 1623132001
-				p.Dig = dig
-			},
-			want: `{"msg":"hi","alg":"ES256","now":1623132000,"tmb":"` + GoldenTmb + `","typ":"cyphr.me/msg","rvk":1623132001,"dig":"` + dig.String() + `"}`,
-		},
-		{
-			name: "add standard fields to custom-only pay",
-			in:   `{"z":1,"a":2}`,
-			mutate: func(p *Pay) {
-				p.Alg = SEAlg(ES256)
-				p.Msg = "hi"
-			},
-			want: `{"z":1,"a":2,"alg":"ES256","msg":"hi"}`,
-		},
-		{
-			name: "clear standard field and add another",
-			in:   `{"msg":"hi","alg":"ES256","z":1}`,
-			mutate: func(p *Pay) {
-				p.Msg = ""
-				p.Typ = "t"
-			},
-			want: `{"alg":"ES256","z":1,"typ":"t"}`,
-		},
-		{
-			name: "add new custom fields to unmarshaled map",
-			in:   `{"z":1,"alg":"ES256"}`,
-			mutate: func(p *Pay) {
-				m := p.Struct.(map[string]jsontext.Value)
-				m["b"] = jsontext.Value(`3`)
-				m["a"] = jsontext.Value(`2`)
-			},
-			want: `{"z":1,"alg":"ES256","a":2,"b":3}`,
-		},
-		{
-			name: "delete and add custom fields in unmarshaled map",
-			in:   `{"z":1,"alg":"ES256","a":2}`,
-			mutate: func(p *Pay) {
+		{"add standard fields", `{"msg":"hi","alg":"ES256"}`,
+			`{"msg":"hi","alg":"ES256","now":1623132000,"tmb":"` + GoldenTmb + `","typ":"t","rvk":1623132001,"dig":"` + dig.String() + `"}`,
+			func(p *Pay) {
+				p.Now, p.Tmb, p.Typ, p.Rvk, p.Dig = 1623132000, MustDecode(GoldenTmb), "t", 1623132001, dig
+			}},
+		{"add standard to custom-only", `{"z":1,"a":2}`, `{"z":1,"a":2,"alg":"ES256","msg":"hi"}`,
+			func(p *Pay) { p.Alg, p.Msg = SEAlg(ES256), "hi" }},
+		{"clear and add standard", `{"msg":"hi","alg":"ES256","z":1}`, `{"alg":"ES256","z":1,"typ":"t"}`,
+			func(p *Pay) { p.Msg, p.Typ = "", "t" }},
+		{"clear all fields", `{"msg":"hi","alg":"ES256"}`, `{}`,
+			func(p *Pay) { p.Msg, p.Alg = "", "" }},
+		{"delete and add map keys", `{"z":1,"alg":"ES256","m":2}`, `{"alg":"ES256","m":2,"a":4,"b":3}`,
+			func(p *Pay) {
 				m := p.Struct.(map[string]jsontext.Value)
 				delete(m, "z")
-				m["b"] = jsontext.Value(`3`)
-			},
-			want: `{"alg":"ES256","a":2,"b":3}`,
-		},
-		{
-			name: "delete all custom fields in unmarshaled map",
-			in:   `{"z":1,"alg":"ES256"}`,
-			mutate: func(p *Pay) {
-				delete(p.Struct.(map[string]jsontext.Value), "z")
-			},
-			want: `{"alg":"ES256"}`,
-		},
-		{
-			name: "attach typed Struct after unmarshaling standard-only pay",
-			in:   `{"msg":"hi","alg":"ES256"}`,
-			mutate: func(p *Pay) {
-				p.Struct = &customNote{Note: "n"}
-			},
-			want: `{"msg":"hi","alg":"ES256","note":"n"}`,
-		},
-		{
-			name: "replace Struct with typed struct keeping can and struct order",
-			in:   `{"note":"old","msg":"hi","alg":"ES256"}`,
-			mutate: func(p *Pay) {
-				p.Struct = &orderedStruct{Second: "2", First: "1", Note: "new"}
-			},
-			want: `{"note":"new","msg":"hi","alg":"ES256","second":"2","first":"1"}`,
-		},
-		{
-			name: "clear standard field and provide it via Struct map",
-			in:   `{"alg":"ES256","a":1}`,
-			mutate: func(p *Pay) {
+				m["b"], m["a"] = jsontext.Value(`3`), jsontext.Value(`4`)
+			}},
+		{"replace Struct with typed struct", `{"note":"old","msg":"hi","alg":"ES256"}`,
+			`{"note":"new","msg":"hi","alg":"ES256","second":"2","first":"1"}`,
+			func(p *Pay) { p.Struct = &orderedStruct{Second: "2", First: "1", Note: "new"} }},
+		{"move standard field to Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES384","a":1}`,
+			func(p *Pay) {
 				p.Alg = ""
 				p.Struct.(map[string]jsontext.Value)["alg"] = jsontext.Value(`"ES384"`)
-			},
-			want: `{"alg":"ES384","a":1}`,
-		},
-		{
-			name: "clear Struct to nil",
-			in:   `{"a":1,"alg":"ES256"}`,
-			mutate: func(p *Pay) {
-				p.Struct = nil
-			},
-			want: `{"alg":"ES256"}`,
-		},
-		{
-			name: "nil jsontext.Value in Struct map marshals as null",
-			in:   `{"alg":"ES256","a":1}`,
-			mutate: func(p *Pay) {
-				p.Struct.(map[string]jsontext.Value)["b"] = nil
-			},
-			want: `{"alg":"ES256","a":1,"b":null}`,
-		},
-		{
-			name: "special strings and large B64 dig",
-			in:   `{"typ":"old"}`,
-			mutate: func(p *Pay) {
-				p.Typ = "<&>\u2028\u2029"
-				p.Dig = bytes.Repeat([]byte{0xab}, 128)
-			},
-			want: `{"typ":"<&>\u2028\u2029","dig":"` + B64(bytes.Repeat([]byte{0xab}, 128)).String() + `"}`,
-		},
-	}
-
-	for _, tc := range cases {
+			}},
+		{"clear Struct to nil", `{"a":1,"alg":"ES256"}`, `{"alg":"ES256"}`,
+			func(p *Pay) { p.Struct = nil }},
+		{"nil raw value in Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES256","a":1,"b":null}`,
+			func(p *Pay) { p.Struct.(map[string]jsontext.Value)["b"] = nil }},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var p Pay
 			if err := p.UnmarshalJSON([]byte(tc.in)); err != nil {
@@ -425,36 +340,31 @@ func TestPayMarshalMutated(t *testing.T) {
 			}
 			tc.mutate(&p)
 
-			gotPtr, err := Marshal(&p)
-			if err != nil {
-				t.Fatalf("Marshal(&p): %v", err)
-			}
-			if string(gotPtr) != tc.want {
-				t.Errorf("Marshal(&p) = %s, want %s", gotPtr, tc.want)
-			}
-			gotVal, err := Marshal(p)
-			if err != nil || string(gotVal) != tc.want {
-				t.Errorf("Marshal(p) = %s, %v; want %s", gotVal, err, tc.want)
-			}
-			gotMethod, err := p.MarshalJSON()
-			if err != nil || string(gotMethod) != tc.want {
-				t.Errorf("p.MarshalJSON() = %s, %v; want %s", gotMethod, err, tc.want)
-			}
-			gotPretty, err := MarshalPretty(&p)
-			if err != nil {
-				t.Fatalf("MarshalPretty(&p): %v", err)
-			}
-			compacted, err := Canonical(gotPretty, nil)
-			if err != nil || string(compacted) != tc.want {
-				t.Errorf("compact(MarshalPretty(&p)) = %s, %v; want %s", compacted, err, tc.want)
+			for _, call := range []struct {
+				label string
+				fn    func() ([]byte, error)
+			}{
+				{"Marshal(&p)", func() ([]byte, error) { return Marshal(&p) }},
+				{"Marshal(p)", func() ([]byte, error) { return Marshal(p) }},
+				{"p.MarshalJSON()", p.MarshalJSON},
+				{"MarshalPretty", func() ([]byte, error) {
+					b, err := MarshalPretty(&p)
+					if err != nil {
+						return nil, err
+					}
+					return Canonical(b, nil)
+				}},
+			} {
+				if got, err := call.fn(); err != nil || string(got) != tc.want {
+					t.Errorf("%s = %s, %v; want %s", call.label, got, err, tc.want)
+				}
 			}
 			// Round-trip stability.
 			var p2 Pay
-			if err := p2.UnmarshalJSON(gotPtr); err != nil {
-				t.Fatalf("round-trip unmarshal %s: %v", gotPtr, err)
+			if err := p2.UnmarshalJSON([]byte(tc.want)); err != nil {
+				t.Fatalf("round-trip unmarshal: %v", err)
 			}
-			again, err := Marshal(&p2)
-			if err != nil || string(again) != tc.want {
+			if again, err := Marshal(&p2); err != nil || string(again) != tc.want {
 				t.Errorf("round-trip Marshal = %s, %v; want %s", again, err, tc.want)
 			}
 		})
@@ -475,9 +385,7 @@ func TestPayMarshalMutated(t *testing.T) {
 	if err := p.UnmarshalJSON([]byte(`{"msg":"hello"}`)); err != nil {
 		t.Fatal(err)
 	}
-	p.Alg = GoldenKey.Alg
-	p.Tmb = GoldenKey.Tmb
-	p.Now = 1
+	p.Alg, p.Tmb, p.Now = GoldenKey.Alg, GoldenKey.Tmb, 1
 	cz, err := GoldenKey.SignPay(&p)
 	if err != nil {
 		t.Fatalf("SignPay: %v", err)

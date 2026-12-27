@@ -274,6 +274,9 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 // appear first in can order, followed by any remaining names in their original
 // input order. Unlike [Canonical], it keeps fields not listed in can.
 func orderPay(input []byte, can []string) ([]byte, error) {
+	if len(input) == 2 { // Empty object "{}".
+		return input, nil
+	}
 	d := jsontext.NewDecoder(bytes.NewBuffer(input))
 	if _, err := d.ReadToken(); err != nil { // '{'
 		return nil, jsonErr(err)
@@ -298,18 +301,20 @@ func orderPay(input []byte, can []string) ([]byte, error) {
 	}
 
 	o := orderedObject{keys: make([]string, 0, len(m)), m: m}
-	seen := make(map[string]struct{}, len(m))
 	for _, k := range can {
 		if _, ok := m[k]; ok {
-			if _, dup := seen[k]; !dup {
-				o.keys = append(o.keys, k)
-				seen[k] = struct{}{}
-			}
+			o.keys = append(o.keys, k)
 		}
 	}
-	for _, k := range inOrder {
-		if _, ok := seen[k]; !ok {
-			o.keys = append(o.keys, k)
+	if len(o.keys) < len(m) {
+		inCan := make(map[string]struct{}, len(o.keys))
+		for _, k := range o.keys {
+			inCan[k] = struct{}{}
+		}
+		for _, k := range inOrder {
+			if _, ok := inCan[k]; !ok {
+				o.keys = append(o.keys, k)
+			}
 		}
 	}
 	return Marshal(o)
