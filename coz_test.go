@@ -849,8 +849,8 @@ func ExampleTimestamp_marshal() {
 
 	// Output:
 	// {"now":1623132000,"rvk":9007199254740991}
-	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
-	// json: error calling MarshalJSON for type *coz.Pay: json: error calling MarshalJSON for type *coz.Timestamp: must be between 0 and 9007199254740991 inclusive; given -1
+	// json: error calling MarshalJSONTo for type *coz.Pay: must be between 0 and 9007199254740991 inclusive; given 9007199254740992
+	// json: error calling MarshalJSONTo for type *coz.Pay: must be between 0 and 9007199254740991 inclusive; given -1
 }
 
 // TestTimestampJSON checks that `now` and `rvk` accept only integers from 0

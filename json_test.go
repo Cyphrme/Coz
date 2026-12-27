@@ -278,7 +278,15 @@ func TestPayMarshalStruct(t *testing.T) {
 			t.Errorf("%T: got %s, %v", s, b, err)
 		}
 	}
-	for _, s := range []any{(*CustomStruct)(nil), []int{1}, map[string]any{"alg": "ES384"}} {
+	for _, s := range []any{
+		(*CustomStruct)(nil),
+		map[string]jsontext.Value(nil),
+		[]int{1},
+		map[string]any{"alg": "ES384"},
+		map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)},
+		map[string]jsontext.Value{"x": jsontext.Value(`{"a":1,"a":2}`)},
+		map[string]jsontext.Value{"x": jsontext.Value{}},
+	} {
 		if b, err := Marshal(&Pay{Alg: SEAlg(ES256), Struct: s}); err == nil {
 			t.Errorf("%T: should error, got %s", s, b)
 		}
@@ -340,6 +348,10 @@ func TestPayMarshalMutated(t *testing.T) {
 		// A nil jsontext.Value marshals as JSON null under v1 options.
 		{"nil raw value in Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES256","a":1,"b":null}`,
 			func(p *Pay) { p.Struct.(map[string]jsontext.Value)["b"] = nil }},
+		// Large B64 exceeds the 128-byte stack buffer in writeB64Member.
+		{"large B64 dig", `{"alg":"ES256"}`,
+			`{"alg":"ES256","dig":"` + B64(bytes.Repeat([]byte{0xab}, 128)).String() + `"}`,
+			func(p *Pay) { p.Dig = bytes.Repeat([]byte{0xab}, 128) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var p Pay
