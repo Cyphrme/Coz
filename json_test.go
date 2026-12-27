@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -280,6 +281,213 @@ func TestPayMarshalStruct(t *testing.T) {
 	for _, s := range []any{(*CustomStruct)(nil), []int{1}, map[string]any{"alg": "ES384"}} {
 		if b, err := Marshal(&Pay{Alg: SEAlg(ES256), Struct: s}); err == nil {
 			t.Errorf("%T: should error, got %s", s, b)
+		}
+	}
+}
+
+// TestPayMarshalMutated checks that fields added, modified, or removed on an
+// unmarshaled Pay are preserved on remarshal while keeping original input
+// field order for retained fields.
+func TestPayMarshalMutated(t *testing.T) {
+	dig, err := Hash(SHA256, []byte("payload"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmb := MustDecode(GoldenTmb)
+
+	type orderedStruct struct {
+		Second string `json:"second"`
+		First  string `json:"first"`
+		Note   string `json:"note"`
+	}
+
+	cases := []struct {
+		name   string
+		in     string
+		mutate func(*Pay)
+		want   string
+	}{
+		{
+			name: "add standard fields after unmarshal",
+			in:   `{"msg":"hi","alg":"ES256"}`,
+			mutate: func(p *Pay) {
+				p.Now = 1623132000
+				p.Tmb = tmb
+				p.Typ = "cyphr.me/msg"
+				p.Rvk = 1623132001
+				p.Dig = dig
+			},
+			want: `{"msg":"hi","alg":"ES256","now":1623132000,"tmb":"` + GoldenTmb + `","typ":"cyphr.me/msg","rvk":1623132001,"dig":"` + dig.String() + `"}`,
+		},
+		{
+			name: "add standard fields to custom-only pay",
+			in:   `{"z":1,"a":2}`,
+			mutate: func(p *Pay) {
+				p.Alg = SEAlg(ES256)
+				p.Msg = "hi"
+			},
+			want: `{"z":1,"a":2,"alg":"ES256","msg":"hi"}`,
+		},
+		{
+			name: "clear standard field and add another",
+			in:   `{"msg":"hi","alg":"ES256","z":1}`,
+			mutate: func(p *Pay) {
+				p.Msg = ""
+				p.Typ = "t"
+			},
+			want: `{"alg":"ES256","z":1,"typ":"t"}`,
+		},
+		{
+			name: "add new custom fields to unmarshaled map",
+			in:   `{"z":1,"alg":"ES256"}`,
+			mutate: func(p *Pay) {
+				m := p.Struct.(map[string]jsontext.Value)
+				m["b"] = jsontext.Value(`3`)
+				m["a"] = jsontext.Value(`2`)
+			},
+			want: `{"z":1,"alg":"ES256","a":2,"b":3}`,
+		},
+		{
+			name: "delete and add custom fields in unmarshaled map",
+			in:   `{"z":1,"alg":"ES256","a":2}`,
+			mutate: func(p *Pay) {
+				m := p.Struct.(map[string]jsontext.Value)
+				delete(m, "z")
+				m["b"] = jsontext.Value(`3`)
+			},
+			want: `{"alg":"ES256","a":2,"b":3}`,
+		},
+		{
+			name: "delete all custom fields in unmarshaled map",
+			in:   `{"z":1,"alg":"ES256"}`,
+			mutate: func(p *Pay) {
+				delete(p.Struct.(map[string]jsontext.Value), "z")
+			},
+			want: `{"alg":"ES256"}`,
+		},
+		{
+			name: "attach typed Struct after unmarshaling standard-only pay",
+			in:   `{"msg":"hi","alg":"ES256"}`,
+			mutate: func(p *Pay) {
+				p.Struct = &customNote{Note: "n"}
+			},
+			want: `{"msg":"hi","alg":"ES256","note":"n"}`,
+		},
+		{
+			name: "replace Struct with typed struct keeping can and struct order",
+			in:   `{"note":"old","msg":"hi","alg":"ES256"}`,
+			mutate: func(p *Pay) {
+				p.Struct = &orderedStruct{Second: "2", First: "1", Note: "new"}
+			},
+			want: `{"note":"new","msg":"hi","alg":"ES256","second":"2","first":"1"}`,
+		},
+		{
+			name: "clear standard field and provide it via Struct map",
+			in:   `{"alg":"ES256","a":1}`,
+			mutate: func(p *Pay) {
+				p.Alg = ""
+				p.Struct.(map[string]jsontext.Value)["alg"] = jsontext.Value(`"ES384"`)
+			},
+			want: `{"alg":"ES384","a":1}`,
+		},
+		{
+			name: "clear Struct to nil",
+			in:   `{"a":1,"alg":"ES256"}`,
+			mutate: func(p *Pay) {
+				p.Struct = nil
+			},
+			want: `{"alg":"ES256"}`,
+		},
+		{
+			name: "nil jsontext.Value in Struct map marshals as null",
+			in:   `{"alg":"ES256","a":1}`,
+			mutate: func(p *Pay) {
+				p.Struct.(map[string]jsontext.Value)["b"] = nil
+			},
+			want: `{"alg":"ES256","a":1,"b":null}`,
+		},
+		{
+			name: "special strings and large B64 dig",
+			in:   `{"typ":"old"}`,
+			mutate: func(p *Pay) {
+				p.Typ = "<&>\u2028\u2029"
+				p.Dig = bytes.Repeat([]byte{0xab}, 128)
+			},
+			want: `{"typ":"<&>\u2028\u2029","dig":"` + B64(bytes.Repeat([]byte{0xab}, 128)).String() + `"}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var p Pay
+			if err := p.UnmarshalJSON([]byte(tc.in)); err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(&p)
+
+			gotPtr, err := Marshal(&p)
+			if err != nil {
+				t.Fatalf("Marshal(&p): %v", err)
+			}
+			if string(gotPtr) != tc.want {
+				t.Errorf("Marshal(&p) = %s, want %s", gotPtr, tc.want)
+			}
+			gotVal, err := Marshal(p)
+			if err != nil || string(gotVal) != tc.want {
+				t.Errorf("Marshal(p) = %s, %v; want %s", gotVal, err, tc.want)
+			}
+			gotMethod, err := p.MarshalJSON()
+			if err != nil || string(gotMethod) != tc.want {
+				t.Errorf("p.MarshalJSON() = %s, %v; want %s", gotMethod, err, tc.want)
+			}
+			gotPretty, err := MarshalPretty(&p)
+			if err != nil {
+				t.Fatalf("MarshalPretty(&p): %v", err)
+			}
+			compacted, err := Canonical(gotPretty, nil)
+			if err != nil || string(compacted) != tc.want {
+				t.Errorf("compact(MarshalPretty(&p)) = %s, %v; want %s", compacted, err, tc.want)
+			}
+			// Round-trip stability.
+			var p2 Pay
+			if err := p2.UnmarshalJSON(gotPtr); err != nil {
+				t.Fatalf("round-trip unmarshal %s: %v", gotPtr, err)
+			}
+			again, err := Marshal(&p2)
+			if err != nil || string(again) != tc.want {
+				t.Errorf("round-trip Marshal = %s, %v; want %s", again, err, tc.want)
+			}
+		})
+	}
+
+	// Duplicate introduced on an unmarshaled Pay must still error.
+	var dup Pay
+	if err := dup.UnmarshalJSON([]byte(`{"alg":"ES256","a":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	dup.Struct.(map[string]jsontext.Value)["alg"] = jsontext.Value(`"ES384"`)
+	if _, err := Marshal(&dup); !errors.Is(err, ErrDuplicate) {
+		t.Errorf("duplicate alg in Struct map: got %v, want %s", err, ErrDuplicate)
+	}
+
+	// SignPay on an unmarshaled Pay after adding alg, tmb, and now must keep them.
+	var p Pay
+	if err := p.UnmarshalJSON([]byte(`{"msg":"hello"}`)); err != nil {
+		t.Fatal(err)
+	}
+	p.Alg = GoldenKey.Alg
+	p.Tmb = GoldenKey.Tmb
+	p.Now = 1
+	cz, err := GoldenKey.SignPay(&p)
+	if err != nil {
+		t.Fatalf("SignPay: %v", err)
+	}
+	if ok, err := GoldenKey.VerifyCoz(cz); !ok || err != nil {
+		t.Fatalf("VerifyCoz: %v, %v", ok, err)
+	}
+	for _, field := range []string{`"msg":"hello"`, `"alg":"ES256"`, `"now":`, `"tmb":"` + GoldenTmb + `"`} {
+		if !strings.Contains(string(cz.Pay), field) {
+			t.Errorf("SignPay dropped %s from pay: %s", field, cz.Pay)
 		}
 	}
 }
