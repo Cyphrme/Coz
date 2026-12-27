@@ -242,9 +242,10 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	if p.Struct == nil {
-		// `can` keeps the input order, such as `msg` before `alg`.
+		// `can` keeps the input order, such as `msg` before `alg`, while
+		// appending any fields added after unmarshaling.
 		if p.can != nil {
-			return Canonical(pay, p.can)
+			return orderPay(pay, p.can) // Not Canonical, which drops fields not in p.can.
 		}
 		return pay, nil
 	}
@@ -264,9 +265,59 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	bytes = append(bytes, s[1:]...) // Remove "{"
 
 	if p.can != nil {
-		return Canonical(bytes, p.can)
+		return orderPay(bytes, p.can) // Not Canonical, which drops fields not in p.can.
 	}
 	return bytes, nil
+}
+
+// orderPay reorders top-level members of JSON object input so names in can
+// appear first in can order, followed by any remaining names in their original
+// input order. Unlike [Canonical], it keeps fields not listed in can.
+func orderPay(input []byte, can []string) ([]byte, error) {
+	if len(input) == 2 { // Empty object "{}".
+		return input, nil
+	}
+	d := jsontext.NewDecoder(bytes.NewBuffer(input))
+	if _, err := d.ReadToken(); err != nil { // '{'
+		return nil, jsonErr(err)
+	}
+	m := make(map[string]jsontext.Value, len(can))
+	inOrder := make([]string, 0, len(can))
+	for d.PeekKind() == '"' {
+		t, err := d.ReadToken()
+		if err != nil {
+			return nil, jsonErr(err)
+		}
+		name := t.String()
+		v, err := d.ReadValue()
+		if err != nil {
+			return nil, jsonErr(err)
+		}
+		m[name] = v.Clone()
+		inOrder = append(inOrder, name)
+	}
+	if _, err := d.ReadToken(); err != nil { // '}'
+		return nil, jsonErr(err)
+	}
+
+	o := orderedObject{keys: make([]string, 0, len(m)), m: m}
+	for _, k := range can {
+		if _, ok := m[k]; ok {
+			o.keys = append(o.keys, k)
+		}
+	}
+	if len(o.keys) < len(m) {
+		inCan := make(map[string]struct{}, len(o.keys))
+		for _, k := range o.keys {
+			inCan[k] = struct{}{}
+		}
+		for _, k := range inOrder {
+			if _, ok := inCan[k]; !ok {
+				o.keys = append(o.keys, k)
+			}
+		}
+	}
+	return Marshal(o)
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
@@ -384,8 +435,7 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		}
 		p2.Struct = p.Struct
 	} else if custom {
-		// Preserve input JSON key order via `can` for correct remarshal.
-		// TODO BUG: However, any intervening mutations are lost.
+		// Preserve input JSON key order via `can` for remarshaling.
 		if len(names) > 0 {
 			p2.can = names
 		}
