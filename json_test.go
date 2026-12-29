@@ -294,11 +294,15 @@ func TestPayMarshalStruct(t *testing.T) {
 		}
 		if b, err := json.Marshal(p); err == nil {
 			t.Errorf("json.Marshal %T: should error, got %s", s, b)
+		} else if strings.Count(err.Error(), "error calling MarshalJSON") > 1 {
+			t.Errorf("json.Marshal %T: repeated error prefix: %v", s, err)
 		}
 	}
 	// encoding/json (v1) must also reject invalid UTF-8 on Pay rather than replacing with U+FFFD.
 	if b, err := json.Marshal(&Pay{Typ: "a\xffb"}); err == nil {
 		t.Errorf("json.Marshal invalid UTF-8: should error, got %s", b)
+	} else if strings.Count(err.Error(), "error calling MarshalJSON") > 1 {
+		t.Errorf("json.Marshal invalid UTF-8: repeated error prefix: %v", err)
 	}
 }
 
