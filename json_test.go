@@ -278,31 +278,42 @@ func TestPayMarshalStruct(t *testing.T) {
 			t.Errorf("%T: got %s, %v", s, b, err)
 		}
 	}
-	for _, s := range []any{
-		(*CustomStruct)(nil),
-		map[string]jsontext.Value(nil),
-		[]int{1},
-		map[string]any{"alg": "ES384"},
-		map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)},
-		map[string]jsontext.Value{"x": jsontext.Value(`{"a":1,"a":2}`)},
-		map[string]jsontext.Value{"x": jsontext.Value("\"\xff\"")},
-		map[string]jsontext.Value{"x": jsontext.Value{}},
+	for _, tc := range []struct {
+		name string
+		p    Pay
+		code Code
+	}{
+		{"nil typed struct", Pay{Alg: SEAlg(ES256), Struct: (*CustomStruct)(nil)}, ErrNotObject},
+		{"nil raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value(nil)}, ErrNotObject},
+		{"slice Struct", Pay{Alg: SEAlg(ES256), Struct: []int{1}}, ErrNotObject},
+		{"dup in map[string]any", Pay{Alg: SEAlg(ES256), Struct: map[string]any{"alg": "ES384"}}, ErrDuplicate},
+		{"dup in raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)}}, ErrDuplicate},
+		{"nested dup in raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value(`{"a":1,"a":2}`)}}, ErrDuplicate},
+		{"invalid UTF-8 in raw value", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value("\"\xff\"")}}, ErrJSON},
+		{"empty non-nil raw value", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value{}}}, ErrJSON},
+		// encoding/json (v1) must also reject invalid UTF-8 on Pay rather than replacing with U+FFFD.
+		{"invalid UTF-8 in Typ", Pay{Typ: "a\xffb"}, ErrJSON},
 	} {
-		p := &Pay{Alg: SEAlg(ES256), Struct: s}
-		if b, err := Marshal(p); err == nil {
-			t.Errorf("Marshal %T: should error, got %s", s, b)
+		for _, call := range []struct {
+			label string
+			fn    func() ([]byte, error)
+		}{
+			{"Marshal", func() ([]byte, error) { return Marshal(&tc.p) }},
+			{"MarshalJSON", tc.p.MarshalJSON},
+			{"json.Marshal", func() ([]byte, error) { return json.Marshal(&tc.p) }},
+		} {
+			b, err := call.fn()
+			if err == nil {
+				t.Errorf("%s %s: expected %s, got %s", call.label, tc.name, tc.code, b)
+				continue
+			}
+			if got := CodeOf(err); got != tc.code || !errors.Is(err, tc.code) {
+				t.Errorf("%s %s: got code %q (%v), want %s", call.label, tc.name, got, err, tc.code)
+			}
+			if strings.Count(err.Error(), "error calling MarshalJSON") > 1 {
+				t.Errorf("%s %s: repeated error prefix: %v", call.label, tc.name, err)
+			}
 		}
-		if b, err := json.Marshal(p); err == nil {
-			t.Errorf("json.Marshal %T: should error, got %s", s, b)
-		} else if strings.Count(err.Error(), "error calling MarshalJSON") > 1 {
-			t.Errorf("json.Marshal %T: repeated error prefix: %v", s, err)
-		}
-	}
-	// encoding/json (v1) must also reject invalid UTF-8 on Pay rather than replacing with U+FFFD.
-	if b, err := json.Marshal(&Pay{Typ: "a\xffb"}); err == nil {
-		t.Errorf("json.Marshal invalid UTF-8: should error, got %s", b)
-	} else if strings.Count(err.Error(), "error calling MarshalJSON") > 1 {
-		t.Errorf("json.Marshal invalid UTF-8: repeated error prefix: %v", err)
 	}
 }
 

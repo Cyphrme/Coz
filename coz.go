@@ -184,8 +184,8 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 //
 // The JSON tags on [Pay.Alg], [Pay.Now], [Pay.Tmb], [Pay.Typ], [Pay.Rvk], [Pay.Msg],
 // [Pay.Dig], and [Pay.Struct] are ineffective due to the
-// custom MarshalJSON(), however they are present for documentation
-// completeness.
+// custom MarshalJSON() and MarshalJSONTo(), however they are present for
+// documentation completeness.
 //
 // Field struct must be of type struct, however this is enforced only at
 // runtime.  Struct will be marshaled when not empty. The custom marshaller
@@ -247,12 +247,13 @@ var payStrictOptions = json.JoinOptions(
 // MarshalJSON implements [json.Marshaler], promoting [Pay.Struct] fields to
 // top-level JSON and preserving input field order for unmarshaled pays.
 func (p Pay) MarshalJSON() ([]byte, error) {
-	var buf bytes.Buffer
-	enc := jsontext.NewEncoder(&buf, marshalOptions)
-	if err := p.MarshalJSONTo(enc); err != nil {
-		return nil, err
+	// Marshal dispatches to MarshalJSONTo (not MarshalJSON) using a pooled
+	// encoder, avoiding recursion and per-call encoder allocations.
+	b, err := Marshal(p)
+	if err != nil {
+		return nil, unwrapMarshalErr(err)
 	}
-	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
+	return b, nil
 }
 
 // MarshalJSONTo implements [json.MarshalerTo], promoting [Pay.Struct] fields
@@ -266,21 +267,8 @@ func (p Pay) MarshalJSONTo(enc *jsontext.Encoder) error {
 	allowDup, _ := json.GetOption(enc.Options(), jsontext.AllowDuplicateNames)
 	allowBadUTF8, _ := json.GetOption(enc.Options(), jsontext.AllowInvalidUTF8)
 	if allowDup || allowBadUTF8 {
-		err := json.MarshalEncode(enc, p, payStrictOptions)
-		if err != nil {
-			// Unwrap MarshalEncode's wrapper so the outer caller does not
-			// repeat the "error calling MarshalJSONTo" prefix.
-			switch e := err.(type) {
-			case *json.SemanticError:
-				if e.Err != nil {
-					return e.Err
-				}
-			case *jsonv1.MarshalerError:
-				if e.Err != nil {
-					return e.Err
-				}
-			}
-			return err
+		if err := json.MarshalEncode(enc, p, payStrictOptions); err != nil {
+			return unwrapMarshalErr(err)
 		}
 		return nil
 	}
@@ -288,6 +276,22 @@ func (p Pay) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return jsonErr(err)
 	}
 	return nil
+}
+
+// unwrapMarshalErr strips a top-level json.Marshal wrapper so direct callers
+// and re-entrant MarshalEncode calls do not repeat the marshaler prefix.
+func unwrapMarshalErr(err error) error {
+	switch e := err.(type) {
+	case *json.SemanticError:
+		if e.Err != nil {
+			return e.Err
+		}
+	case *jsonv1.MarshalerError:
+		if e.Err != nil {
+			return e.Err
+		}
+	}
+	return err
 }
 
 // marshalTo encodes p and [Pay.Struct] into enc as a single JSON object.
@@ -421,9 +425,16 @@ func (p *Pay) writePay(
 		}
 	}
 	if emittedMap < len(m) {
+		var inCan map[string]struct{}
+		if len(p.can) > 0 {
+			inCan = make(map[string]struct{}, len(p.can))
+			for _, name := range p.can {
+				inCan[name] = struct{}{}
+			}
+		}
 		if extraOrder != nil {
 			for _, name := range extraOrder {
-				if !slices.Contains(p.can, name) {
+				if _, ok := inCan[name]; !ok {
 					if err := writeRawMember(enc, name, m[name]); err != nil {
 						return err
 					}
@@ -432,7 +443,7 @@ func (p *Pay) writePay(
 		} else {
 			extra := make([]string, 0, len(m)-emittedMap)
 			for name := range m {
-				if !slices.Contains(p.can, name) {
+				if _, ok := inCan[name]; !ok {
 					extra = append(extra, name)
 				}
 			}
@@ -1021,10 +1032,10 @@ func unmarshalNonEmptyB64(d *jsontext.Decoder, b *B64) error {
 	return nil
 }
 
-// Helper types without Coz's, Pay's, and Key's (un)marshal methods.
+// Helper types without Coz's, Pay's, and Key's unmarshal methods.
 type (
 	coz2 Coz // Break infinite unmarshal loop
-	pay2 Pay // Break infinite (un)marshal loop
+	pay2 Pay // Break infinite unmarshal loop
 	key2 Key // Break infinite unmarshal loop
 )
 
