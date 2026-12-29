@@ -130,8 +130,8 @@ Coz.
 - Each half verifies on its own, and `sig` is valid only if both do.
 - Component keys must be freshly generated and never reused on their own or in
   another composite.
-- `pub` is too large to fit in a revoke `pay` under 2048 bytes, so a revoke
-  refers to the key by `tmb` and carries it in the coz's `key`.
+- `pub` is too large to fit in a revoke `pay` of at most 2048 bytes, so a
+  revoke refers to the key by `tmb` and carries it in the coz's `key`.
 
 [bls]: https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/
 [composite]: https://www.rfc-editor.org/info/rfc10073

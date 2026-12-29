@@ -41,8 +41,9 @@ JSON components are serialized into UTF-8 for signing, verification, and
 hashing. All Coz objects must be valid UTF-8 JSON with unique fields. Binary
 values are encoded as [RFC 4648 base 64 URI canonical with padding
 truncated][RFC4648] (b64ut). Unmarshaling invalid UTF-8, JSON, or b64ut must
-error. Standard fields are typed and wrong types error. All standard field
-timestamp values are UTC Unix time.
+error. Implementations must reject JSON escapes inside b64ut values. Standard
+fields are typed and wrong types error. All standard field timestamp values are
+UTC Unix time.
 
 While all fields are optional, omitting standard fields may limit compatibility.
 If the JSON label is present, `alg` and every entropic value (`sig`, `cad`,
@@ -349,14 +350,13 @@ current Unix timestamp is the suggested value.
 
 - `rvk` - Unix timestamp of key expiry.
 
-`rvk` and `now` must be non-negative integers less than or equal to 2^53 – 1
-(9,007,199,254,740,991), which is the integer precision limit specified by 
-IEEE 754 minus one. Implementations must error if either value is not an 
-integer or is larger than 2^53 - 1.
+`rvk` and `now` must be integers from `0` to 2^53 - 1 (9,007,199,254,740,991,
+IEEE 754's max safe integer), encoded as `0` or `[1-9][0-9]*` (no `-0`,
+fraction, or exponent). Implementations must error otherwise.
 
 Coz explicitly defines a self-revoke method so that third parties may revoke
 leaked keys. Systems storing Coz keys must accept valid revoke cozies where pay
-is under 2048 bytes and must immediately mark the associated key as revoked,
+is at most 2048 bytes and must immediately mark the associated key as revoked,
 even if a future revocation time is specified. Because the public key is
 required for verification but may not have been previously disclosed, best
 practice includes `pub` in the revoke coz or the public `key` alongside the
