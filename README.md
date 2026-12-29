@@ -41,9 +41,8 @@ JSON components are serialized into UTF-8 for signing, verification, and
 hashing. All Coz objects must be valid UTF-8 JSON with unique fields. Binary
 values are encoded as [RFC 4648 base 64 URI canonical with padding
 truncated][RFC4648] (b64ut). Unmarshaling invalid UTF-8, JSON, or b64ut must
-error. Implementations must reject JSON escapes inside b64ut values. Standard
-fields are typed and wrong types error. All standard field timestamp values are
-UTC Unix time.
+error. Standard fields are typed and wrong types error. All standard field
+timestamp values are UTC Unix time.
 
 While all fields are optional, omitting standard fields may limit compatibility.
 If the JSON label is present, `alg` and every entropic value (`sig`, `cad`,
