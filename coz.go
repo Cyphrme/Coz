@@ -959,12 +959,10 @@ var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 	json.UnmarshalFromFunc(unmarshalCan),
 	json.UnmarshalFromFunc(unmarshalNonEmptyB64)))
 
-// unmarshalKey unmarshals key, erroring on null, which json/v2 otherwise reads
-// as nil, like missing.
+// unmarshalKey unmarshals key with [Key.UnmarshalJSON], so a non-object `key`,
+// including null, which json/v2 otherwise reads as nil, errors with
+// [ErrNotObject].
 func unmarshalKey(d *jsontext.Decoder, key **Key) error {
-	if d.PeekKind() == 'n' {
-		return errorf(ErrType, "must not be null")
-	}
 	v, err := d.ReadValue()
 	if err != nil {
 		return err
