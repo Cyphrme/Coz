@@ -182,9 +182,9 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 // third party applications.  This allows embedding third party structs into Pay
 // for creating custom cozies (see example ExampleKey_SignPay).
 //
-// The JSON tags on [Pay.Alg], [Pay.Now], [Pay.Tmb], [Pay.Typ], [Pay.Rvk], [Pay.Msg],
-// [Pay.Dig], and [Pay.Struct] are ineffective due to the
-// custom MarshalJSON() and MarshalJSONTo(), however they are present for
+// The JSON tags on [Pay.Alg], [Pay.Now], [Pay.Tmb], [Pay.Typ], [Pay.Rvk],
+// [Pay.Msg], [Pay.Dig], and [Pay.Struct] are ineffective due to the custom
+// [Pay.MarshalJSON] and [Pay.MarshalJSONTo], however they are present for
 // documentation completeness.
 //
 // Field struct must be of type struct, however this is enforced only at
@@ -300,7 +300,7 @@ func (p *Pay) marshalTo(enc *jsontext.Encoder) error {
 		return p.writePay(enc, nil, nil)
 	}
 
-	// Fast path for map[string]jsontext.Value (produced by Pay.UnmarshalJSON):
+	// Fast path for map[string]jsontext.Value (from [Pay.UnmarshalJSON]):
 	// stream directly in order without marshaling Struct and re-parsing it.
 	if m, ok := p.Struct.(map[string]jsontext.Value); ok {
 		if m == nil {
@@ -425,6 +425,8 @@ func (p *Pay) writePay(
 		}
 	}
 	if emittedMap < len(m) {
+		// Performance: build a lookup set only when new custom fields exist,
+		// keeping large mutated pays O(N) with zero cost on the common path.
 		var inCan map[string]struct{}
 		if len(p.can) > 0 {
 			inCan = make(map[string]struct{}, len(p.can))
