@@ -278,9 +278,41 @@ func TestPayMarshalStruct(t *testing.T) {
 			t.Errorf("%T: got %s, %v", s, b, err)
 		}
 	}
-	for _, s := range []any{(*CustomStruct)(nil), []int{1}, map[string]any{"alg": "ES384"}} {
-		if b, err := Marshal(&Pay{Alg: SEAlg(ES256), Struct: s}); err == nil {
-			t.Errorf("%T: should error, got %s", s, b)
+	for _, tc := range []struct {
+		name string
+		p    Pay
+		code Code
+	}{
+		{"nil typed struct", Pay{Alg: SEAlg(ES256), Struct: (*CustomStruct)(nil)}, ErrNotObject},
+		{"nil raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value(nil)}, ErrNotObject},
+		{"slice Struct", Pay{Alg: SEAlg(ES256), Struct: []int{1}}, ErrNotObject},
+		{"dup in map[string]any", Pay{Alg: SEAlg(ES256), Struct: map[string]any{"alg": "ES384"}}, ErrDuplicate},
+		{"dup in raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)}}, ErrDuplicate},
+		{"nested dup in raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value(`{"a":1,"a":2}`)}}, ErrDuplicate},
+		{"invalid UTF-8 in raw value", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value("\"\xff\"")}}, ErrJSON},
+		{"empty non-nil raw value", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value{}}}, ErrJSON},
+		// encoding/json (v1) must also reject invalid UTF-8 on Pay rather than replacing with U+FFFD.
+		{"invalid UTF-8 in Typ", Pay{Typ: "a\xffb"}, ErrJSON},
+	} {
+		for _, call := range []struct {
+			label string
+			fn    func() ([]byte, error)
+		}{
+			{"Marshal", func() ([]byte, error) { return Marshal(&tc.p) }},
+			{"MarshalJSON", tc.p.MarshalJSON},
+			{"json.Marshal", func() ([]byte, error) { return json.Marshal(&tc.p) }},
+		} {
+			b, err := call.fn()
+			if err == nil {
+				t.Errorf("%s %s: expected %s, got %s", call.label, tc.name, tc.code, b)
+				continue
+			}
+			if got := CodeOf(err); got != tc.code || !errors.Is(err, tc.code) {
+				t.Errorf("%s %s: got code %q (%v), want %s", call.label, tc.name, got, err, tc.code)
+			}
+			if strings.Count(err.Error(), "error calling MarshalJSON") > 1 {
+				t.Errorf("%s %s: repeated error prefix: %v", call.label, tc.name, err)
+			}
 		}
 	}
 }
@@ -340,6 +372,10 @@ func TestPayMarshalMutated(t *testing.T) {
 		// A nil jsontext.Value marshals as JSON null under v1 options.
 		{"nil raw value in Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES256","a":1,"b":null}`,
 			func(p *Pay) { p.Struct.(map[string]jsontext.Value)["b"] = nil }},
+		// Large B64 exceeds the 128-byte stack buffer in writeB64Member.
+		{"large B64 dig", `{"alg":"ES256"}`,
+			`{"alg":"ES256","dig":"` + B64(bytes.Repeat([]byte{0xab}, 128)).String() + `"}`,
+			func(p *Pay) { p.Dig = bytes.Repeat([]byte{0xab}, 128) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var p Pay

@@ -27,6 +27,7 @@ import (
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -183,8 +184,8 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 //
 // The JSON tags on [Pay.Alg], [Pay.Now], [Pay.Tmb], [Pay.Typ], [Pay.Rvk], [Pay.Msg],
 // [Pay.Dig], and [Pay.Struct] are ineffective due to the
-// custom MarshalJSON(), however they are present for documentation
-// completeness.
+// custom MarshalJSON() and MarshalJSONTo(), however they are present for
+// documentation completeness.
 //
 // Field struct must be of type struct, however this is enforced only at
 // runtime.  Struct will be marshaled when not empty. The custom marshaller
@@ -233,91 +234,315 @@ func (p Pay) String() string {
 	return string(b)
 }
 
-// MarshalJSON promotes the embedded field "Struct" to top level JSON.
-// Solution from Jonathan Hall:
-// https://jhall.io/posts/go-json-tricks-embedded-marshaler
+// payStdNames lists the standard [Pay] JSON field names in struct order.
+var payStdNames = [...]string{"alg", "now", "tmb", "typ", "rvk", "msg", "dig"}
+
+// payStrictOptions enforces Coz's required duplicate-name and UTF-8 checks when
+// a caller's encoder allows them (such as encoding/json v1).
+var payStrictOptions = json.JoinOptions(
+	jsontext.AllowDuplicateNames(false),
+	jsontext.AllowInvalidUTF8(false),
+)
+
+// MarshalJSON implements [json.Marshaler], promoting [Pay.Struct] fields to
+// top-level JSON and preserving input field order for unmarshaled pays.
 func (p Pay) MarshalJSON() ([]byte, error) {
-	pay, err := Marshal((*pay2)(&p)) // Break infinite Marshal loop
+	// Marshal dispatches to MarshalJSONTo (not MarshalJSON) using a pooled
+	// encoder, avoiding recursion and per-call encoder allocations.
+	b, err := Marshal(p)
 	if err != nil {
-		return nil, err
+		return nil, unwrapMarshalErr(err)
 	}
-	if p.Struct == nil {
-		// `can` keeps the input order, such as `msg` before `alg`, while
-		// appending any fields added after unmarshaling.
-		if p.can != nil {
-			return orderPay(pay, p.can) // Not Canonical, which drops fields not in p.can.
-		}
-		return pay, nil
-	}
-
-	s, err := Marshal(p.Struct)
-	if err != nil {
-		return nil, err
-	}
-	if s[0] != '{' {
-		return nil, errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
-	}
-	// Concatenate the two, without a comma if either object is empty:
-	bytes := pay[:len(pay)-1] // Remove "}"
-	if len(pay) > 2 && len(s) > 2 {
-		bytes = append(bytes, ',')
-	}
-	bytes = append(bytes, s[1:]...) // Remove "{"
-
-	if p.can != nil {
-		return orderPay(bytes, p.can) // Not Canonical, which drops fields not in p.can.
-	}
-	return bytes, nil
+	return b, nil
 }
 
-// orderPay reorders top-level members of JSON object input so names in can
-// appear first in can order, followed by any remaining names in their original
-// input order. Unlike [Canonical], it keeps fields not listed in can.
-func orderPay(input []byte, can []string) ([]byte, error) {
-	if len(input) == 2 { // Empty object "{}".
-		return input, nil
+// MarshalJSONTo implements [json.MarshalerTo], promoting [Pay.Struct] fields
+// to top-level JSON in a single pass. For an unmarshaled [Pay], retained fields
+// keep their input order; newly set fields are appended in [Pay] field order
+// followed by [Pay.Struct] order.
+func (p Pay) MarshalJSONTo(enc *jsontext.Encoder) error {
+	// Re-enter with strict options when the caller's encoder allows duplicate
+	// names or invalid UTF-8 (as encoding/json v1 does), so Coz payloads never
+	// emit duplicate names or replace invalid UTF-8 with U+FFFD.
+	allowDup, _ := json.GetOption(enc.Options(), jsontext.AllowDuplicateNames)
+	allowBadUTF8, _ := json.GetOption(enc.Options(), jsontext.AllowInvalidUTF8)
+	if allowDup || allowBadUTF8 {
+		if err := json.MarshalEncode(enc, p, payStrictOptions); err != nil {
+			return unwrapMarshalErr(err)
+		}
+		return nil
 	}
-	d := jsontext.NewDecoder(bytes.NewBuffer(input))
+	if err := p.marshalTo(enc); err != nil {
+		return jsonErr(err)
+	}
+	return nil
+}
+
+// unwrapMarshalErr strips a top-level json.Marshal wrapper so direct callers
+// and re-entrant MarshalEncode calls do not repeat the marshaler prefix.
+func unwrapMarshalErr(err error) error {
+	switch e := err.(type) {
+	case *json.SemanticError:
+		if e.Err != nil {
+			return e.Err
+		}
+	case *jsonv1.MarshalerError:
+		if e.Err != nil {
+			return e.Err
+		}
+	}
+	return err
+}
+
+// marshalTo encodes p and [Pay.Struct] into enc as a single JSON object.
+func (p *Pay) marshalTo(enc *jsontext.Encoder) error {
+	if p.Struct == nil {
+		return p.writePay(enc, nil, nil)
+	}
+
+	// Fast path for map[string]jsontext.Value (produced by Pay.UnmarshalJSON):
+	// stream directly in order without marshaling Struct and re-parsing it.
+	if m, ok := p.Struct.(map[string]jsontext.Value); ok {
+		if m == nil {
+			return errorf(ErrNotObject,
+				"Pay.MarshalJSON: Struct must marshal to a JSON object; "+
+					"given null")
+		}
+		return p.writePay(enc, m, nil)
+	}
+
+	// General path for caller-provided structs, maps, and custom marshalers.
+	s, err := Marshal(p.Struct)
+	if err != nil {
+		return err
+	}
+	if s[0] != '{' {
+		return errorf(ErrNotObject,
+			"Pay.MarshalJSON: Struct must marshal to a JSON object; "+
+				"given %s", s)
+	}
+	if len(s) == 2 { // Empty object "{}".
+		return p.writePay(enc, nil, nil)
+	}
+
+	// s was validated by Marshal(p.Struct), so disable redundant checks on d.
+	d := jsontext.NewDecoder(bytes.NewBuffer(s),
+		jsontext.AllowDuplicateNames(true),
+		jsontext.AllowInvalidUTF8(true),
+	)
 	if _, err := d.ReadToken(); err != nil { // '{'
-		return nil, jsonErr(err)
+		return err
 	}
-	m := make(map[string]jsontext.Value, len(can))
-	inOrder := make([]string, 0, len(can))
+
+	// No input order recorded: write standard fields, then stream s directly.
+	if len(p.can) == 0 {
+		if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+			return err
+		}
+		for _, name := range payStdNames {
+			if _, err := p.writeStd(enc, name); err != nil {
+				return err
+			}
+		}
+		for d.PeekKind() == '"' {
+			rawName, err := d.ReadValue()
+			if err != nil {
+				return err
+			}
+			if err := enc.WriteValue(rawName); err != nil {
+				return err
+			}
+			v, err := d.ReadValue()
+			if err != nil {
+				return err
+			}
+			if err := enc.WriteValue(v); err != nil {
+				return err
+			}
+		}
+		return enc.WriteToken(jsontext.EndObject)
+	}
+
+	// Unmarshaled Pay whose Struct was replaced: collect members in order and
+	// reuse writePay to keep p.can order while appending new fields.
+	m := make(map[string]jsontext.Value)
+	var order []string
 	for d.PeekKind() == '"' {
 		t, err := d.ReadToken()
 		if err != nil {
-			return nil, jsonErr(err)
+			return err
 		}
 		name := t.String()
 		v, err := d.ReadValue()
 		if err != nil {
-			return nil, jsonErr(err)
+			return err
 		}
 		m[name] = v.Clone()
-		inOrder = append(inOrder, name)
+		order = append(order, name)
 	}
-	if _, err := d.ReadToken(); err != nil { // '}'
-		return nil, jsonErr(err)
-	}
+	return p.writePay(enc, m, order)
+}
 
-	o := orderedObject{keys: make([]string, 0, len(m)), m: m}
-	for _, k := range can {
-		if _, ok := m[k]; ok {
-			o.keys = append(o.keys, k)
+// writePay streams p's standard fields and custom fields m to enc. Retained
+// field names in p.can come first, followed by newly set standard fields in
+// [Pay] order, then remaining field names of m (in extraOrder if given, else
+// sorted).
+func (p *Pay) writePay(
+	enc *jsontext.Encoder,
+	m map[string]jsontext.Value,
+	extraOrder []string,
+) error {
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	emittedMap := 0
+	for _, name := range p.can {
+		if wrote, err := p.writeStd(enc, name); err != nil {
+			return err
+		} else if wrote {
+			if _, dup := m[name]; dup {
+				return errorf(ErrDuplicate, "/%s: duplicate field", name)
+			}
+			continue
+		}
+		if v, ok := m[name]; ok {
+			if err := writeRawMember(enc, name, v); err != nil {
+				return err
+			}
+			emittedMap++
 		}
 	}
-	if len(o.keys) < len(m) {
-		inCan := make(map[string]struct{}, len(o.keys))
-		for _, k := range o.keys {
-			inCan[k] = struct{}{}
+	for _, name := range payStdNames {
+		if slices.Contains(p.can, name) {
+			continue
 		}
-		for _, k := range inOrder {
-			if _, ok := inCan[k]; !ok {
-				o.keys = append(o.keys, k)
+		if wrote, err := p.writeStd(enc, name); err != nil {
+			return err
+		} else if wrote {
+			if _, dup := m[name]; dup {
+				return errorf(ErrDuplicate, "/%s: duplicate field", name)
 			}
 		}
 	}
-	return Marshal(o)
+	if emittedMap < len(m) {
+		var inCan map[string]struct{}
+		if len(p.can) > 0 {
+			inCan = make(map[string]struct{}, len(p.can))
+			for _, name := range p.can {
+				inCan[name] = struct{}{}
+			}
+		}
+		if extraOrder != nil {
+			for _, name := range extraOrder {
+				if _, ok := inCan[name]; !ok {
+					if err := writeRawMember(enc, name, m[name]); err != nil {
+						return err
+					}
+				}
+			}
+		} else {
+			extra := make([]string, 0, len(m)-emittedMap)
+			for name := range m {
+				if _, ok := inCan[name]; !ok {
+					extra = append(extra, name)
+				}
+			}
+			slices.Sort(extra)
+			for _, name := range extra {
+				if err := writeRawMember(enc, name, m[name]); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return enc.WriteToken(jsontext.EndObject)
+}
+
+// writeStd writes standard field name if non-empty and reports whether it did.
+func (p *Pay) writeStd(enc *jsontext.Encoder, name string) (bool, error) {
+	switch name {
+	case "alg":
+		if p.Alg != "" {
+			return true, writeStringMember(enc, "alg", string(p.Alg))
+		}
+	case "now":
+		if p.Now != 0 {
+			return true, writeTimestampMember(enc, "now", p.Now)
+		}
+	case "tmb":
+		if len(p.Tmb) != 0 {
+			return true, writeB64Member(enc, "tmb", p.Tmb)
+		}
+	case "typ":
+		if p.Typ != "" {
+			return true, writeStringMember(enc, "typ", p.Typ)
+		}
+	case "rvk":
+		if p.Rvk != 0 {
+			return true, writeTimestampMember(enc, "rvk", p.Rvk)
+		}
+	case "msg":
+		if p.Msg != "" {
+			return true, writeStringMember(enc, "msg", p.Msg)
+		}
+	case "dig":
+		if len(p.Dig) != 0 {
+			return true, writeB64Member(enc, "dig", p.Dig)
+		}
+	}
+	return false, nil
+}
+
+// writeStringMember writes a JSON string field named name with val to enc.
+func writeStringMember(enc *jsontext.Encoder, name, val string) error {
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	return enc.WriteToken(jsontext.String(val))
+}
+
+// writeTimestampMember validates val and writes a JSON integer field to enc.
+func writeTimestampMember(
+	enc *jsontext.Encoder, name string, val Timestamp,
+) error {
+	if err := val.Valid(); err != nil {
+		return err
+	}
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	return enc.WriteToken(jsontext.Int(int64(val)))
+}
+
+// writeB64Member writes a b64ut JSON string field named name with val to enc.
+func writeB64Member(enc *jsontext.Encoder, name string, val B64) error {
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	// Performance: avoids heap allocation for typical digests and thumbprints.
+	var stack [128]byte
+	dst := stack[:0]
+	if n := b64ut.EncodedLen(len(val)) + 2; n > len(stack) {
+		dst = make([]byte, 0, n)
+	}
+	dst = append(dst, '"')
+	dst = b64ut.AppendEncode(dst, val)
+	dst = append(dst, '"')
+	return enc.WriteValue(dst)
+}
+
+// writeRawMember writes a raw JSON field named name with value val to enc,
+// encoding a nil value as JSON null.
+func writeRawMember(
+	enc *jsontext.Encoder, name string, val jsontext.Value,
+) error {
+	if err := enc.WriteToken(jsontext.String(name)); err != nil {
+		return err
+	}
+	if val == nil {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return enc.WriteValue(val)
 }
 
 // UnmarshalJSON unmarshals both Pay and if given custom Pay.Struct. Errors on
@@ -807,10 +1032,10 @@ func unmarshalNonEmptyB64(d *jsontext.Decoder, b *B64) error {
 	return nil
 }
 
-// Helper types without Coz's, Pay's, and Key's (un)marshal methods.
+// Helper types without Coz's, Pay's, and Key's unmarshal methods.
 type (
 	coz2 Coz // Break infinite unmarshal loop
-	pay2 Pay // Break infinite (un)marshal loop
+	pay2 Pay // Break infinite unmarshal loop
 	key2 Key // Break infinite unmarshal loop
 )
 
