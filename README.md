@@ -351,8 +351,8 @@ current Unix timestamp is the suggested value.
 - `rvk` - Unix timestamp of key expiry.
 
 `rvk` and `now` must be integers from `0` to 2^53 - 1 (9,007,199,254,740,991,
-IEEE 754's max safe integer), encoded as `0` or `[1-9][0-9]*` (no `-0`,
-fraction, or exponent). Implementations must error otherwise.
+IEEE 754's max safe integer), encoded as `[0-9]+` (no `-0`, fraction, or
+exponent). Implementations must error otherwise.
 
 Coz explicitly defines a self-revoke method so that third parties may revoke
 leaked keys. Systems storing Coz keys must accept valid revoke cozies where pay
