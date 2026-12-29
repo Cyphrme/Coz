@@ -1144,13 +1144,15 @@ type vecCase struct {
 	Key      string   `json:"key,omitempty"`
 	Coz      string   `json:"coz,omitempty"`
 	CozB64ut string   `json:"coz_b64ut,omitempty"`
+	KeyJSON  string   `json:"key_json,omitempty"` // Raw key JSON, for op "key".
 	Want     string   `json:"want"`
 	Code     string   `json:"code,omitempty"` // Error code, for want "error".
 	Absent   []string `json:"absent,omitempty"`
+	Tmb      string   `json:"tmb,omitempty"` // [Key.Tmb], for op "key".
 }
 
-// vecRun runs case c and returns its outcome, for meta the absent members, and
-// for "error" the error.
+// vecRun runs a verify or meta case c and returns its outcome, for meta the
+// absent members, and for "error" the error.
 func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string, error) {
 	raw := []byte(c.Coz)
 	if c.CozB64ut != "" {
@@ -1186,6 +1188,16 @@ func vecRun(c vecCase, keys map[string]jsontext.Value) (string, []string, error)
 		return "valid", nil, nil
 	}
 	return "invalid", nil, nil
+}
+
+// vecKey runs the "key" op on c and returns its outcome, the unmarshaled
+// [Key.Tmb], and for "error" the error.
+func vecKey(c vecCase) (string, string, error) {
+	k := new(Key)
+	if err := k.UnmarshalJSON([]byte(c.KeyJSON)); err != nil {
+		return "error", "", err
+	}
+	return "valid", k.Tmb.String(), nil
 }
 
 // errCode returns the first [Codes] entry that err matches, or "" if none.
@@ -1260,12 +1272,21 @@ func TestVectors(t *testing.T) {
 			}
 			c.Coz = coz
 		}
-		want, absent, err := vecRun(c, keys)
-		code := errCode(err)
-		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent)) {
-			t.Errorf("%s %s: got %s %s %v, want %s %s %v", c.Op, c.Name, want, code, absent, c.Want, c.Code, c.Absent)
+		var (
+			want, tmb string
+			absent    []string
+			err       error
+		)
+		if c.Op == "key" {
+			want, tmb, err = vecKey(c)
+		} else {
+			want, absent, err = vecRun(c, keys)
 		}
-		c.Want, c.Code, c.Absent = want, code, absent
+		code := errCode(err)
+		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent) || c.Tmb != tmb) {
+			t.Errorf("%s %s: got %s %s %v %s, want %s %s %v %s", c.Op, c.Name, want, code, absent, tmb, c.Want, c.Code, c.Absent, c.Tmb)
+		}
+		c.Want, c.Code, c.Absent, c.Tmb = want, code, absent, tmb
 		line, _ := Marshal(c)
 		lines = append(lines, string(line))
 	}
@@ -1329,6 +1350,14 @@ func addVectorSeeds(f *testing.F, pairs bool) {
 		}
 	}
 	for _, c := range v.Cases {
+		if c.Op == "key" { // A key case has no coz, so seed its key instead.
+			if pairs {
+				f.Add([]byte(c.KeyJSON), []byte(`{}`))
+			} else {
+				f.Add([]byte(c.KeyJSON))
+			}
+			continue
+		}
 		coz := []byte(c.Coz)
 		if c.CozB64ut != "" {
 			if coz, err = Decode(c.CozB64ut); err != nil {

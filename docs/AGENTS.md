@@ -22,6 +22,10 @@ Work happens on `Coz_1.0.0`. Open pull requests against it, from a fork.
 review the diff. CozJS keeps an identical copy of this file, so a change here
 must be copied there. Do not edit it by hand to make a test pass.
 
+The `key` op checks a key on its own. `key_json` holds the raw key JSON as a
+string, and `want` is `valid` or `error`. A valid key records its `tmb` after
+unmarshaling in `tmb`, and an error records its `code`.
+
 ## Conventions
 - Commit messages start with a label: `fix:`, `feat:`, `refactor:`, `test:`,
   `doc:`, `perf:`, `build:`. Use `spec:` for normative spec changes.
