@@ -241,6 +241,7 @@ var payStdNames = [...]string{"alg", "now", "tmb", "typ", "rvk", "msg", "dig"}
 // reuses encoding/json/v2's pooled encoder without exporting MarshalJSONTo.
 type payMarshaler Pay
 
+// MarshalJSONTo implements [json.MarshalerTo] by delegating to [Pay.marshalTo].
 func (p payMarshaler) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return ((*Pay)(&p)).marshalTo(enc)
 }
@@ -261,6 +262,7 @@ func (p Pay) MarshalJSON() ([]byte, error) {
 	return b, nil
 }
 
+// marshalTo encodes p and [Pay.Struct] into enc as a single JSON object.
 func (p *Pay) marshalTo(enc *jsontext.Encoder) error {
 	if p.Struct == nil {
 		return p.writePay(enc, nil, nil)
@@ -280,7 +282,7 @@ func (p *Pay) marshalTo(enc *jsontext.Encoder) error {
 	if err != nil {
 		return err
 	}
-	if len(s) == 0 || s[0] != '{' {
+	if s[0] != '{' {
 		return errorf(ErrNotObject, "Pay.MarshalJSON: Struct must marshal to a JSON object; given %s", s)
 	}
 	if len(s) == 2 { // Empty object "{}".
@@ -345,9 +347,10 @@ func (p *Pay) marshalTo(enc *jsontext.Encoder) error {
 	return p.writePay(enc, m, order)
 }
 
-// writePay streams p's standard fields and custom map m to enc. Retained names
-// in p.can come first, followed by newly set standard fields in Pay order, then
-// remaining keys of m (in extraOrder if given, else sorted).
+// writePay streams p's standard fields and custom fields m to enc. Retained
+// field names in p.can come first, followed by newly set standard fields in
+// [Pay] order, then remaining field names of m (in extraOrder if given, else
+// sorted).
 func (p *Pay) writePay(enc *jsontext.Encoder, m map[string]jsontext.Value, extraOrder []string) error {
 	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
 		return err
@@ -383,23 +386,23 @@ func (p *Pay) writePay(enc *jsontext.Encoder, m map[string]jsontext.Value, extra
 	}
 	if emittedMap < len(m) {
 		if extraOrder != nil {
-			for _, k := range extraOrder {
-				if !slices.Contains(p.can, k) {
-					if err := writeRawMember(enc, k, m[k]); err != nil {
+			for _, name := range extraOrder {
+				if !slices.Contains(p.can, name) {
+					if err := writeRawMember(enc, name, m[name]); err != nil {
 						return err
 					}
 				}
 			}
 		} else {
 			extra := make([]string, 0, len(m)-emittedMap)
-			for k := range m {
-				if !slices.Contains(p.can, k) {
-					extra = append(extra, k)
+			for name := range m {
+				if !slices.Contains(p.can, name) {
+					extra = append(extra, name)
 				}
 			}
 			slices.Sort(extra)
-			for _, k := range extra {
-				if err := writeRawMember(enc, k, m[k]); err != nil {
+			for _, name := range extra {
+				if err := writeRawMember(enc, name, m[name]); err != nil {
 					return err
 				}
 			}
@@ -443,6 +446,7 @@ func (p *Pay) writeStd(enc *jsontext.Encoder, name string) (bool, error) {
 	return false, nil
 }
 
+// writeStringMember writes a JSON string field named name with value val to enc.
 func writeStringMember(enc *jsontext.Encoder, name, val string) error {
 	if err := enc.WriteToken(jsontext.String(name)); err != nil {
 		return err
@@ -450,6 +454,7 @@ func writeStringMember(enc *jsontext.Encoder, name, val string) error {
 	return enc.WriteToken(jsontext.String(val))
 }
 
+// writeTimestampMember validates val and writes a JSON integer field named name to enc.
 func writeTimestampMember(enc *jsontext.Encoder, name string, val Timestamp) error {
 	if err := val.Valid(); err != nil {
 		return err
@@ -460,11 +465,13 @@ func writeTimestampMember(enc *jsontext.Encoder, name string, val Timestamp) err
 	return enc.WriteToken(jsontext.Int(int64(val)))
 }
 
+// writeB64Member writes a b64ut JSON string field named name with value val to enc.
 func writeB64Member(enc *jsontext.Encoder, name string, val B64) error {
 	if err := enc.WriteToken(jsontext.String(name)); err != nil {
 		return err
 	}
-	var stack [128]byte // Avoids heap allocation for typical digests and thumbprints.
+	// Performance: avoids heap allocation for typical digests and thumbprints.
+	var stack [128]byte
 	dst := stack[:0]
 	if n := b64ut.EncodedLen(len(val)) + 2; n > len(stack) {
 		dst = make([]byte, 0, n)
@@ -475,6 +482,8 @@ func writeB64Member(enc *jsontext.Encoder, name string, val B64) error {
 	return enc.WriteValue(dst)
 }
 
+// writeRawMember writes a raw JSON field named name with value val to enc,
+// encoding a nil value as JSON null.
 func writeRawMember(enc *jsontext.Encoder, name string, val jsontext.Value) error {
 	if err := enc.WriteToken(jsontext.String(name)); err != nil {
 		return err

@@ -285,11 +285,20 @@ func TestPayMarshalStruct(t *testing.T) {
 		map[string]any{"alg": "ES384"},
 		map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)},
 		map[string]jsontext.Value{"x": jsontext.Value(`{"a":1,"a":2}`)},
+		map[string]jsontext.Value{"x": jsontext.Value("\"\xff\"")},
 		map[string]jsontext.Value{"x": jsontext.Value{}},
 	} {
-		if b, err := Marshal(&Pay{Alg: SEAlg(ES256), Struct: s}); err == nil {
-			t.Errorf("%T: should error, got %s", s, b)
+		p := &Pay{Alg: SEAlg(ES256), Struct: s}
+		if b, err := Marshal(p); err == nil {
+			t.Errorf("Marshal %T: should error, got %s", s, b)
 		}
+		if b, err := json.Marshal(p); err == nil {
+			t.Errorf("json.Marshal %T: should error, got %s", s, b)
+		}
+	}
+	// encoding/json (v1) must also reject invalid UTF-8 on Pay rather than replacing with U+FFFD.
+	if b, err := json.Marshal(&Pay{Typ: "a\xffb"}); err == nil {
+		t.Errorf("json.Marshal invalid UTF-8: should error, got %s", b)
 	}
 }
 
