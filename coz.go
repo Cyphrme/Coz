@@ -148,6 +148,12 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 		return errorf(ErrNotObject, "must be an object")
 	}
 	cz2 := new(coz2) // Break infinite unmarshal loop
+	// Check names first, so an escaped standard name is rejected before
+	// unmarshaling, as in [Pay.unmarshal], and the first problem in document
+	// order wins.
+	if err := checkStdNames(b, cozStdNames[:], false); err != nil {
+		return err
+	}
 	err := json.Unmarshal(b, cz2, cozOptions)
 	if err != nil {
 		return jsonErr(err)
@@ -591,12 +597,19 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 		// Performance: capacity 8 avoids regrowth for typical pays.
 		names = make([]string, 0, 8) // Not nil for objects.
 		for d.PeekKind() == '"' {
+			start := d.InputOffset()
 			t, err := d.ReadToken()
 			if err != nil {
 				return nil, jsonErr(err)
 			}
 			name := t.String()
 			names = append(names, name)
+			// Standard field names must be their exact bytes, so reject an
+			// escaped spelling such as "\u0061lg". The raw name is the
+			// input between offsets, which may start with a comma.
+			if bytes.IndexByte(b[start:d.InputOffset()], '\\') >= 0 && slices.Contains(payStdNames[:], name) {
+				return nil, errorf(ErrJSON, "/%s: standard field name must be its exact bytes", name)
+			}
 			// Standard fields, if present, must have the type Coz specifies.
 			if (name == "alg" || name == "tmb" || name == "typ" || name == "msg") && d.PeekKind() == 'n' {
 				return nil, errorf(ErrType, "/%s: must be a string", name)
@@ -613,7 +626,13 @@ func (p *Pay) unmarshal(b []byte, custom bool) (names []string, err error) {
 					err = errorf(ErrEmpty, "/dig: must not be empty")
 				}
 			case "alg":
+				start := d.InputOffset()
 				err = decodeString(d, &p2.Alg)
+				// The `alg` value must be its exact bytes too, so reject
+				// escapes such as "ES\u0032\u00356".
+				if err == nil && bytes.IndexByte(b[start:d.InputOffset()], '\\') >= 0 {
+					err = errorf(ErrJSON, "/alg: must be its exact bytes")
+				}
 				if err == nil && p2.Alg == "" { // Present, so it must be a known alg.
 					err = errorf(ErrEmpty, "/alg: must not be empty")
 				}
@@ -959,6 +978,55 @@ var cozOptions = json.WithUnmarshalers(json.JoinUnmarshalers(stringFunc,
 	json.UnmarshalFromFunc(unmarshalCan),
 	json.UnmarshalFromFunc(unmarshalNonEmptyB64)))
 
+// cozStdNames lists the standard [Coz] JSON field names.
+var cozStdNames = [...]string{"pay", "key", "can", "cad", "sig", "czd"}
+
+// keyStdNames lists the standard [Key] JSON field names.
+var keyStdNames = [...]string{"alg", "pub", "prv", "tmb", "tag", "now", "rvk", "typ"}
+
+// checkStdNames errors if the object b has a standard field name in std
+// written with a JSON escape, such as "\u0061lg", or, if algValue is true, an
+// escaped `alg` value. Standard names and `alg` must be their exact bytes,
+// while custom names may use escapes. Callers run it before unmarshaling, so
+// an escaped name is rejected before any other error later in b, as in
+// [Pay.unmarshal]. Other errors in b are returned through [jsonErr].
+//
+// Performance: an escape needs a backslash, so only inputs with one are
+// walked. The walk uses a decoder because json/v2 does not expose raw names.
+func checkStdNames(b []byte, std []string, algValue bool) error {
+	if bytes.IndexByte(b, '\\') < 0 {
+		return nil
+	}
+	// This runs before unmarshaling, so b may be invalid JSON and the
+	// decoder errors below are returned.
+	d := jsontext.NewDecoder(bytes.NewBuffer(b)) // Buffer: parse b without a copy.
+	if _, err := d.ReadToken(); err != nil {     // {
+		return jsonErr(err)
+	}
+	for d.PeekKind() == '"' {
+		start := d.InputOffset()
+		t, err := d.ReadToken()
+		if err != nil {
+			return jsonErr(err)
+		}
+		name, raw := t.String(), b[start:d.InputOffset()]
+		if bytes.IndexByte(raw, '\\') >= 0 && slices.Contains(std, name) {
+			return errorf(ErrJSON, "/%s: standard field name must be its exact bytes", name)
+		}
+		start = d.InputOffset()
+		str := d.PeekKind() == '"'
+		if err := d.SkipValue(); err != nil {
+			return jsonErr(err)
+		}
+		// Only a string `alg` is checked, so a non-string `alg` still
+		// fails with TYPE, as in [Pay.unmarshal].
+		if algValue && name == "alg" && str && bytes.IndexByte(b[start:d.InputOffset()], '\\') >= 0 {
+			return errorf(ErrJSON, "/alg: must be its exact bytes")
+		}
+	}
+	return nil
+}
+
 // unmarshalKey unmarshals key with [Key.UnmarshalJSON], so a non-object `key`,
 // including null, which json/v2 otherwise reads as nil, errors with
 // [ErrNotObject].
@@ -988,7 +1056,25 @@ func unmarshalCan(d *jsontext.Decoder, can *[]string) error {
 	if err = jsonErr(err); err != nil && strings.HasPrefix(err.Error(), "/") {
 		err = fmt.Errorf("/can%w", err) // Element pointers are relative to `can`.
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// Standard pay field names in `can` must be their exact bytes too.
+	// Performance: an escape needs a backslash, so only a `can` with one is
+	// walked.
+	if bytes.IndexByte(v, '\\') < 0 {
+		return nil
+	}
+	d = jsontext.NewDecoder(bytes.NewBuffer(v))
+	d.ReadToken() // [
+	for i := 0; d.PeekKind() == '"'; i++ {
+		start := d.InputOffset()
+		t, _ := d.ReadToken() // v is already validated above.
+		if bytes.IndexByte(v[start:d.InputOffset()], '\\') >= 0 && slices.Contains(payStdNames[:], t.String()) {
+			return errorf(ErrJSON, "/can/%d: standard field name must be its exact bytes", i)
+		}
+	}
+	return nil
 }
 
 // stringFunc unmarshals a string, erroring on null or a non-string.

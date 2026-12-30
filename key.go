@@ -157,6 +157,11 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 		return errorf(ErrNotObject, "must be an object")
 	}
 	czk2 := new(key2) // Break infinite unmarshal loop
+	// Check names first, so an escaped standard name or `alg` is rejected
+	// before unmarshaling and [Key.Consistent], as in [Pay.unmarshal].
+	if err := checkStdNames(b, keyStdNames[:], true); err != nil {
+		return err
+	}
 	err := json.Unmarshal(b, czk2, keyOptions)
 	if err != nil {
 		return jsonErr(err)

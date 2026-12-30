@@ -47,6 +47,29 @@ func BenchmarkCozUnmarshal(b *testing.B) {
 	}
 }
 
+// BenchmarkCozUnmarshalBackslash benchmarks unmarshaling Cozies whose input
+// contains a backslash, which takes the escape check walk: a `msg` with a
+// newline escape, and a `can` with an escaped custom name.
+func BenchmarkCozUnmarshalBackslash(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		in   string
+	}{
+		{"msg", `{"pay":{"alg":"ES256","msg":"a\nb"},"sig":"nAWo01RjD5KgbO8nyhTPnbVz_LFdsX3dV4gccxDHk1JX88kwcePohVQxFL6ytev_BHzNEpxobvR5j1Kke8YU_A"}`},
+		{"can", `{"pay":{"alg":"ES256"},"can":["a\u0062"],"sig":"-zddb8ldjbYOBZLql5Q1EVC4ORZGAbqAMFGFq1rpDk9ohsVQMTO1fLciqu9mnqtzpwvCj0ta9yIRFdk-a14nAQ"}`},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			in := []byte(tc.in)
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := json.Unmarshal(in, new(Coz)); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 // BenchmarkPayUnmarshal benchmarks unmarshaling a Pay.
 func BenchmarkPayUnmarshal(b *testing.B) {
 	for _, p := range benchPays {
@@ -120,6 +143,19 @@ func BenchmarkPayMarshal(b *testing.B) {
 func BenchmarkKeyUnmarshal(b *testing.B) {
 	// Public key only, so that Consistent does not sign and verify.
 	in := []byte(`{"alg":"ES256","tag":"Zami's Majuscule Key.","now":1623132000,"pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`)
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := json.Unmarshal(in, new(Key)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkKeyUnmarshalBackslash benchmarks unmarshaling a public Key whose
+// `tag` contains a newline escape, which takes the escape check walk.
+func BenchmarkKeyUnmarshalBackslash(b *testing.B) {
+	// Public key only, so that Consistent does not sign and verify.
+	in := []byte(`{"alg":"ES256","tag":"Zami's\nMajuscule Key.","now":1623132000,"pub":"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg"}`)
 	b.ReportAllocs()
 	for b.Loop() {
 		if err := json.Unmarshal(in, new(Key)); err != nil {
