@@ -361,7 +361,8 @@ required for verification but may not have been previously disclosed, best
 practice includes `pub` in the revoke coz or the public `key` alongside the
 revoke.
 
-Key expiration policies, key rotation, backdating, and alternative revocation
+Coz message verification functions do not check key revocation status. Key
+expiration policies, key rotation, backdating, and alternative revocation
 methods are outside the scope of Coz.
 
 ### Example Self Revoke
@@ -669,6 +670,17 @@ handle valid revokes up to 2048 bytes. Services are not required to store the
 revoke message itself and are only required to mark the referenced key as
 revoked. The requirement applies only to keys the service already hosts, not
 unknown keys.
+
+#### What's the point of revoke if verifying does not check revocation?
+A revoke marks a key as no longer trusted. Verifying checks only that a key
+signed `pay`, not when. `now` is whatever the signer wrote and may be false, so
+a stolen key can sign with any `now`, including one before `rvk`.
+
+Once a service receives a revoke, it marks the key as revoked and knows later
+messages from that key are not trustworthy. Whether to keep trusting earlier
+messages is the service's judgment call. Backdating is outside the scope of
+Coz, but services may define their own protections, such as recording when
+each message was received.
 
 #### Is Coz versioned?
 `alg` refers to a specific set of parameters for all operations and Coz Core
