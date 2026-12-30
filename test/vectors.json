@@ -153,6 +153,10 @@
   {"name":"alg unknown","op":"key","doc":"A key with an unknown `alg` fails with `UNKNOWN_ALG` before any size check.","key_json":"{\"alg\":\"BOGUS\",\"pub\":\"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g\"}","want":"error","code":"UNKNOWN_ALG"},
   {"name":"alg hash","op":"key","doc":"A key whose `alg` is the hash algorithm SHA-256 fails with `UNKNOWN_ALG`, because a key needs a signing algorithm.","key_json":"{\"alg\":\"SHA-256\",\"pub\":\"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g\"}","want":"error","code":"UNKNOWN_ALG"},
   {"name":"not object","op":"key","doc":"A key that is a number is not an object, so it fails with `NOT_OBJECT`.","key_json":"5","want":"error","code":"NOT_OBJECT"},
-  {"name":"pub null","op":"key","doc":"An incorrectly typed `pub` fails with `TYPE`.","key_json":"{\"alg\":\"ES256\",\"pub\":null}","want":"error","code":"TYPE"}
+  {"name":"pub null","op":"key","doc":"An incorrectly typed `pub` fails with `TYPE`.","key_json":"{\"alg\":\"ES256\",\"pub\":null}","want":"error","code":"TYPE"},
+  {"name":"alg null","op":"key","doc":"An incorrectly typed `alg` fails with `TYPE`.","key_json":"{\"alg\":null,\"pub\":\"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g\"}","want":"error","code":"TYPE"},
+  {"name":"now null","op":"key","doc":"An invalid `now` fails with `TIMESTAMP`.","key_json":"{\"alg\":\"ES256\",\"now\":null,\"pub\":\"2nTOaFVm2QLxmUO_SjgyscVHBtvHEfo2rq65MvgNRjORojq39Haq9rXNxvXxwba_Xj0F5vZibJR3isBdOWbo5g\"}","want":"error","code":"TIMESTAMP"},
+  {"name":"tag empty","op":"key","doc":"A key with an empty `tag` and `typ` is valid, because both may be empty.","key_json":"{\"tag\":\"\",\"typ\":\"\"}","want":"valid"},
+  {"name":"prv zero","op":"key","doc":"An ES256 key with a `prv` of zero fails with `KEY_INCONSISTENT`, because zero is not a valid private scalar.","key_json":"{\"alg\":\"ES256\",\"prv\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}","want":"error","code":"KEY_INCONSISTENT"}
  ]
 }

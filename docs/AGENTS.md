@@ -26,6 +26,13 @@ The `key` op checks a key on its own. `key_json` holds the raw key JSON as a
 string, and `want` is `valid` or `error`. A valid key records its `tmb` after
 unmarshaling in `tmb`, and an error records its `code`.
 
+Implementations run every `key` case both on its own and embedded as the `key`
+of the golden Coz, and both must give the recorded outcome (`want` and `code`).
+The golden Coz is the `coz` of the `verify` case named `golden`, verified with
+the `golden` entry in `keys`. Splice the raw `key_json` bytes into that Coz as
+an additional `key` field. The recorded `tmb` applies only to the standalone
+run.
+
 ## Conventions
 - Commit messages start with a label: `fix:`, `feat:`, `refactor:`, `test:`,
   `doc:`, `perf:`, `build:`. Use `spec:` for normative spec changes.

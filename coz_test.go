@@ -1200,6 +1200,25 @@ func vecKey(c vecCase) (string, string, error) {
 	return "valid", k.Tmb.String(), nil
 }
 
+// vecKeyEmbedded checks key case c again as the embedded [Coz.Key] of the
+// golden Coz, against the outcome want and code. VerifyCoz does not use the
+// embedded key to check the signature: unmarshaling only type-checks it and
+// checks it for consistency, so a valid key leaves the Coz valid and an invalid
+// key fails with the same code.
+func vecKeyEmbedded(t *testing.T, c, golden vecCase, keys map[string]jsontext.Value, want, code string) {
+	t.Helper()
+	if !strings.HasSuffix(golden.Coz, "}") {
+		t.Fatal("vecKeyEmbedded: missing golden verify case")
+	}
+	// Splice in the raw key bytes so that the embedded run parses exactly the
+	// same input, including duplicates or malformed JSON.
+	golden.Coz = strings.TrimSuffix(golden.Coz, "}") + `,"key":` + c.KeyJSON + "}"
+	got, _, err := vecRun(golden, keys)
+	if gotCode := errCode(err); got != want || gotCode != code {
+		t.Errorf("%s %s embedded: got %s %s, want %s %s", c.Op, c.Name, got, gotCode, want, code)
+	}
+}
+
 // errCode returns the first [Codes] entry that err matches, or "" if none.
 func errCode(err error) string {
 	for _, c := range Codes {
@@ -1263,6 +1282,12 @@ func TestVectors(t *testing.T) {
 		t.Error("key mldsa differs from the generated key; run go test -update")
 	}
 	keys["mldsa"] = mldsaKey
+	var golden vecCase
+	for _, c := range f.Cases {
+		if c.Name == "golden" && c.Op == "verify" {
+			golden = c
+		}
+	}
 	lines := []string{}
 	for _, c := range f.Cases {
 		// The MLDSA65-Ed25519 cases are generated, so -update rewrites them too.
@@ -1283,6 +1308,13 @@ func TestVectors(t *testing.T) {
 			want, absent, err = vecRun(c, keys)
 		}
 		code := errCode(err)
+		if c.Op == "key" {
+			if *update { // -update rewrites the outcome from the standalone run.
+				vecKeyEmbedded(t, c, golden, keys, want, code)
+			} else {
+				vecKeyEmbedded(t, c, golden, keys, c.Want, c.Code)
+			}
+		}
 		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent) || c.Tmb != tmb) {
 			t.Errorf("%s %s: got %s %s %v %s, want %s %s %v %s", c.Op, c.Name, want, code, absent, tmb, c.Want, c.Code, c.Absent, c.Tmb)
 		}
