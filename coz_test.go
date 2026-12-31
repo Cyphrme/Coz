@@ -211,13 +211,15 @@ func ExampleHshAlg_NewStreamHash() {
 	// {"pay":{"alg":"ES256","tmb":"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg","typ":"cyphr.me/file/create","dig":"YBG8cU5hkhPdyEJDhRB0Qk90NZuU0B34dnMQbkFMtBI"}}
 }
 
-// ExampleParseDigest parses a bare digest, a labeled digest, and a `coz:`
-// digest. A bare value returns an empty `alg`; fill it from `pay.alg`.
+// ExampleParseDigest parses a bare digest, a labeled digest, a `coz:` digest,
+// and a short SHAKE128 digest. A bare value returns an empty `alg`; fill it
+// from `pay.alg`.
 func ExampleParseDigest() {
 	for _, s := range []string{
 		GoldenTmb,
 		"SHA-256:oDBDAg4xplHQby6iQ2lZMS1Jz4Op0bNoD5LK3KxEUZo",
 		"coz:ES256:" + GoldenTmb,
+		"SHAKE128:AAAA", // Any digest length is accepted, not only the default.
 	} {
 		alg, dig, err := ParseDigest(s)
 		if err != nil {
@@ -230,6 +232,7 @@ func ExampleParseDigest() {
 	// "" UnknownHshAlg U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
 	// "SHA-256" SHA-256 oDBDAg4xplHQby6iQ2lZMS1Jz4Op0bNoD5LK3KxEUZo
 	// "ES256" SHA-256 U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg
+	// "SHAKE128" SHAKE128 AAAA
 }
 
 // ExamplePay_jsonUnmarshal tests round trip unmarshalling a [Pay] with `msg`:
