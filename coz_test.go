@@ -1287,7 +1287,7 @@ func TestVectors(t *testing.T) {
 	keys["mldsa"] = mldsaKey
 	var golden vecCase
 	for _, c := range f.Cases {
-		if c.Name == "golden" && c.Op == "verify" {
+		if c.Name == "es256 valid" && c.Op == "verify" {
 			golden = c
 		}
 	}

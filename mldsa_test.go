@@ -261,7 +261,7 @@ func mldsaVectors() (jsontext.Value, map[string]string, error) {
 		sig  B64
 		key  *Key
 	}{
-		{"mldsa", pay, sig, nil},
+		{"mldsa valid", pay, sig, nil},
 		{"mldsa ML-DSA flipped", pay, flip(sig, 10), nil},
 		{"mldsa Ed flipped", pay, flip(sig, mldsaSigSize+10), nil},
 		{"mldsa bare cad", pay, append(a, b...), nil},
