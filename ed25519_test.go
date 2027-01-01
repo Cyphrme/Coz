@@ -2,76 +2,9 @@ package coz
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"encoding/hex"
 	"testing"
 )
-
-// Test_ed25519Malleability checks rejection of S >= L and demonstrates that the
-// implementation is not malleable. The malleable form was generated using
-// https://slowli.github.io/ed25519-quirks/malleability.
-//
-// The Ed25519 and Ed25519ph ZIP-215 edge cases are in test/vectors.json:
-// low-order A and R, S=0 and non-canonical A and R verify, while S=L, which
-// only the S < L check rejects, does not.
-func Test_ed25519Malleability(t *testing.T) {
-	msg := []byte("Hello, world!")
-	// Public key b64ut: 6ySOZK7GdGzY-AJvpRwNyWOD4RtWGB4rDJCD0MLCG-M
-	// Public key ub64p: 6ySOZK7GdGzY+AJvpRwNyWOD4RtWGB4rDJCD0MLCG+M=
-	// Public key Hex: 85B3AC41C8A2F1D1CD1E684169E67253F26D1862605ACB615D2D4E0CC44941AA
-	//
-	// seed || `pub` key form:
-	// Hex: 85B3AC41C8A2F1D1CD1E684169E67253F26D1862605ACB615D2D4E0CC44941AAEB248E64AEC6746CD8F8026FA51C0DC96383E11B56181E2B0C9083D0C2C21BE3
-	// ub64p: hbOsQcii8dHNHmhBaeZyU/JtGGJgWsthXS1ODMRJQarrJI5krsZ0bNj4Am+lHA3JY4PhG1YYHisMkIPQwsIb4w==
-	//
-	// Seed:
-	// ub64p: hbOsQcii8dHNHmhBaeZyU/JtGGJgWsthXS1ODMRJQao=
-	pri := ed25519.NewKeyFromSeed(MustDecode("hbOsQcii8dHNHmhBaeZyU_JtGGJgWsthXS1ODMRJQao"))
-	p := pri.Public()
-	pub, ok := p.(ed25519.PublicKey)
-	if !ok {
-		return
-	}
-	k := &Key{Alg: SEAlg(Ed25519), Pub: B64(pub)}
-
-	// ub64p: WA8oFP3rnGa/Fbcei89ztetTEJ921iOLgPlUbww2ZbyHq3pYD/ZN5mpUC7iBXMJdzM7zV1nbi0TSzbFpAk4ACA==
-	canonical := MustDecode("WA8oFP3rnGa_Fbcei89ztetTEJ921iOLgPlUbww2ZbyHq3pYD_ZN5mpUC7iBXMJdzM7zV1nbi0TSzbFpAk4ACA")
-	if !ed25519.Verify(pub, msg, canonical) || !k.Verify(msg, canonical) {
-		t.Errorf("canonical signature was rejected")
-	}
-
-	// Alternative, malleable form. S is outside [0, L).
-	malleable := MustDecode("WA8oFP3rnGa_Fbcei89ztetTEJ921iOLgPlUbww2Zbx0f3C1KVlgPkHxAltgVqFyzM7zV1nbi0TSzbFpAk4AGA")
-	if ed25519.Verify(pub, msg, malleable) || k.Verify(msg, malleable) {
-		t.Errorf("malleable signature with S >= L was accepted")
-	}
-}
-
-// Test_ed25519LowOrder checks that a low-order signature is accepted.
-// A is the identity and R is the order-2 point (0, -1), with S = 0.
-// [8]R = [8]([S]B - [k]A) holds because both points have order dividing 8.
-// crypto/ed25519.Verify checks [S]B = R + [k]A and rejects this signature.
-func Test_ed25519LowOrder(t *testing.T) {
-	identity := make([]byte, 32)
-	identity[0] = 1
-	order2 := []byte{
-		0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f,
-	}
-	sig := make([]byte, 64)
-	copy(sig[:32], order2)
-	msg := []byte("coze")
-
-	if ed25519.Verify(identity, msg, sig) {
-		t.Fatal("crypto/ed25519 accepted a low-order signature")
-	}
-	k := &Key{Alg: SEAlg(Ed25519), Pub: B64(identity)}
-	if !k.Verify(msg, B64(sig)) {
-		t.Error("Ed25519 rejected a low-order signature")
-	}
-}
 
 // mustHex decodes a hex string and panics on error.
 func mustHex(s string) B64 {

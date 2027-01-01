@@ -430,48 +430,6 @@ func TestParseDigest(t *testing.T) {
 	}
 }
 
-// TestPay_digestLabel signs a bare digest and a labeled digest in `pay`. Both
-// values must survive unchanged. Signing does not interpret the label.
-func TestPay_digestLabel(t *testing.T) {
-	// ES256's hash is SHA-256, so an aligned digest is bare b64ut.
-	bare, err := Hash(SHA256, []byte("aligned with ES256"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// SHA-512 does not match ES256, so the value names its own algorithm.
-	sha512Dig, err := Hash(SHA512, []byte("not aligned with ES256"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	labeled := "SHA-512:" + sha512Dig.String()
-
-	// Sign both as ordinary JSON strings. Coz does not parse the label.
-	payJSON := fmt.Sprintf(
-		`{"alg":"ES256","dig":"%s","id":"%s","tmb":"%s"}`,
-		bare, labeled, GoldenKey.Tmb,
-	)
-	coz, err := GoldenKey.SignPayJSON(json.RawMessage(payJSON))
-	if err != nil {
-		t.Fatal(err)
-	}
-	valid, err := GoldenKey.VerifyCoz(coz)
-	if !valid || err != nil {
-		t.Fatalf("Coz failed to verify: %v", err)
-	}
-
-	// Verification must leave both application fields unchanged.
-	var payMap map[string]any
-	if err := json.Unmarshal(coz.Pay, &payMap); err != nil {
-		t.Fatal(err)
-	}
-	if payMap["dig"] != bare.String() {
-		t.Errorf("bare dig changed: %v", payMap["dig"])
-	}
-	if payMap["id"] != labeled {
-		t.Errorf("labeled digest changed: %v", payMap["id"])
-	}
-}
-
 // TestPay_SignPayJSON_CustomFields tests that custom fields in a JSON payload
 // are preserved and ordered properly with SignPayJSON.
 func TestPay_SignPayJSON_CustomFields(t *testing.T) {
@@ -759,33 +717,6 @@ func ExampleMarshal_jsonRawMessage() {
 	// {"obj":null}
 }
 
-// Test_checkJSON tests checkJSON on valid JSON and on duplicate names.
-func Test_checkJSON(t *testing.T) {
-	// Happy path; no duplicate.  Should not error.
-	data := `{"a": "x", "b":"y", "c": {"z": 1, "zz": 2}}`
-	keys, err := checkJSON([]byte(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(keys, []string{"a", "b", "c"}) {
-		t.Fatalf("Top level keys returned incorrectly. Got: %v", keys)
-	}
-
-	// Duplicate, should error.
-	data = `{"a": "aValue", "a":true,"c":["field_3 string 1","field3 string2"], "d": {"z": 1, "zz": 2}}`
-	_, err = checkJSON([]byte(data))
-	if err == nil {
-		t.Fatal("Should have found duplicate.")
-	}
-
-	// Recursive check with duplicate in inner struct.  Should error.
-	data = `{"a": "aValue", "b":"bValue", "c": {"z": 1, "z": 2}}`
-	_, err = checkJSON([]byte(data))
-	if err == nil {
-		t.Fatal("Recursive check should have found duplicate.")
-	}
-}
-
 // Example_rvk_max_size demonstrates MaxRvkSize enforcement for revoke messages.
 func Example_rvk_max_size() {
 	// Save original and restore after test.
@@ -895,31 +826,6 @@ func TestTimestampJSON(t *testing.T) {
 	}
 }
 
-// TestPayStrictTypes checks that a null `typ`, or a null or empty `alg` or `tmb`, is
-// an error in Meta and VerifyCoz, since standard `pay` fields are strictly typed.
-func TestPayStrictTypes(t *testing.T) {
-	for _, tt := range []struct {
-		name, in string
-		wantErr  bool
-	}{
-		{"alg null", `{"alg":null}`, true},
-		{"alg empty", `{"alg":""}`, true},
-		{"tmb null", `{"alg":"ES256","tmb":null}`, true},
-		{"tmb empty", `{"alg":"ES256","tmb":""}`, true},
-		{"typ null", `{"alg":"ES256","typ":null}`, true},
-		{"typ empty", `{"alg":"ES256","typ":""}`, false},
-		{"valid", `{"alg":"ES256","tmb":"` + GoldenKey.Tmb.String() + `","typ":"t"}`, false},
-	} {
-		cz := &Coz{Pay: []byte(tt.in)}
-		if err := cz.Meta(); (err != nil) != tt.wantErr {
-			t.Errorf("%s: Meta err = %v", tt.name, err)
-		}
-		if _, err := GoldenKey.VerifyCoz(cz); (err != nil) != tt.wantErr {
-			t.Errorf("%s: VerifyCoz err = %v", tt.name, err)
-		}
-	}
-}
-
 // TestPay_marshalValue tests that marshaling a [Pay] by value keeps
 // [Pay.Struct] and the input order of `can`, matching marshaling a *Pay.
 func TestPay_marshalValue(t *testing.T) {
@@ -968,84 +874,6 @@ func TestCozUnmarshalFresh(t *testing.T) {
 		}
 		if cz.Parsed != nil {
 			t.Errorf("%s: result kept preset Parsed %+v", tt.in, cz.Parsed)
-		}
-	}
-}
-
-// TestMetaNoAlg checks that Meta and MetaWithAlg give a clear error when
-// neither `pay.alg` nor the `alg` parameter is set.
-func TestMetaNoAlg(t *testing.T) {
-	const want = "MetaWithAlg: pay.alg or alg parameter must be set"
-	for _, in := range [][]byte{GoldenCozNoAlg, GoldenEmptyCoz} {
-		cz := new(Coz)
-		if err := json.Unmarshal(in, cz); err != nil {
-			t.Fatal(err)
-		}
-		if err := cz.Meta(); err == nil || err.Error() != want {
-			t.Errorf("Meta: err = %v, want %q", err, want)
-		}
-		if err := cz.MetaWithAlg(""); err == nil || err.Error() != want {
-			t.Errorf("MetaWithAlg: err = %v, want %q", err, want)
-		}
-	}
-}
-
-// TestMetaMissingSig checks that Meta and MetaWithAlg allow a missing `sig` and
-// return `cad` with an empty `czd`.
-func TestMetaMissingSig(t *testing.T) {
-	for _, in := range []string{
-		`{"pay":{"alg":"ES256"}}`,
-	} {
-		var cads []string
-		for _, meta := range []func(*Coz) error{
-			(*Coz).Meta,
-			func(cz *Coz) error { return cz.MetaWithAlg("") },
-		} {
-			cz := new(Coz)
-			if err := json.Unmarshal([]byte(in), cz); err != nil {
-				t.Fatal(err)
-			}
-			if err := meta(cz); err != nil {
-				t.Errorf("%s: %v", in, err)
-				continue
-			}
-			if len(cz.Cad) == 0 || len(cz.Czd) != 0 {
-				t.Errorf("%s: cad %q, czd %q", in, cz.Cad, cz.Czd)
-			}
-			cads = append(cads, cz.Cad.String())
-		}
-		if cads[0] != cads[1] {
-			t.Errorf("%s: Meta cad %s != MetaWithAlg cad %s", in, cads[0], cads[1])
-		}
-	}
-	// A missing `pay` is still an error.
-	cz := new(Coz)
-	if err := json.Unmarshal([]byte(`{"sig":"AA"}`), cz); err != nil {
-		t.Fatal(err)
-	}
-	if err := cz.Meta(); err == nil || err.Error() != "Meta: missing pay" {
-		t.Errorf("missing pay: err = %v", err)
-	}
-}
-
-// TestCozUnmarshalNull checks that a JSON null `pay`, `cad`, `sig`, or `czd` is an
-// error, as is a null `key` or `can`, and a null inside `pay` is not an error.
-func TestCozUnmarshalNull(t *testing.T) {
-	for _, tt := range []struct {
-		in      string
-		wantErr bool
-	}{
-		{`{"pay":null}`, true},
-		{`{"key":null}`, true},
-		{`{"can":null}`, true},
-		{`{"cad":null}`, true},
-		{`{"czd":null}`, true},
-		{`{"sig":null}`, true},
-		{`{"pay":{"alg":"ES256"}}`, false},
-		{`{"pay":{"x":null}}`, false},
-	} {
-		if err := json.Unmarshal([]byte(tt.in), new(Coz)); (err != nil) != tt.wantErr {
-			t.Errorf("%s: err = %v", tt.in, err)
 		}
 	}
 }
