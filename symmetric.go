@@ -16,6 +16,9 @@ type SymSigAlgParams struct {
 	Hash    HshAlg // Hash that computes `cad` and the symmetric `tmb`.
 	PrvSize int    // Size of the secret `prv` in bytes, at least minSymPrvSize.
 	SigSize int    // Size of `sig` in bytes.
+	// Deterministic is copied to [Params.Deterministic]. Set it if the alg is
+	// designed to never need new entropy when signing.
+	Deterministic bool
 }
 
 // SymSigAlgImpl implements a symmetric signing algorithm, such as HMAC. Sign
@@ -75,6 +78,7 @@ func RegisterSymSigAlg(alg SigAlg, params SymSigAlgParams, impl SymSigAlgImpl) {
 		Name: name, Genus: params.Genus, Family: params.Family, Use: SigUse,
 		Hash: params.Hash, HashSize: params.Hash.Size(),
 		PrvSize: params.PrvSize, SigSize: params.SigSize,
+		Deterministic: params.Deterministic,
 	}
 	fillB64Sizes(&p)
 

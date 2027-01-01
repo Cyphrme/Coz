@@ -116,16 +116,18 @@ func init() {
 		params: Params{
 			Name: string(Ed25519), Genus: EdDSA, Family: EC, Hash: SHA512,
 			PubSize: 32, PrvSize: 32,
-			SigSize: 64, // RFC8032_5.1.6.6
-			Curve:   Curve25519,
+			SigSize:       64, // RFC8032_5.1.6.6
+			Curve:         Curve25519,
+			Deterministic: true,
 		},
 	})
 	RegisterSigAlg(ed25519Alg{
 		params: Params{
 			Name: string(Ed25519ph), Genus: EdDSA, Family: EC, Hash: SHA512,
 			PubSize: 32, PrvSize: 32,
-			SigSize: 64, // RFC8032_5.1.6.6
-			Curve:   Curve25519,
+			SigSize:       64, // RFC8032_5.1.6.6
+			Curve:         Curve25519,
+			Deterministic: true,
 		},
 		ph: true,
 	})
@@ -133,22 +135,25 @@ func init() {
 		params: Params{
 			Name: string(Ed448), Genus: EdDSA, Family: EC, Hash: SHAKE256,
 			PubSize: 57, PrvSize: 57, SigSize: 114, Curve: Curve448,
+			Deterministic: true,
 		},
 	})
 	RegisterSigAlg(ed448Alg{
 		params: Params{
 			Name: string(Ed448ph), Genus: EdDSA, Family: EC, Hash: SHAKE256,
 			PubSize: 57, PrvSize: 57, SigSize: 114, Curve: Curve448,
+			Deterministic: true,
 		},
 		ph: true,
 	})
 	RegisterSigAlg(blsAlg{
 		params: Params{
 			Name: string(BLS12381), Genus: BLS, Family: EC, Hash: SHA256,
-			PubSize: 96, // Compressed G2 point.
-			PrvSize: 32,
-			SigSize: 48, // Compressed G1 point.
-			Curve:   CurveBLS12381,
+			PubSize:       96, // Compressed G2 point.
+			PrvSize:       32,
+			SigSize:       48, // Compressed G1 point.
+			Curve:         CurveBLS12381,
+			Deterministic: true,
 		},
 	})
 	RegisterSigAlg(mldsaAlg{
@@ -319,12 +324,13 @@ func RegisterHshAlg(impl HshAlgImpl) {
 	// Performance: cache the full Params so Alg.Params returns it directly
 	// instead of rebuilding it with several registry lookups.
 	p = Params{
-		Name:     name,
-		Genus:    p.Genus,
-		Family:   p.Family,
-		Use:      HshUse,
-		Hash:     HshAlg(name),
-		HashSize: p.HashSize,
+		Name:          name,
+		Genus:         p.Genus,
+		Family:        p.Family,
+		Use:           HshUse,
+		Hash:          HshAlg(name),
+		HashSize:      p.HashSize,
+		Deterministic: true, // Every hash is deterministic.
 	}
 	fillB64Sizes(&p)
 

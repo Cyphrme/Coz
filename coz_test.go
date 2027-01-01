@@ -1033,16 +1033,6 @@ func vecKey(c vecCase) (string, string, error) {
 	return "valid", k.Tmb.String(), nil
 }
 
-// deterministicSignAlg reports whether alg produces deterministic signatures,
-// so the "sign" vector op can record and check the exact [Coz.Sig].
-func deterministicSignAlg(alg SEAlg) bool {
-	switch SigAlg(alg) {
-	case Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381:
-		return true
-	}
-	return false
-}
-
 // vecSign runs the "sign" op on c and returns its outcome, the resulting
 // [Coz.Sig] for deterministic algs, and for "error" the error.
 func vecSign(c vecCase) (string, string, error) {
@@ -1057,7 +1047,7 @@ func vecSign(c vecCase) (string, string, error) {
 	if ok, err := k.VerifyCoz(cz); !ok || err != nil {
 		return "error", "", fmt.Errorf("vecSign: signed coz did not verify: ok=%v err=%v", ok, err)
 	}
-	if deterministicSignAlg(k.Alg) {
+	if Alg(k.Alg).Deterministic() {
 		return "ok", cz.Sig.String(), nil
 	}
 	return "ok", "", nil
