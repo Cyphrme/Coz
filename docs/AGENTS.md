@@ -35,6 +35,14 @@ with the `es256` entry in `keys`. Splice the raw `key_json` bytes into that Coz 
 an additional `key` field. The recorded `tmb` applies only to the standalone
 run.
 
+The `sign` op checks signing a `pay` with a key. `key_json` holds the raw key
+JSON and `pay` holds the raw `pay` JSON (without a non-zero `now`, which
+signing would overwrite). `want` is `ok` or `error`. On `ok`, the signed Coz
+must verify with the key; deterministic algorithms (`Ed25519`, `Ed25519ph`,
+`Ed448`, `Ed448ph`, `BLS12-381`) also record the exact `sig`, while randomized
+algorithms (such as ECDSA) omit `sig`. On `error`, `code` records the error
+code.
+
 ## Conventions
 - Commit messages start with a label: `fix:`, `feat:`, `refactor:`, `test:`,
   `doc:`, `perf:`, `build:`. Use `spec:` for normative spec changes.
