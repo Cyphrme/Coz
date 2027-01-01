@@ -161,7 +161,7 @@ func ExampleThumbprint() {
 
 // ExampleKey_Sign demonstrates signing a digest with Key.Sign.
 func ExampleKey_Sign() {
-	// Manual signing of empty Coz, {"pay":{},"sig":"gPqXbN..."}, is a valid
+	// Manual signing of an empty pay, {"pay":{},"sig":"gPqXbN..."}, is a valid
 	// Coz.  In this case, it would be better to use SignPayJSON.
 	d, err := Hash(GoldenKey.Alg.Hash(), []byte("{}"))
 	if err != nil {
@@ -218,7 +218,7 @@ func ExampleKey_SignPayJSON() {
 	// Output: true <nil>
 }
 
-// ExampleKey_SignPayJSON_empty demonstrates signing of empty Coz,
+// ExampleKey_SignPayJSON_empty demonstrates signing of an empty pay,
 // {"pay":{},"sig":"gPqXbN..."}, is valid.
 func ExampleKey_SignPayJSON_empty() {
 	coz, err := GoldenKey.SignPayJSON([]byte("{}"))
@@ -230,7 +230,7 @@ func ExampleKey_SignPayJSON_empty() {
 	// Output: true <nil>
 }
 
-// ExampleKey_Verify_empty demonstrates the verification of the empty coz from the README.
+// ExampleKey_Verify_empty demonstrates the verification of the empty pay coz from the README.
 func ExampleKey_Verify_empty() {
 	cz := new(Coz)
 	err := json.Unmarshal(GoldenEmptyCoz, cz)

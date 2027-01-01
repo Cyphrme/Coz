@@ -593,7 +593,7 @@ func ExampleCoz_MetaWithAlg_contextual() {
 	}
 	fmt.Printf("%s\n", cz)
 
-	// Empty coz with coz.parsed.alg
+	// Empty pay with coz.parsed.alg
 	cz = new(Coz)
 	err = json.Unmarshal(GoldenEmptyCoz, cz)
 	if err != nil {
