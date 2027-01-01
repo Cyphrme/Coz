@@ -756,6 +756,22 @@ func TestSignVerifyCozNil(t *testing.T) {
 	}
 }
 
+// TestVerifyCozUnknownAlg checks that VerifyCoz returns [ErrUnknownAlg] for a
+// hand-built key with an empty or unknown [Key.Alg], which [Key.UnmarshalJSON]
+// cannot produce for an unknown alg.
+func TestVerifyCozUnknownAlg(t *testing.T) {
+	cz := new(Coz)
+	if err := json.Unmarshal([]byte(GoldenCoz), cz); err != nil {
+		t.Fatal(err)
+	}
+	for _, alg := range []SEAlg{"", "UNKNOWN"} {
+		k := &Key{Alg: alg, Pub: GoldenKey.Pub}
+		if ok, err := k.VerifyCoz(cz); ok || !errors.Is(err, ErrUnknownAlg) {
+			t.Errorf("alg %q: got %v, %v; want false, ErrUnknownAlg", alg, ok, err)
+		}
+	}
+}
+
 // TestRevokePub checks that Revoke puts `pub` in `pay` for a classical key, and
 // that RevokeWithKey attaches the public key without `prv`.
 func TestRevokePub(t *testing.T) {
