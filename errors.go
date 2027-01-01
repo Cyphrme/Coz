@@ -53,7 +53,7 @@ var CodeMessages = map[Code]string{
 	ErrMissingPay:      "No pay.",
 	ErrType:            "Incorrectly typed field, or invalid b64ut.",
 	ErrEmpty:           "Empty field that must not be empty.",
-	ErrTimestamp:       "now or rvk out of range or not an integer.",
+	ErrTimestamp:       "now or rvk is a number out of range or not an integer.",
 	ErrUnknownAlg:      "Unknown, unsupported, or absent alg.",
 	ErrAlgMismatch:     "Key, pay, or parameter algs differ.",
 	ErrTmbMismatch:     "tmb is not the thumbprint of pub.",

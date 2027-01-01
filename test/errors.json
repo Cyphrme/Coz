@@ -7,7 +7,7 @@
   {"code":"MISSING_PAY","message":"No pay."},
   {"code":"TYPE","message":"Incorrectly typed field, or invalid b64ut."},
   {"code":"EMPTY","message":"Empty field that must not be empty."},
-  {"code":"TIMESTAMP","message":"now or rvk out of range or not an integer."},
+  {"code":"TIMESTAMP","message":"now or rvk is a number out of range or not an integer."},
   {"code":"UNKNOWN_ALG","message":"Unknown, unsupported, or absent alg."},
   {"code":"ALG_MISMATCH","message":"Key, pay, or parameter algs differ."},
   {"code":"TMB_MISMATCH","message":"tmb is not the thumbprint of pub."},

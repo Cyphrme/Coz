@@ -1079,9 +1079,12 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements [json.Unmarshaler] with range validation.
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
-	// JSON null decodes into int64 as a no-op, leaving 0.
-	if string(bytes.TrimSpace(data)) == "null" {
-		return errorf(ErrTimestamp, "must be an integer")
+	// A non-number, such as null or a string, is incorrectly typed. A number
+	// that is not a valid timestamp, such as 1.5 or -1, gives [ErrTimestamp].
+	// Checking the first byte also catches null, which json/v1 would otherwise
+	// decode into int64 as a no-op, leaving 0.
+	if b := bytes.TrimSpace(data); len(b) == 0 || (b[0] != '-' && (b[0] < '0' || b[0] > '9')) {
+		return errorf(ErrType, "must be an integer")
 	}
 
 	i, ok := parseInt(data)
