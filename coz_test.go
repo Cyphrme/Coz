@@ -975,11 +975,13 @@ type vecCase struct {
 	Key      string   `json:"key,omitempty"`
 	Coz      string   `json:"coz,omitempty"`
 	CozB64ut string   `json:"coz_b64ut,omitempty"`
-	KeyJSON  string   `json:"key_json,omitempty"` // Raw key JSON, for op "key".
+	KeyJSON  string   `json:"key_json,omitempty"` // Raw key JSON, for op "key" and "sign".
+	Pay      string   `json:"pay,omitempty"`      // Raw pay JSON, for op "sign".
 	Want     string   `json:"want"`
 	Code     string   `json:"code,omitempty"` // Error code, for want "error".
 	Absent   []string `json:"absent,omitempty"`
 	Tmb      string   `json:"tmb,omitempty"` // [Key.Tmb], for op "key".
+	Sig      string   `json:"sig,omitempty"` // [Coz.Sig], for deterministic op "sign".
 }
 
 // vecRun runs a verify or meta case c and returns its outcome, for meta the
@@ -1029,6 +1031,36 @@ func vecKey(c vecCase) (string, string, error) {
 		return "error", "", err
 	}
 	return "valid", k.Tmb.String(), nil
+}
+
+// deterministicSignAlg reports whether alg produces deterministic signatures,
+// so the "sign" vector op can record and check the exact [Coz.Sig].
+func deterministicSignAlg(alg SEAlg) bool {
+	switch SigAlg(alg) {
+	case Ed25519, Ed25519ph, Ed448, Ed448ph, BLS12381:
+		return true
+	}
+	return false
+}
+
+// vecSign runs the "sign" op on c and returns its outcome, the resulting
+// [Coz.Sig] for deterministic algs, and for "error" the error.
+func vecSign(c vecCase) (string, string, error) {
+	k := new(Key)
+	if err := k.UnmarshalJSON([]byte(c.KeyJSON)); err != nil {
+		return "error", "", err
+	}
+	cz, err := k.SignPayJSON([]byte(c.Pay))
+	if err != nil {
+		return "error", "", err
+	}
+	if ok, err := k.VerifyCoz(cz); !ok || err != nil {
+		return "error", "", fmt.Errorf("vecSign: signed coz did not verify: ok=%v err=%v", ok, err)
+	}
+	if deterministicSignAlg(k.Alg) {
+		return "ok", cz.Sig.String(), nil
+	}
+	return "ok", "", nil
 }
 
 // vecKeyEmbedded checks key case c again as the embedded [Coz.Key] of the
@@ -1129,13 +1161,16 @@ func TestVectors(t *testing.T) {
 			c.Coz = coz
 		}
 		var (
-			want, tmb string
-			absent    []string
-			err       error
+			want, tmb, sig string
+			absent         []string
+			err            error
 		)
-		if c.Op == "key" {
+		switch c.Op {
+		case "key":
 			want, tmb, err = vecKey(c)
-		} else {
+		case "sign":
+			want, sig, err = vecSign(c)
+		default:
 			want, absent, err = vecRun(c, keys)
 		}
 		code := errCode(err)
@@ -1146,10 +1181,10 @@ func TestVectors(t *testing.T) {
 				vecKeyEmbedded(t, c, golden, keys, c.Want, c.Code)
 			}
 		}
-		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent) || c.Tmb != tmb) {
-			t.Errorf("%s %s: got %s %s %v %s, want %s %s %v %s", c.Op, c.Name, want, code, absent, tmb, c.Want, c.Code, c.Absent, c.Tmb)
+		if !*update && (c.Want != want || c.Code != code || !slices.Equal(c.Absent, absent) || c.Tmb != tmb || c.Sig != sig) {
+			t.Errorf("%s %s: got %s %s %v %s %s, want %s %s %v %s %s", c.Op, c.Name, want, code, absent, tmb, sig, c.Want, c.Code, c.Absent, c.Tmb, c.Sig)
 		}
-		c.Want, c.Code, c.Absent, c.Tmb = want, code, absent, tmb
+		c.Want, c.Code, c.Absent, c.Tmb, c.Sig = want, code, absent, tmb, sig
 		line, _ := Marshal(c)
 		lines = append(lines, string(line))
 	}
