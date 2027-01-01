@@ -20,7 +20,9 @@ Work happens on `Coz_1.0.0`. Open pull requests against it, from a fork.
 `test/vectors.json` holds conformance cases shared with other implementations.
 `go test -run TestVectors -update` rewrites the outcomes from Go's results, so
 review the diff. CozJS keeps an identical copy of this file, so a change here
-must be copied there. Do not edit it by hand to make a test pass.
+must be copied there. Do not edit it by hand to make a test pass. Where the spec allows verifiers to
+diverge (such as JSON escapes in b64ut), a vector records Go's choice and its
+`doc` notes that implementations taking the other choice may skip it.
 
 The `key` op checks a key on its own. `key_json` holds the raw key JSON as a
 string, and `want` is `valid` or `error`. A valid key records its `tmb` after
