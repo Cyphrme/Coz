@@ -28,8 +28,8 @@ unmarshaling in `tmb`, and an error records its `code`.
 
 Implementations run every `key` case both on its own and embedded as the `key`
 of the golden Coz, and both must give the recorded outcome (`want` and `code`).
-The golden Coz is the `coz` of the `verify` case named `golden`, verified with
-the `golden` entry in `keys`. Splice the raw `key_json` bytes into that Coz as
+The golden Coz is the `coz` of the `verify` case named `es256 valid`, verified
+with the `es256` entry in `keys`. Splice the raw `key_json` bytes into that Coz as
 an additional `key` field. The recorded `tmb` applies only to the standalone
 run.
 
