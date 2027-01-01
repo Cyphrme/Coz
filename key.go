@@ -366,6 +366,12 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	if cz == nil {
 		return false, errorf(ErrMissingPay, "VerifyCoz: nil coz")
 	}
+	if c.Alg == "" {
+		return false, errorf(ErrUnknownAlg, "VerifyCoz: key.alg must be set")
+	}
+	if _, ok := lookupSEParams(c.Alg); !ok {
+		return false, errorf(ErrUnknownAlg, "VerifyCoz: unsupported alg %q", c.Alg)
+	}
 	p := new(Pay)
 	names, err := p.unmarshal(cz.Pay, false)
 	if err != nil {
