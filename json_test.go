@@ -495,7 +495,7 @@ func TestPointerError(t *testing.T) {
 		{`pay alg`, `pay`, `{"alg":5}`, `/alg: must be a string`, ErrType},
 		{`pay typ`, `pay`, `{"typ":true}`, `/typ: must be a string`, ErrType},
 		{`can element`, `coz`, `{"pay":{},"can":["a",5]}`, `/can/1: must be a string`, ErrType},
-		{`key now`, `key`, `{"now":"x"}`, `/now: must be an integer`, ErrTimestamp},
+		{`key now`, `key`, `{"now":"x"}`, `/now: must be an integer`, ErrType},
 		{`key pub`, `key`, `{"pub":5}`, `/pub: must be a string`, ErrType},
 		{`can string`, `coz`, `{"pay":{},"can":"x"}`, `/can: must be an array`, ErrType},
 		{`pay msg`, `pay`, `{"msg":5}`, `/msg: must be a string`, ErrType},
