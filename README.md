@@ -34,20 +34,22 @@ communication.
 See also [the Coz philosophy](#the-coz-philosophy-of-abstraction)
 
 ### Coz Fields
-Coz defines standard fields for the objects `pay`, `key`, and `coz`.
-Applications may include additional fields as desired.
+Coz defines standard fields for the objects `pay`, `key`, and `coz`. While all
+fields are optional, omitting standard fields may limit compatibility.
+Applications may include additional, application-defined fields as desired. Coz
+components are serialized as UTF-8 bytes for cryptographic operations.
 
-JSON components are serialized into UTF-8 for signing, verification, and
-hashing. All Coz objects must be valid UTF-8 JSON with unique fields. Binary
-values are encoded as [RFC 4648 base 64 URI canonical with padding
-truncated][RFC4648] (b64ut). Unmarshaling invalid UTF-8, JSON, or b64ut must
-error. Standard fields are typed and wrong types error. All standard field
-timestamp values are UTC Unix time.
+All Coz objects must be valid UTF-8 and JSON per [RFC 8259][RFC8259] and
+[I-JSON][RFC7493], with unique field names. Binary values are encoded as [RFC
+4648 base 64 URI canonical with padding truncated][RFC4648] (b64ut). All
+standard field timestamp values are UTC Unix time. Invalid UTF-8, JSON, b64ut,
+and incorrectly typed standard fields must error. Producers must emit standard
+field names, `alg` values, and b64ut values as their exact bytes (no JSON
+escapes). Verifiers may reject JSON escapes in them.
 
-While all fields are optional, omitting standard fields may limit compatibility.
-If the JSON label is present, `alg` and every entropic value (`sig`, `cad`,
-`czd`, `tmb`, `dig`, `pub`, `prv`) must not be empty, i.e. "". The hash
-algorithm for `tmb`, `cad`, `czd`, and `dig` must align with the key's `alg`.
+For Coz standard fields, if present, `alg` and every entropic value (`sig`,
+`cad`, `czd`, `tmb`, `dig`, `pub`, `prv`) must not be empty, i.e. `""`, and the
+hash algorithm must align with the key's `alg`.
 
 #### Coz Standard Fields
 ![Coz Standard Fields](docs/img/coz_standard_fields.svg)
