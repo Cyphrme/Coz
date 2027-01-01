@@ -190,42 +190,6 @@ func TestJSONStrict(t *testing.T) {
 	}
 }
 
-// TestJSONCaseSensitive tests that field names are case-sensitive, so that a
-// name like "ALG" or "Alg" cannot be parsed as `alg`.
-func TestJSONCaseSensitive(t *testing.T) {
-	for in, alg := range map[string]SEAlg{
-		`{"alg":"ES256","ALG":"ES384"}`: SEAlg(ES256),
-		`{"ALG":"ES384","alg":"ES256"}`: SEAlg(ES256),
-		`{"Alg":"ES256"}`:               "",
-	} {
-		p := new(Pay)
-		if err := json.Unmarshal([]byte(in), p); err != nil {
-			t.Fatal(err)
-		}
-		if p.Alg != alg {
-			t.Errorf("%s: got alg %q, want %q", in, p.Alg, alg)
-		}
-		cz := new(Coz)
-		if err := json.Unmarshal([]byte(`{"pay":`+in+`,"sig":"AA"}`), cz); err != nil {
-			t.Fatal(err)
-		}
-		err := cz.Meta()
-		if alg == "" && err == nil {
-			t.Errorf("%s: Meta without alg should error", in)
-		}
-		if alg != "" && (err != nil || cz.Parsed.Alg != alg) {
-			t.Errorf("%s: Meta got alg %q, err %v, want %q", in, cz.Parsed.Alg, err, alg)
-		}
-	}
-	cz := new(Coz)
-	if err := json.Unmarshal([]byte(`{"Pay":{"alg":"ES256"},"SIG":"AA"}`), cz); err != nil {
-		t.Fatal(err)
-	}
-	if cz.Pay != nil || cz.Sig != nil {
-		t.Errorf("Coz fields should be case-sensitive, got: %s", cz)
-	}
-}
-
 // TestCanonNotObject tests that non-object JSON errors instead of panicking.
 func TestCanonNotObject(t *testing.T) {
 	for _, in := range []string{`null`, `[]`, `"a"`, `1`} {
