@@ -741,7 +741,7 @@ GeMSS128 public keys are 352,188 bytes, compared to Ed25519's 32 bytes. Using
 Additionally, `pub` may be cryptographically significant for key security while
 `tmb` is not.
 
-#### Required Coz Fields, Contextual Cozies, and the Empty Coz.
+#### Required Coz Fields, Contextual Cozies, and the Empty Pay.
 The standard fields provide Coz and applications fields with known types since
 JSON has limited type identifiers. Coz has no required fields, however omitting
 standard fields limits interoperability among applications, so it is suggested
@@ -752,8 +752,8 @@ cozies**, denoting that additional information is needed for verification.
 Caution is urged when deploying contextual cozies as including the standard
 fields `pay.alg` and `pay.tmb` is preferred.
 
-An **empty coz**, which has an empty `pay` and populated `sig`, is legitimate.
-It may be verified if `key` is known. The following empty coz was signed with
+A coz with an **empty pay**, `{}`, and a populated `sig` is legitimate. It may
+be verified if `key` is known. The following empty pay coz was signed with
 the example key "U5XUZots".
 
 ```json
