@@ -1,5 +1,5 @@
 {
- "comment": "Coz error codes for every implementation. Generated from errors.go by go test -update.",
+ "comment": "Coz error codes for every implementation, in order of precedence. With several faults, an implementation should report the earliest applicable code. Generated from errors.go by go test -update.",
  "codes": [
   {"code":"JSON","message":"Invalid JSON or UTF-8, or trailing data."},
   {"code":"DUPLICATE","message":"Duplicate JSON name at any depth."},

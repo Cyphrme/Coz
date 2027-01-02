@@ -1096,7 +1096,7 @@ func TestErrorsJSON(t *testing.T) {
 		}{c, CodeMessages[c]})
 		lines = append(lines, string(line))
 	}
-	out := "{\n \"comment\": \"Coz error codes for every implementation. Generated from errors.go by go test -update.\",\n \"codes\": [\n  " +
+	out := "{\n \"comment\": \"Coz error codes for every implementation, in order of precedence. With several faults, an implementation should report the earliest applicable code. Generated from errors.go by go test -update.\",\n \"codes\": [\n  " +
 		strings.Join(lines, ",\n  ") + "\n ]\n}\n"
 	if *update {
 		if err := os.WriteFile("test/errors.json", []byte(out), 0o644); err != nil {
