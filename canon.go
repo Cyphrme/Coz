@@ -33,7 +33,7 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 //
 // In the Go version of Coz, the canonical form of a struct is (currently)
 // achieved by unmarshalling and remarshalling.
-func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
+func Canonical(raw jsontext.Value, canon any) (b jsontext.Value, err error) {
 	if canon == nil {
 		return compact(raw, true)
 	}
@@ -121,7 +121,7 @@ func CanonicalHash(raw jsontext.Value, canon any, hash HshAlg) (digest B64, err 
 
 // compact compactifies JSON. If check is true, it errors on duplicates and
 // invalid UTF-8. If false, `msg` was already checked, e.g. by [Pay.unmarshal].
-func compact(msg jsontext.Value, check bool) ([]byte, error) {
+func compact(msg jsontext.Value, check bool) (jsontext.Value, error) {
 	v := slices.Clone(msg)
 	err := v.Compact(jsontext.AllowDuplicateNames(!check), jsontext.AllowInvalidUTF8(!check))
 	if err != nil {

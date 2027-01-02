@@ -770,13 +770,13 @@ var marshalOptions = json.JoinOptions(
 // Go structs and maps already require unique names, so unlike coz.UnmarshalJSON
 // or pay.UnmarshalJSON, duplicates can only come from raw JSON values, e.g.
 // [jsontext.Value], and Marshal rejects those too.
-func Marshal(i any) ([]byte, error) {
+func Marshal(i any) (jsontext.Value, error) {
 	return json.Marshal(i, marshalOptions)
 }
 
 // MarshalPretty uses 4 spaces for each level. Spaces are used instead of tabs
 // because some applications display tabs as 8 spaces, which is excessive.
-func MarshalPretty(i any) ([]byte, error) {
+func MarshalPretty(i any) (jsontext.Value, error) {
 	return json.Marshal(i, marshalOptions, jsontext.WithIndent("    "))
 }
 
