@@ -153,6 +153,12 @@ func symThumbprint(c *Key, fn string) (tmb B64, err error) {
 // If [Key.Alg] is present, it then runs [Key.Consistent], which checks that the
 // fields agree and sets [Key.Tmb]. A key without [Key.Alg] is only type checked.
 func (c *Key) UnmarshalJSON(b []byte) error {
+	return c.unmarshal(b, true)
+}
+
+// unmarshal unmarshals key like [Key.UnmarshalJSON]. If consistent is false,
+// it skips [Key.Consistent], so the caller can run it later.
+func (c *Key) unmarshal(b []byte, consistent bool) error {
 	if string(bytes.TrimSpace(b)) == "null" { // json/v2 reads null as a no-op.
 		return errorf(ErrNotObject, "must be an object")
 	}
@@ -163,7 +169,7 @@ func (c *Key) UnmarshalJSON(b []byte) error {
 	}
 	k := *(*Key)(czk2)
 	// Check consistency before assigning, so *c is unchanged on error.
-	if k.Alg != "" {
+	if consistent && k.Alg != "" {
 		if err := k.Consistent(); err != nil { // Consistent sets `tmb`.
 			return err
 		}

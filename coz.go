@@ -155,6 +155,13 @@ func (cz *Coz) UnmarshalJSON(b []byte) error {
 	if len(cz2.Pay) > 0 && cz2.Pay.Kind() != '{' {
 		return errorf(ErrNotObject, "/pay: must be an object")
 	}
+	// Check `pay` first, so a bad `pay` fails before the embedded key's
+	// more expensive consistency check.
+	if k := cz2.Key; k != nil && k.Alg != "" {
+		if err := k.Consistent(); err != nil { // Consistent sets `tmb`.
+			return fmt.Errorf("/key: %w", err)
+		}
+	}
 	*cz = *(*Coz)(cz2)
 	return nil
 }
@@ -970,8 +977,9 @@ func unmarshalKey(d *jsontext.Decoder, key **Key) error {
 	if err != nil {
 		return err
 	}
-	*key = new(Key) // Key.UnmarshalJSON runs Consistent when `alg` is present.
-	return (*key).UnmarshalJSON(v)
+	// Skip Consistent here. [Coz.UnmarshalJSON] runs it after checking `pay`.
+	*key = new(Key)
+	return (*key).unmarshal(v, false)
 }
 
 // unmarshalCan unmarshals `can`, erroring on null, which json/v2 otherwise
