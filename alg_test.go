@@ -168,23 +168,23 @@ func ExampleAlg_Params() {
 	// {"Name":"ES384","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-384","HashSize":48,"HashSizeB64":64,"PubSize":96,"PubSizeB64":128,"PrvSize":48,"PrvSizeB64":64,"Curve":"P-384","SigSize":96,"SigSizeB64":128}
 	// {"Name":"ES512","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":132,"PubSizeB64":176,"PrvSize":66,"PrvSizeB64":88,"Curve":"P-521","SigSize":132,"SigSizeB64":176}
 	// {"Name":"ES256k","Genus":"ECDSA","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":64,"PubSizeB64":86,"PrvSize":32,"PrvSizeB64":43,"Curve":"secp256k1","SigSize":64,"SigSizeB64":86}
-	// {"Name":"Ed25519","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":32,"PubSizeB64":43,"PrvSize":32,"PrvSizeB64":43,"Curve":"Curve25519","SigSize":64,"SigSizeB64":86}
-	// {"Name":"Ed25519ph","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":32,"PubSizeB64":43,"PrvSize":32,"PrvSizeB64":43,"Curve":"Curve25519","SigSize":64,"SigSizeB64":86}
-	// {"Name":"Ed448","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152}
-	// {"Name":"Ed448ph","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152}
-	// {"Name":"BLS12-381","Genus":"BLS","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":96,"PubSizeB64":128,"PrvSize":32,"PrvSizeB64":43,"Curve":"BLS12-381","SigSize":48,"SigSizeB64":64}
+	// {"Name":"Ed25519","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":32,"PubSizeB64":43,"PrvSize":32,"PrvSizeB64":43,"Curve":"Curve25519","SigSize":64,"SigSizeB64":86,"Deterministic":true}
+	// {"Name":"Ed25519ph","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":32,"PubSizeB64":43,"PrvSize":32,"PrvSizeB64":43,"Curve":"Curve25519","SigSize":64,"SigSizeB64":86,"Deterministic":true}
+	// {"Name":"Ed448","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152,"Deterministic":true}
+	// {"Name":"Ed448ph","Genus":"EdDSA","Family":"EC","Use":"sig","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"PubSize":57,"PubSizeB64":76,"PrvSize":57,"PrvSizeB64":76,"Curve":"Curve448","SigSize":114,"SigSizeB64":152,"Deterministic":true}
+	// {"Name":"BLS12-381","Genus":"BLS","Family":"EC","Use":"sig","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"PubSize":96,"PubSizeB64":128,"PrvSize":32,"PrvSizeB64":43,"Curve":"BLS12-381","SigSize":48,"SigSizeB64":64,"Deterministic":true}
 	// {"Name":"MLDSA65-Ed25519","Genus":"CompositeMLDSA","Family":"Composite","Use":"sig","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"PubSize":1984,"PubSizeB64":2646,"PrvSize":64,"PrvSizeB64":86,"SigSize":3373,"SigSizeB64":4498}
-	// {"Name":"SHA-224","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-224","HashSize":28,"HashSizeB64":38}
-	// {"Name":"SHA-256","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-256","HashSize":32,"HashSizeB64":43}
-	// {"Name":"SHA-384","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-384","HashSize":48,"HashSizeB64":64}
-	// {"Name":"SHA-512","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-512","HashSize":64,"HashSizeB64":86}
-	// {"Name":"SHA3-224","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-224","HashSize":28,"HashSizeB64":38}
-	// {"Name":"SHA3-256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-256","HashSize":32,"HashSizeB64":43}
-	// {"Name":"SHA3-384","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-384","HashSize":48,"HashSizeB64":64}
-	// {"Name":"SHA3-512","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-512","HashSize":64,"HashSizeB64":86}
-	// {"Name":"SHAKE128","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE128","HashSize":32,"HashSizeB64":43}
-	// {"Name":"SHAKE256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86}
-	// {"Name":"BLAKE3","Genus":"BLAKE3","Family":"BLAKE","Use":"hsh","Hash":"BLAKE3","HashSize":32,"HashSizeB64":43}
+	// {"Name":"SHA-224","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-224","HashSize":28,"HashSizeB64":38,"Deterministic":true}
+	// {"Name":"SHA-256","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-256","HashSize":32,"HashSizeB64":43,"Deterministic":true}
+	// {"Name":"SHA-384","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-384","HashSize":48,"HashSizeB64":64,"Deterministic":true}
+	// {"Name":"SHA-512","Genus":"SHA2","Family":"SHA","Use":"hsh","Hash":"SHA-512","HashSize":64,"HashSizeB64":86,"Deterministic":true}
+	// {"Name":"SHA3-224","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-224","HashSize":28,"HashSizeB64":38,"Deterministic":true}
+	// {"Name":"SHA3-256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-256","HashSize":32,"HashSizeB64":43,"Deterministic":true}
+	// {"Name":"SHA3-384","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-384","HashSize":48,"HashSizeB64":64,"Deterministic":true}
+	// {"Name":"SHA3-512","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHA3-512","HashSize":64,"HashSizeB64":86,"Deterministic":true}
+	// {"Name":"SHAKE128","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE128","HashSize":32,"HashSizeB64":43,"Deterministic":true}
+	// {"Name":"SHAKE256","Genus":"SHA3","Family":"SHA","Use":"hsh","Hash":"SHAKE256","HashSize":64,"HashSizeB64":86,"Deterministic":true}
+	// {"Name":"BLAKE3","Genus":"BLAKE3","Family":"BLAKE","Use":"hsh","Hash":"BLAKE3","HashSize":32,"HashSizeB64":43,"Deterministic":true}
 }
 
 // TestParseTypedUnknown checks that SEAlg.Parse, HshAlg.Parse and ParseHashAlg

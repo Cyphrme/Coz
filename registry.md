@@ -4,19 +4,19 @@ This registry defines the normative parameters for each `alg` in Coz.
 
 ## Signing
 
-| Name            | Genus          | Family    | Use | Curve      | Hash     | HashSize | HashSizeB64 | PubSize | PubSizeB64 | PrvSize | PrvSizeB64 | SigSize | SigSizeB64 |
-| --------------- | -------------- | --------- | --- | ---------- | -------- | -------- | ----------- | ------- | ---------- | ------- | ---------- | ------- | ---------- |
-| ES224           | ECDSA          | EC        | sig | P-224      | SHA-224  | 28       | 38          | 56      | 75         | 28      | 38         | 56      | 75         |
-| ES256           | ECDSA          | EC        | sig | P-256      | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
-| ES384           | ECDSA          | EC        | sig | P-384      | SHA-384  | 48       | 64          | 96      | 128        | 48      | 64         | 96      | 128        |
-| ES512           | ECDSA          | EC        | sig | P-521      | SHA-512  | 64       | 86          | 132     | 176        | 66      | 88         | 132     | 176        |
-| ES256k          | ECDSA          | EC        | sig | secp256k1  | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         |
-| Ed25519         | EdDSA          | EC        | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
-| Ed25519ph       | EdDSA          | EC        | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         |
-| Ed448           | EdDSA          | EC        | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
-| Ed448ph         | EdDSA          | EC        | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        |
-| BLS12-381       | BLS            | EC        | sig | BLS12-381  | SHA-256  | 32       | 43          | 96      | 128        | 32      | 43         | 48      | 64         |
-| MLDSA65-Ed25519 | CompositeMLDSA | Composite | sig |            | SHA-512  | 64       | 86          | 1984    | 2646       | 64      | 86         | 3373    | 4498       |
+| Name            | Genus          | Family    | Use | Curve      | Hash     | HashSize | HashSizeB64 | PubSize | PubSizeB64 | PrvSize | PrvSizeB64 | SigSize | SigSizeB64 | Deterministic |
+| --------------- | -------------- | --------- | --- | ---------- | -------- | -------- | ----------- | ------- | ---------- | ------- | ---------- | ------- | ---------- | ------------- |
+| ES224           | ECDSA          | EC        | sig | P-224      | SHA-224  | 28       | 38          | 56      | 75         | 28      | 38         | 56      | 75         | false         |
+| ES256           | ECDSA          | EC        | sig | P-256      | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         | false         |
+| ES384           | ECDSA          | EC        | sig | P-384      | SHA-384  | 48       | 64          | 96      | 128        | 48      | 64         | 96      | 128        | false         |
+| ES512           | ECDSA          | EC        | sig | P-521      | SHA-512  | 64       | 86          | 132     | 176        | 66      | 88         | 132     | 176        | false         |
+| ES256k          | ECDSA          | EC        | sig | secp256k1  | SHA-256  | 32       | 43          | 64      | 86         | 32      | 43         | 64      | 86         | false         |
+| Ed25519         | EdDSA          | EC        | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         | true          |
+| Ed25519ph       | EdDSA          | EC        | sig | Curve25519 | SHA-512  | 64       | 86          | 32      | 43         | 32      | 43         | 64      | 86         | true          |
+| Ed448           | EdDSA          | EC        | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        | true          |
+| Ed448ph         | EdDSA          | EC        | sig | Curve448   | SHAKE256 | 64       | 86          | 57      | 76         | 57      | 76         | 114     | 152        | true          |
+| BLS12-381       | BLS            | EC        | sig | BLS12-381  | SHA-256  | 32       | 43          | 96      | 128        | 32      | 43         | 48      | 64         | true          |
+| MLDSA65-Ed25519 | CompositeMLDSA | Composite | sig |            | SHA-512  | 64       | 86          | 1984    | 2646       | 64      | 86         | 3373    | 4498       | false         |
 
 No symmetric signing algs are built in. Symmetric signing is supported by
 the core interface, and symmetric signing algs, such as HS256 and HS512 in
@@ -61,6 +61,9 @@ with `RegisterSymSigAlg`.
   integer left-padded to the curve's byte size. Other lengths are invalid.
 - ECDSA `pub` is `X || Y` (uncompressed, without the 0x04 prefix) and `prv` is
   the scalar d, each left-padded to the curve's byte size.
+- `Deterministic` is true if the alg is designed to never need new entropy when
+  signing or hashing, as every hash is. It is false if determinism is optional
+  or only preferred, as for ECDSA (RFC 6979 is optional) and `MLDSA65-Ed25519`.
 - ES512's curve size rounds P-521's 521 bits up to 66 bytes, so `sig` is 132
   bytes. See [RFC 4754](https://datatracker.ietf.org/doc/html/rfc4754#section-7).
 

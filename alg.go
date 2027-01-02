@@ -218,6 +218,24 @@ type Params struct {
 	Curve       Crv    `json:"Curve,omitempty"`
 	SigSize     int    `json:"SigSize,omitempty"` // Sig
 	SigSizeB64  int    `json:"SigSizeB64,omitempty"`
+	// Deterministic is true if the alg is designed to never need new entropy
+	// when signing or hashing. It is false if determinism is optional or only
+	// preferred. Set it when registering a custom signing alg. Hashes are always
+	// deterministic.
+	Deterministic bool `json:"Deterministic,omitempty"`
+}
+
+// Deterministic reports whether Alg is designed to never need new entropy
+// when signing or hashing. Algs where determinism is optional or only
+// preferred report false, as do unknown algs.
+func (a Alg) Deterministic() bool {
+	if p, ok := lookupSEParams(SEAlg(a)); ok {
+		return p.Deterministic
+	}
+	if e, ok := lookupHshAlgEntry(HshAlg(a)); ok {
+		return e.params.Deterministic
+	}
+	return false
 }
 
 // Params returns the Params of Alg.
