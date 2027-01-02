@@ -509,7 +509,7 @@ func TestPointerError(t *testing.T) {
 		{`empty key alg`, `key`, `{"alg":""}`, `/alg: must not be empty`, ErrEmpty},
 		{`empty pay alg`, `pay`, `{"alg":""}`, `/alg: must not be empty`, ErrEmpty},
 		{`pay dig b64`, `pay`, `{"dig":"!!"}`, `/dig: invalid b64ut`, ErrType},
-		{`pay now -0`, `pay`, `{"now":-0}`, `/now: must be between 0 and`, ErrTimestamp},
+		{`pay now -0`, `pay`, `{"now":-0}`, `/now: must be an integer`, ErrTimestamp},
 	} {
 		var err error
 		switch c.kind {
