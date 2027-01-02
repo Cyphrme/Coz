@@ -173,17 +173,17 @@ func TestCanonicalStruct(t *testing.T) {
 	}{
 		{"value", canonBA{}, `{"b":"b","a":"a"}`},
 		{"pointer", &canonBA{}, `{"b":"b","a":"a"}`},
-		{"int", 123, ""},
-		{"nil pointer", (*canonBA)(nil), ""},
+		{"int", 123, "TYPE"},
+		{"nil pointer", (*canonBA)(nil), "TYPE"},
+		{"nil list", []string(nil), "TYPE"},
+		{"empty list", []string{}, "{}"},
+		{"map pointer", &map[string]any{}, "TYPE"},
 	} {
 		got, err := Canonical(in, tt.canon)
-		if tt.want == "" {
-			if err == nil {
-				t.Errorf("%s: expected error, got %s", tt.name, got)
-			}
-			continue
+		if err != nil {
+			got = []byte(CodeOf(err))
 		}
-		if err != nil || string(got) != tt.want {
+		if string(got) != tt.want {
 			t.Errorf("%s: got %s, %v; want %s", tt.name, got, err, tt.want)
 		}
 	}
