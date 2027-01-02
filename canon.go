@@ -49,8 +49,16 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 		}
 
 		o := orderedObject{m: m}
+		// Performance: a set of seen field names skips repeats in canon in
+		// constant time, so Canonical stays linear in the number of names.
+		// Scanning o.keys for each name would be quadratic.
+		seen := make(map[string]struct{}, len(s))
 		for _, k := range s {
-			if _, ok := m[k]; ok && !slices.Contains(o.keys, k) {
+			if _, ok := m[k]; !ok {
+				continue
+			}
+			if _, dup := seen[k]; !dup {
+				seen[k] = struct{}{}
 				o.keys = append(o.keys, k)
 			}
 		}
