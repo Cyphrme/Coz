@@ -756,6 +756,26 @@ func TestSignVerifyCozNil(t *testing.T) {
 	}
 }
 
+// TestSignCozClearsMeta checks that a re-signed Coz verifies, so stale `can`,
+// `cad`, `czd`, and Parsed from a previous signature are not kept.
+func TestSignCozClearsMeta(t *testing.T) {
+	k := &GoldenKey
+	cz, err := k.SignPayJSON([]byte(`{"alg":"ES256","msg":"hi"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cz.Meta(); err != nil {
+		t.Fatal(err)
+	}
+	cz.Pay = []byte(`{"alg":"ES256","msg":"bye"}`)
+	if err := k.SignCoz(cz); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := k.VerifyCoz(cz); !ok || err != nil {
+		t.Errorf("VerifyCoz after re-sign: %v, %v", ok, err)
+	}
+}
+
 // TestVerifyCozUnknownAlg checks that VerifyCoz returns [ErrUnknownAlg] for a
 // hand-built key with an empty or unknown [Key.Alg], which [Key.UnmarshalJSON]
 // cannot produce for an unknown alg.

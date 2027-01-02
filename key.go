@@ -319,8 +319,11 @@ func (c *Key) SignCoz(cz *Coz) (err error) {
 	if err != nil {
 		return err
 	}
-	cz.Pay = coz.Pay // Pay may have been modified (e.g., `now` updated).
-	cz.Sig = coz.Sig
+	// Pay may have been modified (e.g., `now` updated). Replacing the whole
+	// Coz also drops `can`, `cad`, `czd`, and Parsed from a previous
+	// signature or Meta, which no longer match.
+	coz.Key = cz.Key
+	*cz = *coz
 	return nil
 }
 
