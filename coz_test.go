@@ -712,7 +712,7 @@ func ExampleMarshal_jsonRawMessage() {
 
 	// Output:
 	// json: error calling MarshalJSON for type *jsontext.Value: unexpected end of JSON input
-	// []
+	// null
 	// {"obj":""}
 	// {"obj":null}
 }
