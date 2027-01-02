@@ -737,12 +737,15 @@ type Marshaler interface {
 // marshalOptions are the [encoding/json/v2] options for Marshal. Coz requires
 // valid UTF-8, no duplicate names, and no HTML escaping. Otherwise,
 // [jsonv1.DefaultOptionsV1] keeps output identical to encoding/json (v1), e.g.
-// sorted map keys, escaped U+2028 and U+2029, omitempty, and nil as null.
+// sorted map keys, omitempty, and nil as null.
 var marshalOptions = json.JoinOptions(
 	jsonv1.DefaultOptionsV1(),
 	jsontext.AllowDuplicateNames(false),
 	jsontext.AllowInvalidUTF8(false),
 	jsontext.EscapeForHTML(false),
+	// Keep raw U+2028 and U+2029, which are valid in JSON strings, so Marshal
+	// does not change the signed bytes of `pay`.
+	jsontext.EscapeForJS(false),
 )
 
 // Marshal is a JSON friendly marshaller.  [jsonv1.Marshal] preemptively replaces
