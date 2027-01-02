@@ -35,3 +35,6 @@ Verify returns false.
 2^53 - 1. A missing `sig` makes Verify false, while Meta succeeds. A `cad` or
 `czd` that does not match makes Verify error.
 [test/vectors.json](../test/vectors.json) has the exact cases.
+
+Errors follow the order in `test/errors.json`: with several faults, an
+implementation should report the earliest applicable code.
