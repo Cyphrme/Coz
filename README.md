@@ -45,7 +45,9 @@ All Coz objects must be valid UTF-8 and JSON per [RFC 8259][RFC8259] and
 standard field timestamp values are UTC Unix time. Invalid UTF-8, JSON, b64ut,
 and incorrectly typed standard fields must error. Producers must emit standard
 field names, `alg` values, and b64ut values as their exact bytes (no JSON
-escapes). Verifiers may reject JSON escapes in them.
+escapes). Verifiers may reject JSON escapes in them. Producers must not nest
+objects and arrays deeper than 16, counting the outermost object as 1.
+Verifiers may reject greater depth.
 
 For Coz standard fields, if present, `alg` and every entropic value (`sig`,
 `cad`, `czd`, `tmb`, `dig`, `pub`, `prv`) must not be empty, i.e. `""`, and the
