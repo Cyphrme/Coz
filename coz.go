@@ -1082,34 +1082,25 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements [json.Unmarshaler] with range validation.
 func (t *Timestamp) UnmarshalJSON(data []byte) error {
+	// Surrounding JSON whitespace is not part of the number.
+	b := bytes.TrimSpace(data)
+
 	// A non-number, such as null or a string, is incorrectly typed. A number
 	// that is not a valid timestamp, such as 1.5 or -1, gives [ErrTimestamp].
-	// Checking the first byte also catches null, which json/v1 would otherwise
-	// decode into int64 as a no-op, leaving 0.
-	if b := bytes.TrimSpace(data); len(b) == 0 || (b[0] != '-' && (b[0] < '0' || b[0] > '9')) {
+	// Checking the first byte also catches null.
+	if len(b) == 0 || (b[0] != '-' && (b[0] < '0' || b[0] > '9')) {
 		return errorf(ErrType, "must be an integer")
 	}
 
-	i, ok := parseInt(data)
-	if !ok { // Not a plain integer, so v1 gives the error text.
-		var v int64 // Declared here so only this slow path allocates.
-		if err := jsonv1.Unmarshal(data, &v); err != nil {
-			var ut *jsonv1.UnmarshalTypeError
-			if errors.As(err, &ut) { // A non-integer, such as a string or 1.5.
-				return errorf(ErrTimestamp, "must be an integer")
-			}
-			return errorf(ErrTimestamp, "coz.Timestamp.UnmarshalJSON: %w", err)
-		}
-		i = v
-	}
-
-	// "-0" decodes to 0, so it was silently accepted. It is a non-canonical
-	// second spelling of 0: "now":-0 and "now":0 are different bytes and
-	// give a different `cad`, signature, and `czd`, yet decode to the same value,
-	// a malleable alternate form. Reject any negative token on the raw bytes,
-	// since Valid sees only the decoded value.
-	if b := bytes.TrimSpace(data); i == 0 && len(b) > 0 && b[0] == '-' {
-		return errorf(ErrTimestamp, "must be between 0 and %d inclusive; given %s", MaxSafeTimestamp, b)
+	// Only the canonical integer spelling is valid. ParseInt rejects 1.5 and
+	// 1e2 but accepts 01, so the result is compared to its canonical spelling.
+	// That also rejects "-0", a non-canonical second spelling of 0: "now":-0
+	// and "now":0 are different bytes and give a different `cad`, signature,
+	// and `czd`, yet decode to the same value, a malleable alternate form.
+	i, err := strconv.ParseInt(string(b), 10, 64)
+	var buf [20]byte // Longest int64 is 20 bytes.
+	if err != nil || string(strconv.AppendInt(buf[:0], i, 10)) != string(b) {
+		return errorf(ErrTimestamp, "must be an integer")
 	}
 
 	tmp := Timestamp(i)
@@ -1118,22 +1109,6 @@ func (t *Timestamp) UnmarshalJSON(data []byte) error {
 	}
 	*t = tmp
 	return nil
-}
-
-// parseInt parses data if it is an int64 in canonical JSON spelling, which is
-// the common case and much faster than [jsonv1.Unmarshal]. Anything else, such
-// as "-0" or "1e2", is for the caller to handle.
-func parseInt(data []byte) (i int64, ok bool) {
-	i, err := strconv.ParseInt(string(data), 10, 64)
-	if err != nil {
-		return 0, false
-	}
-	// Reject spellings that ParseInt accepts but JSON does not, like "+1".
-	var buf [20]byte // Longest int64 is 20 bytes.
-	if string(strconv.AppendInt(buf[:0], i, 10)) != string(data) {
-		return 0, false
-	}
-	return i, true
 }
 
 // String implements [fmt.Stringer] so it prints the number cleanly, without needing casts.
