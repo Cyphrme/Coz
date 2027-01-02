@@ -25,21 +25,24 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 	return can, nil
 }
 
-// Canonical returns the canonical form of raw JSON.
+// Canonical returns the canonical form of raw, which must be a JSON object.
 //
-// canon may be a []string, a struct, a non-nil pointer, or nil. If canon is a
-// []string or struct, it must be properly ordered. If canon is nil, raw JSON
-// is only compactified. Canonical errors if canon is any other type.
+// canon may be a non-nil []string (selects exactly those fields), a struct, a
+// non-nil pointer to a struct, or nil (only compactifies raw). A []string or
+// struct must be properly ordered. Any other canon returns [ErrType].
 //
 // In the Go version of Coz, the canonical form of a struct is (currently)
 // achieved by unmarshalling and remarshalling.
 func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
+	if raw.Kind() != '{' {
+		_, err := Canon(raw) // Reports invalid JSON or ErrNotObject.
+		return nil, err
+	}
 	if canon == nil {
 		return compact(raw, true)
 	}
 
-	s, ok := canon.([]string)
-	if ok {
+	if s, ok := canon.([]string); ok && s != nil {
 		// Unmarshal into a map to get all values, then marshal in canon order.
 		// Values are kept as given, other than whitespace.
 		m := make(map[string]jsontext.Value)
@@ -65,16 +68,15 @@ func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
 		return Marshal(o)
 	}
 
-	// Unmarshal the given bytes into the given canonical format.
 	v := reflect.ValueOf(canon)
 	switch {
 	case v.Kind() == reflect.Struct:
 		// Unmarshal needs a pointer, so unmarshal into a pointer to a copy.
 		canon = reflect.New(v.Type()).Interface()
-	case v.Kind() == reflect.Ptr && !v.IsNil():
+	case v.Kind() == reflect.Ptr && !v.IsNil() && v.Elem().Kind() == reflect.Struct:
 	default:
 		return nil, errorf(ErrType,
-			"Canonical: canon must be a []string, struct, or non-nil pointer; given %T",
+			"Canonical: canon must be a []string, struct, or non-nil pointer to a struct; given %T",
 			canon)
 	}
 	err = json.Unmarshal(raw, canon)
