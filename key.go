@@ -628,7 +628,8 @@ func (c *Key) checkPub() error {
 }
 
 // calcPub recalculates `pub` from `prv` and returns `pub`. `pub` will not be set on the
-// key from here. Algorithms are constant-time.
+// key from here. Algorithms are constant-time, except ES256k: dcrd secp256k1
+// uses variable-time base point multiplication and inversion.
 // https://cs.opensource.google/go/go/+/refs/tags/go1.18.3:src/crypto/elliptic/elliptic.go;l=455;drc=7f9494c277a471f6f47f4af3036285c0b1419816
 func (c *Key) calcPub() B64 {
 	e, ok := lookupAlgEntry(SigAlg(c.Alg))
