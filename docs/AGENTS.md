@@ -61,3 +61,5 @@ code.
 - Wrap Markdown at 80 columns, tables included.
 - Error messages read `Name: what is wrong`.
 - A spec change updates `README.md`, the Go code, the vectors, and CozJS.
+- Go's `omitempty` drops zero-value standard `pay` fields on remarshal (`now:0`,
+  `rvk:0`, `typ:""`, `msg:""`). Correct: a zero value carries no information.
