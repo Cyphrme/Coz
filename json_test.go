@@ -250,8 +250,8 @@ func TestPayMarshalStruct(t *testing.T) {
 		{"nil typed struct", Pay{Alg: SEAlg(ES256), Struct: (*CustomStruct)(nil)}, ErrNotObject},
 		{"nil raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value(nil)}, ErrNotObject},
 		{"slice Struct", Pay{Alg: SEAlg(ES256), Struct: []int{1}}, ErrNotObject},
-		{"dup in map[string]any", Pay{Alg: SEAlg(ES256), Struct: map[string]any{"alg": "ES384"}}, ErrDuplicate},
-		{"dup in raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)}}, ErrDuplicate},
+		{"escaped std name", Pay{Struct: json.RawMessage(`{"\u0072vk":0}`)}, ErrDuplicate},
+		{"std name in raw map", Pay{Struct: map[string]jsontext.Value{"alg": jsontext.Value(`"ES384"`)}}, ErrDuplicate},
 		{"nested dup in raw map", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value(`{"a":1,"a":2}`)}}, ErrDuplicate},
 		{"invalid UTF-8 in raw value", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value("\"\xff\"")}}, ErrJSON},
 		{"empty non-nil raw value", Pay{Alg: SEAlg(ES256), Struct: map[string]jsontext.Value{"x": jsontext.Value{}}}, ErrJSON},
@@ -325,12 +325,6 @@ func TestPayMarshalMutated(t *testing.T) {
 		{"replace Struct with typed struct", `{"note":"old","msg":"hi","alg":"ES256"}`,
 			`{"note":"new","msg":"hi","alg":"ES256","second":"2","first":"1"}`,
 			func(p *Pay) { p.Struct = &orderedStruct{Second: "2", First: "1", Note: "new"} }},
-		// Clearing a standard field allows supplying that name through Struct without colliding.
-		{"move standard field to Struct map", `{"alg":"ES256","a":1}`, `{"alg":"ES384","a":1}`,
-			func(p *Pay) {
-				p.Alg = ""
-				p.Struct.(map[string]jsontext.Value)["alg"] = jsontext.Value(`"ES384"`)
-			}},
 		{"clear Struct to nil", `{"a":1,"alg":"ES256"}`, `{"alg":"ES256"}`,
 			func(p *Pay) { p.Struct = nil }},
 		// A nil jsontext.Value marshals as JSON null under v1 options.
@@ -380,14 +374,14 @@ func TestPayMarshalMutated(t *testing.T) {
 		})
 	}
 
-	// Duplicate introduced on an unmarshaled Pay must still error.
+	// Moving a standard field into Struct on an unmarshaled Pay must error.
 	var dup Pay
 	if err := dup.UnmarshalJSON([]byte(`{"alg":"ES256","a":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	dup.Struct.(map[string]jsontext.Value)["alg"] = jsontext.Value(`"ES384"`)
+	dup.Struct = map[string]any{"alg": "ES384"}
 	if _, err := Marshal(&dup); !errors.Is(err, ErrDuplicate) {
-		t.Errorf("duplicate alg in Struct map: got %v, want %s", err, ErrDuplicate)
+		t.Errorf("standard name in replaced Struct: got %v, want %s", err, ErrDuplicate)
 	}
 
 	// SignPay on an unmarshaled Pay after adding alg, tmb, and now must keep them.

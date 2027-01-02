@@ -187,8 +187,8 @@ func GenCzd(hash HshAlg, cad B64, sig B64) (czd B64, err error) {
 // [Pay.MarshalJSON] and [Pay.MarshalJSONTo], however they are present for
 // documentation completeness.
 //
-// Field struct must be of type struct, however this is enforced only at
-// runtime.  Struct will be marshaled when not empty. The custom marshaller
+// [Pay.Struct] accepts a struct, a map, or an object marshaler. Its fields
+// must not use standard `pay` field names. The custom marshaller
 // promotes fields inside Struct to be top level fields inside of [Coz.Pay]. The
 // tag json:"-" is ignored by the custom marshaller, and is set to "-" so
 // that the default marshaller does not include it.
@@ -334,37 +334,7 @@ func (p *Pay) marshalTo(enc *jsontext.Encoder) error {
 		return err
 	}
 
-	// No input order recorded: write standard fields, then stream s directly.
-	if len(p.can) == 0 {
-		if err := enc.WriteToken(jsontext.BeginObject); err != nil {
-			return err
-		}
-		for _, name := range payStdNames {
-			if _, err := p.writeStd(enc, name); err != nil {
-				return err
-			}
-		}
-		for d.PeekKind() == '"' {
-			rawName, err := d.ReadValue()
-			if err != nil {
-				return err
-			}
-			if err := enc.WriteValue(rawName); err != nil {
-				return err
-			}
-			v, err := d.ReadValue()
-			if err != nil {
-				return err
-			}
-			if err := enc.WriteValue(v); err != nil {
-				return err
-			}
-		}
-		return enc.WriteToken(jsontext.EndObject)
-	}
-
-	// Unmarshaled Pay whose Struct was replaced: collect members in order and
-	// reuse writePay to keep p.can order while appending new fields.
+	// Collect custom members in order and reuse writePay.
 	m := make(map[string]jsontext.Value)
 	var order []string
 	for d.PeekKind() == '"' {
@@ -397,31 +367,21 @@ func (p *Pay) writePay(
 	}
 	emittedMap := 0
 	for _, name := range p.can {
-		if wrote, err := p.writeStd(enc, name); err != nil {
-			return err
-		} else if wrote {
-			if _, dup := m[name]; dup {
-				return errorf(ErrDuplicate, "/%s: duplicate field", name)
-			}
-			continue
-		}
 		if v, ok := m[name]; ok {
 			if err := writeRawMember(enc, name, v); err != nil {
 				return err
 			}
 			emittedMap++
+		} else if _, err := p.writeStd(enc, name); err != nil {
+			return err
 		}
 	}
 	for _, name := range payStdNames {
 		if slices.Contains(p.can, name) {
 			continue
 		}
-		if wrote, err := p.writeStd(enc, name); err != nil {
+		if _, err := p.writeStd(enc, name); err != nil {
 			return err
-		} else if wrote {
-			if _, dup := m[name]; dup {
-				return errorf(ErrDuplicate, "/%s: duplicate field", name)
-			}
 		}
 	}
 	if emittedMap < len(m) {
@@ -533,11 +493,14 @@ func writeB64Member(enc *jsontext.Encoder, name string, val B64) error {
 	return enc.WriteValue(dst)
 }
 
-// writeRawMember writes a raw JSON field named name with value val to enc,
-// encoding a nil value as JSON null.
+// writeRawMember writes a custom JSON field named name with value val to enc,
+// rejecting standard `pay` field names and encoding a nil value as JSON null.
 func writeRawMember(
 	enc *jsontext.Encoder, name string, val jsontext.Value,
 ) error {
+	if slices.Contains(payStdNames[:], name) {
+		return errorf(ErrDuplicate, "/%s: duplicate field", name)
+	}
 	if err := enc.WriteToken(jsontext.String(name)); err != nil {
 		return err
 	}
