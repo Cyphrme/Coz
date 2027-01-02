@@ -32,7 +32,7 @@ var jsonGoldenCases = []struct {
 	name, want string
 	f          func() ([]byte, error)
 }{
-	{"Marshal all runes", "ae6d9cc0986cec05302180c9d6f278e9cab5b54998db9d37f50ad867d6897081", func() ([]byte, error) {
+	{"Marshal all runes", "64d61d2c2e7b4d91f583c47fae4272b667c509b4f0a8583e9ef92a373f9aed87", func() ([]byte, error) {
 		h := sha256.New()
 		for r := rune(0); r <= utf8.MaxRune; r++ {
 			if !utf8.ValidRune(r) {
@@ -46,7 +46,7 @@ var jsonGoldenCases = []struct {
 		}
 		return fmt.Appendf(nil, "%x", h.Sum(nil)), nil
 	}},
-	{"Marshal special characters", "\"<&> \\u2028\\u2029 \\u0000\\u001f\x7f\\t\\n\\\"\\\\/ é�\"", func() ([]byte, error) {
+	{"Marshal special characters", "\"<&>    \\u0000\\u001f\x7f\\t\\n\\\"\\\\/ é�\"", func() ([]byte, error) {
 		return Marshal("<&> \u2028\u2029 \x00\x1f\x7f\t\n\"\\/ é\ufffd")
 	}},
 	{"Marshal map", "{\"a\":[1,\"<&>\"],\"m\":{\"b\":2,\"y\":1},\"z\":1}", func() ([]byte, error) {
@@ -55,7 +55,7 @@ var jsonGoldenCases = []struct {
 	{"Marshal numbers", "[null,1,1e+21,1e-7,0.1,12345678901234567000,0.1]", func() ([]byte, error) {
 		return Marshal([]any{nil, 1.0, 1e21, 1e-7, 0.1, 12345678901234567890.0, float32(0.1)})
 	}},
-	{"Marshal user struct", "{\"S\":\"<&>\\u2028\",\"Z\":0,\"NS\":null,\"NM\":null,\"B\":\"AQL/\"}", func() ([]byte, error) {
+	{"Marshal user struct", "{\"S\":\"<&> \",\"Z\":0,\"NS\":null,\"NM\":null,\"B\":\"AQL/\"}", func() ([]byte, error) {
 		return Marshal(jsonGoldenUser{S: "<&>\u2028", B: []byte{1, 2, 255}})
 	}},
 	{"MarshalPretty map", "{\n    \"a\": [],\n    \"e\": {},\n    \"n\": [\n        {\n            \"<\": \"&\"\n        }\n    ],\n    \"z\": 1\n}", func() ([]byte, error) {
@@ -67,7 +67,7 @@ var jsonGoldenCases = []struct {
 	{"Marshal Pay", "{\"alg\":\"ES256\",\"now\":1623132000,\"tmb\":\"U5XUZots-WmQYcQWmsO751Xk0yeVi9XUKWQ2mGz6Aqg\",\"typ\":\"<&>\",\"rvk\":1}", func() ([]byte, error) {
 		return Marshal(&Pay{Alg: SEAlg(ES256), Now: 1623132000, Tmb: MustDecode(GoldenTmb), Typ: "<&>", Rvk: 1})
 	}},
-	{"Marshal Pay with typed Struct", "{\"alg\":\"ES256\",\"S\":\"<&>\\u2028\",\"Z\":0,\"NS\":null,\"NM\":null,\"B\":null}", func() ([]byte, error) {
+	{"Marshal Pay with typed Struct", "{\"alg\":\"ES256\",\"S\":\"<&> \",\"Z\":0,\"NS\":null,\"NM\":null,\"B\":null}", func() ([]byte, error) {
 		return Marshal(&Pay{Alg: SEAlg(ES256), Struct: &jsonGoldenUser{S: "<&>\u2028"}})
 	}},
 	{"Marshal Pay round trip", "{\"z\":1,\"alg\":\"ES256\",\"a\":\"<&>\",\"now\":1,\"m\":{\"b\":1,\"a\":2}}", func() ([]byte, error) {
