@@ -26,3 +26,4 @@ jobs:
             echo "$out"
             exit 1
           fi
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
