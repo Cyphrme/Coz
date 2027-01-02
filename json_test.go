@@ -95,6 +95,12 @@ var jsonGoldenCases = []struct {
 	{"Canonical canon", "{\"m\":{\"b\":1,\"a\":[2]},\"a\":\"<&>\",\"x\":\"\\u2028\",\"n\":1.0,\"big\":12345678901234567890}", func() ([]byte, error) {
 		return Canonical([]byte(`{"z":1,"a":"<&>","m":{"b":1,"a":[2]},"x":"\u2028","n":1.0,"big":12345678901234567890}`), []string{"m", "a", "x", "n", "big", "missing"})
 	}},
+	{"Canonical escaped name", `{"\u0061":1}`, func() ([]byte, error) {
+		return Canonical([]byte(`{"\u0061":1,"b":2}`), []string{"a"})
+	}},
+	{"Canonical escaped slash", `{"a\/b":1}`, func() ([]byte, error) {
+		return Canonical([]byte(`{"a\/b":1}`), []string{"a/b"})
+	}},
 	{"Canonical struct", "{\"msg\":\"<&>\"}", func() ([]byte, error) {
 		return Canonical([]byte(`{"z":1,"msg":"<&>"}`), &CustomStruct{})
 	}},

@@ -1,6 +1,7 @@
 package coz
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"reflect"
@@ -48,7 +49,20 @@ func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
 			return nil, jsonErr(err)
 		}
 
-		o := orderedObject{m: m}
+		// Keep field names as written, such as `\u0061` and `\/`.
+		// Input was validated above, so this scan only reads known-good JSON.
+		names := make(map[string]jsontext.Value, len(m))
+		d := jsontext.NewDecoder(bytes.NewBuffer(raw))
+		d.ReadToken() // '{'
+		for d.PeekKind() == '"' {
+			start := d.InputOffset()
+			t, _ := d.ReadToken()
+			// InputOffset before a name includes the preceding '{' or ','.
+			names[t.String()] = bytes.TrimLeft(raw[start:d.InputOffset()], " \t\r\n,")
+			d.SkipValue()
+		}
+
+		var o orderedObject
 		// Performance: a set of seen field names skips repeats in canon in
 		// constant time, so Canonical stays linear in the number of names.
 		// Scanning o.keys for each name would be quadratic.
@@ -59,7 +73,7 @@ func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
 			}
 			if _, dup := seen[k]; !dup {
 				seen[k] = struct{}{}
-				o.keys = append(o.keys, k)
+				o = append(o, [2]jsontext.Value{names[k], m[k]})
 			}
 		}
 		return Marshal(o)
@@ -85,23 +99,20 @@ func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
 	return Marshal(canon)
 }
 
-// orderedObject marshals m as a JSON object in the order of keys.  It replaces
+// orderedObject marshals field name and value pairs as a JSON object. It replaces
 // Coz's former orderedMap, now at https://github.com/Cyphrme/OrderedMap.
-type orderedObject struct {
-	keys []string
-	m    map[string]jsontext.Value
-}
+type orderedObject [][2]jsontext.Value // [field name as written, value]
 
 // MarshalJSONTo implements [json.MarshalerTo].
 func (o orderedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
 	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
 		return err
 	}
-	for _, k := range o.keys {
-		if err := enc.WriteToken(jsontext.String(k)); err != nil {
+	for _, f := range o {
+		if err := enc.WriteValue(f[0]); err != nil {
 			return err
 		}
-		if err := json.MarshalEncode(enc, o.m[k]); err != nil {
+		if err := json.MarshalEncode(enc, f[1]); err != nil {
 			return err
 		}
 	}
