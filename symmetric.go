@@ -110,6 +110,12 @@ func checkSymHash(fn, name string, h HshAlg) {
 	if h.NewStreamHash() == nil {
 		panic(fmt.Sprintf("%s: %q hash %q does not support streaming", fn, name, h))
 	}
+	// HMAC pads the key to the hash's block size. A block size of 0 drops the
+	// key, so every `prv` gives the same `tmb`, and a negative one panics in
+	// hmac.New. Require at least minSymPrvSize, the smallest symmetric `prv`.
+	if h.NewStreamHash().BlockSize() < minSymPrvSize {
+		panic(fmt.Sprintf("%s: %q hash %q block size must be at least %d bytes", fn, name, h, minSymPrvSize))
+	}
 }
 
 // checkGenusFamily panics if genus or family is empty or unknown.
