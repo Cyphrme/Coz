@@ -25,17 +25,17 @@ func Canon(raw jsontext.Value) (can []string, err error) {
 	return can, nil
 }
 
-// Canonical returns the canonical form of input.
+// Canonical returns the canonical form of raw JSON.
 //
 // canon may be a []string, a struct, a non-nil pointer, or nil. If canon is a
-// []string or struct, it must be properly ordered. If canon is nil, input JSON
+// []string or struct, it must be properly ordered. If canon is nil, raw JSON
 // is only compactified. Canonical errors if canon is any other type.
 //
 // In the Go version of Coz, the canonical form of a struct is (currently)
 // achieved by unmarshalling and remarshalling.
-func Canonical(input []byte, canon any) (b []byte, err error) {
+func Canonical(raw jsontext.Value, canon any) (b []byte, err error) {
 	if canon == nil {
-		return compact(input, true)
+		return compact(raw, true)
 	}
 
 	s, ok := canon.([]string)
@@ -43,7 +43,7 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 		// Unmarshal into a map to get all values, then marshal in canon order.
 		// Values are kept as given, other than whitespace.
 		m := make(map[string]jsontext.Value)
-		err = json.Unmarshal(input, &m)
+		err = json.Unmarshal(raw, &m)
 		if err != nil {
 			return nil, jsonErr(err)
 		}
@@ -77,7 +77,7 @@ func Canonical(input []byte, canon any) (b []byte, err error) {
 			"Canonical: canon must be a []string, struct, or non-nil pointer; given %T",
 			canon)
 	}
-	err = json.Unmarshal(input, canon)
+	err = json.Unmarshal(raw, canon)
 	if err != nil {
 		return nil, jsonErr(err)
 	}
@@ -108,15 +108,15 @@ func (o orderedObject) MarshalJSONTo(enc *jsontext.Encoder) error {
 	return enc.WriteToken(jsontext.EndObject)
 }
 
-// CanonicalHash returns the digest of input canonicalized by canon.
+// CanonicalHash returns the digest of raw canonicalized by canon.
 //
-// If input is already in canonical form, Hash() may also be called instead.
-func CanonicalHash(input []byte, canon any, hash HshAlg) (digest B64, err error) {
-	input, err = Canonical(input, canon)
+// If raw is already in canonical form, Hash() may also be called instead.
+func CanonicalHash(raw jsontext.Value, canon any, hash HshAlg) (digest B64, err error) {
+	raw, err = Canonical(raw, canon)
 	if err != nil {
 		return nil, err
 	}
-	return Hash(hash, input)
+	return Hash(hash, raw)
 }
 
 // compact compactifies JSON. If check is true, it errors on duplicates and
