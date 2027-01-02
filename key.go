@@ -287,6 +287,11 @@ func (c *Key) signPayJSON(p *Pay, b jsontext.Value) (coz *Coz, err error) {
 			return nil, err
 		}
 	}
+	// Check the final bytes, since SignPay builds `pay` from p without
+	// unmarshaling it, and updating `now` can make `pay` larger.
+	if p.Rvk > 0 && MaxRvkSize > 0 && len(b) > MaxRvkSize {
+		return nil, errorf(ErrRevokeSize, "SignPay: revoke message size %d exceeds MaxRvkSize %d", len(b), MaxRvkSize)
+	}
 
 	d, err := Hash(c.Alg.Hash(), b)
 	if err != nil {
