@@ -413,6 +413,10 @@ func (c *Key) VerifyCoz(cz *Coz) (bool, error) {
 	if len(cz.Cad) != 0 && !bytes.Equal(cz.Cad, d) {
 		return false, errorf(ErrCadMismatch, "VerifyCoz: coz cad %q does not match pay", cz.Cad)
 	}
+	// A `czd` commits to `sig`, so a `czd` without `sig` cannot match.
+	if len(cz.Czd) != 0 && len(cz.Sig) == 0 {
+		return false, errorf(ErrCzdMismatch, "VerifyCoz: coz czd %q given without sig", cz.Czd)
+	}
 	// Check `czd` when given.
 	if len(cz.Czd) != 0 {
 		czd, err := GenCzd(c.Alg.Hash(), d, cz.Sig)
